@@ -62,7 +62,7 @@ export function CompactFilterToolbar({
   return (
     <View style={{ gap: spacing.sm }} testID={testID}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flexWrap: 'wrap' }}>
-        {leading ? <View style={{ flex: 1, minWidth: 0, marginRight: spacing.xs }}>{leading}</View> : null}
+        {leading ? <View style={{ flexGrow: 1, flexShrink: 1, minWidth: 168, maxWidth: '100%' }}>{leading}</View> : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginLeft: leading ? undefined : 'auto' }}>
           {beforeSearch}
           <IconButton

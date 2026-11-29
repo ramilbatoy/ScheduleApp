@@ -60,7 +60,7 @@ function FolderFormBody({
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [pickingDate, setPickingDate] = useState(false);
-  const [picker, setPicker] = useState<null | 'look' | 'priority'>(null);
+  const [picker, setPicker] = useState<null | 'color' | 'icon' | 'priority'>(null);
 
   function scrollDescriptionIntoView() {
     requestAnimationFrame(() => {
@@ -152,14 +152,21 @@ function FolderFormBody({
             </View>
             <View style={styles.options} testID="folder-options-row">
               <Pressable
+                testID="folder-color"
+                accessibilityRole="button"
+                accessibilityLabel="Choose color"
+                onPress={() => setPicker('color')}
+                style={[styles.option, { borderColor: p.border, backgroundColor: p.surface }]}>
+                <Icon name="color-palette-outline" color={value.color} />
+                <AppText numberOfLines={1}>Color</AppText>
+              </Pressable>
+              <Pressable
                 testID="folder-icon"
                 accessibilityRole="button"
-                accessibilityLabel="Choose icon and color"
-                onPress={() => setPicker('look')}
+                accessibilityLabel="Choose icon"
+                onPress={() => setPicker('icon')}
                 style={[styles.option, { borderColor: p.border, backgroundColor: p.surface }]}>
-                <View style={[styles.iconPick, { backgroundColor: `${value.color}22` }]}>
-                  <Icon name={value.icon as IconName} color={value.color} />
-                </View>
+                <Icon name="image-outline" color={p.textSecondary} />
                 <AppText numberOfLines={1}>Icon</AppText>
               </Pressable>
               {showPriority ? (
@@ -192,11 +199,8 @@ function FolderFormBody({
           </View>
         </View>
       </KeyboardAvoidingView>
-      <Sheet visible={picker === 'look'} title="Icon" onClose={() => setPicker(null)}>
-        <AppText variant="caption" muted>
-          Color
-        </AppText>
-        <View style={styles.wrap} testID="folder-color">
+      <Sheet visible={picker === 'color'} title="Color" onClose={() => setPicker(null)}>
+        <View style={styles.wrap} testID="folder-color-choices">
           {FOLDER_COLORS.map((color) => (
             <Pressable
               key={color}
@@ -207,10 +211,9 @@ function FolderFormBody({
             />
           ))}
         </View>
-        <AppText variant="caption" muted>
-          Icon
-        </AppText>
-        <View style={styles.wrap}>
+      </Sheet>
+      <Sheet visible={picker === 'icon'} title="Icon" onClose={() => setPicker(null)}>
+        <View style={styles.wrap} testID="folder-icon-choices">
           {FOLDER_ICONS.map((icon) => (
             <Pressable
               key={icon}

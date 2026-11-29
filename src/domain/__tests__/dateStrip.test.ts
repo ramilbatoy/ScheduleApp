@@ -1,4 +1,4 @@
-import { addDaysKey, fixedClock, formatWeekTitle, nowTimeOfDay } from '@/domain/dates';
+import { addDaysKey, fixedClock, formatDayTitle, formatWeekTitle, nowTimeOfDay } from '@/domain/dates';
 import type { Agenda, Occurrence, Task } from '@/domain/models';
 import { DATE_STRIP_RADIUS, dateStripWindow, dayProgressFromAgenda, shiftSelectedDate, visibleWeekDays } from '@/ui/components/DateStrip';
 
@@ -40,6 +40,13 @@ describe('dateStripWindow', () => {
     ]);
     expect(shiftSelectedDate('2026-03-15', 1)).toBe('2026-03-16');
     expect(visibleWeekDays('2026-03-16')[0]).toBe('2026-03-16');
+  });
+});
+
+describe('formatDayTitle', () => {
+  it('uses the full month, day number, and weekday', () => {
+    expect(formatDayTitle('2026-11-26')).toBe('November 26 - Thursday');
+    expect(formatDayTitle('2026-11-29')).toBe('November 29 - Sunday');
   });
 });
 

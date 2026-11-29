@@ -108,6 +108,11 @@ export function formatDateKey(key: DateKey, pattern = 'EEE, MMM d'): string {
   return format(fromDateKey(key), pattern);
 }
 
+/** Day heading: "November 26 - Thursday". */
+export function formatDayTitle(date: DateKey): string {
+  return `${formatDateKey(date, 'MMMM d')} - ${formatDateKey(date, 'EEEE')}`;
+}
+
 /** Week heading with a full month name (December, not Dec). */
 export function formatWeekTitle(start: DateKey, end: DateKey): string {
   if (start.slice(0, 7) === end.slice(0, 7)) return `${formatDateKey(start, 'MMMM d')} – ${formatDateKey(end, 'd')}`;

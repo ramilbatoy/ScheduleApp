@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
-import { formatDateKey, todayKey } from '@/domain/dates';
+import { formatDateKey, formatDayTitle, todayKey } from '@/domain/dates';
 import type { Agenda, DateKey } from '@/domain/models';
 import { filterAgendaItems } from '@/domain/services/agendaService';
 import { groupDayByFolder, partitionDayListing } from '@/domain/plannerGroups';
@@ -182,7 +182,7 @@ function TodayDashboard({
         searchPlaceholder="Search: task, events, or folder"
         leading={
           <AppText variant="title" testID="today-heading" numberOfLines={2}>
-            {selectedDate === systemToday ? 'Today' : formatDateKey(selectedDate, 'EEEE, MMMM d')}
+            {formatDayTitle(selectedDate)}
           </AppText>
         }
         beforeSearch={
