@@ -17,7 +17,7 @@ import { AppText, Button, Chip, EmptyState, ErrorState, Icon, IconButton, Loadin
 import { useFolderGridColumns } from '@/ui/hooks/useFolderGridColumns';
 import { useQuery, useTheme } from '@/ui/hooks';
 import { folderCardPaint } from '@/ui/folderCardPaint';
-import { folderGridCellStyle, folderGridWrapStyle } from '@/ui/layout/folderGrid';
+import { FOLDER_GRID_GUTTER, FOLDER_GRID_ROW_MIN, folderGridCellStyle, folderGridWrapStyle } from '@/ui/layout/folderGrid';
 import { useSafeAndroidBack } from '@/ui/navigation';
 import { radius, spacing } from '@/ui/theme';
 
@@ -90,7 +90,10 @@ function ProjectsScreenReady() {
     setSearchAnchor(null);
     setSearchOpen(true);
   }
-  const { columns, onGridLayout, compact } = useFolderGridColumns(layout);
+  const { columns, onGridLayout, contentWidth, windowWidth } = useFolderGridColumns('grid');
+  const gridAllowed = contentWidth >= FOLDER_GRID_ROW_MIN;
+  const showGrid = gridAllowed && layout === 'grid';
+  const compact = showGrid;
   const all = useQuery((s) => s.folders.cards(), []);
   const shown = useQuery((s) => s.folders.cards({ text, filter, sort }), [text, filter, sort]);
   const filterLabel = FILTERS.find((f) => f.value === filter)?.label ?? 'All';
@@ -152,14 +155,21 @@ function ProjectsScreenReady() {
           <AppText variant="caption" muted style={{ flex: 1 }} testID="projects-overview">
             {counts.active} active · {counts.overdue} overdue · {counts.completed} completed
           </AppText>
-          <ViewLayoutToggle testID="projects-layout" layout={layout} onChange={setLayout} />
+          {gridAllowed ? <ViewLayoutToggle testID="projects-layout" layout={layout} onChange={setLayout} /> : null}
         </View>
         {shown.error ? <ErrorState message={shown.error} onRetry={shown.reload} /> : null}
         {!shown.data && !shown.error ? <LoadingState /> : null}
         {shown.data && shown.data.length === 0 ? (
           <EmptyState icon="folder-open-outline" title={text ? 'No matches' : 'No folders yet'} message="Folders group tasks into projects. Tap + to add one. Categories stay separate." />
         ) : null}
-        <View style={layout === 'grid' ? folderGridWrapStyle() : { gap: spacing.sm }} onLayout={layout === 'grid' ? onGridLayout : undefined}>
+        <View
+          key={windowWidth}
+          onLayout={onGridLayout}
+          style={
+            showGrid
+              ? folderGridWrapStyle()
+              : { marginHorizontal: -FOLDER_GRID_GUTTER, paddingHorizontal: FOLDER_GRID_GUTTER, gap: spacing.sm }
+          }>
           {shown.data?.map((card, index) => {
             const due = targetLabel(card);
             const open = () => router.push({ pathname: '/folder/[id]', params: { id: card.id } });
@@ -175,7 +185,7 @@ function ProjectsScreenReady() {
                   ? `${card.progress.overdue} overdue`
                   : null;
             return (
-              <View key={card.id} style={layout === 'grid' ? folderGridCellStyle(columns) : { minWidth: 0 }}>
+              <View key={card.id} style={showGrid ? folderGridCellStyle(columns) : { minWidth: 0 }}>
                 <View
                   testID={`project-card-${index}`}
                   style={{
@@ -186,10 +196,17 @@ function ProjectsScreenReady() {
                     borderColor: paint.borderColor,
                     borderRadius: radius.lg,
                     backgroundColor: paint.backgroundColor,
-                    padding: spacing.lg,
+                    padding: compact ? spacing.sm : spacing.lg,
                   }}>
-                  <View style={{ height: 8, marginTop: -spacing.lg, marginHorizontal: -spacing.lg, backgroundColor: paint.tab }} />
-                  <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start', minWidth: 0 }}>
+                  <View
+                    style={{
+                      height: 8,
+                      marginTop: -(compact ? spacing.sm : spacing.lg),
+                      marginHorizontal: -(compact ? spacing.sm : spacing.lg),
+                      backgroundColor: paint.tab,
+                    }}
+                  />
+                  <View style={{ flexDirection: 'row', gap: compact ? spacing.xs : spacing.sm, alignItems: 'flex-start', minWidth: 0 }}>
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel={`Open folder ${card.name}`}
@@ -204,12 +221,12 @@ function ProjectsScreenReady() {
                         summary={summary}
                         detail={settings.folderDetailView}
                         todoCount={card.progress.pending}
-                        metaInline={layout === 'list'}
+                        metaInline={!showGrid}
                         dateRangeText={card.target.date ? formatDateKey(card.target.date, 'MMM d, yyyy') : null}
                         overdueText={overdueText}
                         priorityLabel={isNamedPriority(card.effectivePriority) ? PRIORITY_LABEL[card.effectivePriority] : ''}
                         priorityColor={isNamedPriority(card.effectivePriority) ? p.priority[card.effectivePriority] : p.textSecondary}
-                        targetText={layout === 'list' ? null : due}
+                        targetText={showGrid ? due : null}
                         targetUrgent={!!(card.target.overdue && card.progress.percent < 100)}
                         statusLabel={card.status !== 'active' ? FOLDER_STATUS_LABEL[card.status] : null}
                         compact={compact}
