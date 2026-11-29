@@ -4,9 +4,10 @@ import { router } from 'expo-router';
 
 import { formatDateKey } from '@/domain/dates';
 import { folderTargetStatus } from '@/domain/folderProgress';
-import type { Agenda, DateKey, Folder } from '@/domain/models';
+import { isNamedPriority, type Agenda, type DateKey, type Folder, type FolderPriority } from '@/domain/models';
 import type { DayFolderGroups, PlannerFolderGroup, RangeSummary, WeekFolderGroup, WeekFolderGroups } from '@/domain/plannerGroups';
 import { useSettings } from '@/state/appStore';
+import { folderCardPaint } from '@/ui/folderCardPaint';
 import { useFolderGridColumns } from '@/ui/hooks/useFolderGridColumns';
 import { folderGridCellStyle, folderGridWrapStyle } from '@/ui/layout/folderGrid';
 import { spacing } from '@/ui/theme';
@@ -40,6 +41,7 @@ function FolderGroupCard({
   testID,
   stretch = false,
   compact = false,
+  effectivePriority,
   children,
 }: {
   folder: Folder;
@@ -50,10 +52,12 @@ function FolderGroupCard({
   testID: string;
   stretch?: boolean;
   compact?: boolean;
+  effectivePriority?: FolderPriority;
   children: ReactNode;
 }) {
   const p = useTheme();
-  const collapseByDefault = useSettings().collapseFoldersByDefault;
+  const settings = useSettings();
+  const collapseByDefault = settings.collapseFoldersByDefault;
   const [open, setOpen] = useState(!collapseByDefault);
   const target = targetPhrase(folder, today);
   const pct = range.scheduled > 0 ? Math.round((range.completed / range.scheduled) * 100) : (overall?.percent ?? 0);
@@ -63,6 +67,9 @@ function FolderGroupCard({
   const overdue = range.overdue ? ` · ${range.overdue} overdue` : '';
   const overallBit = overall ? ` · Overall ${overall.completed}/${overall.total}` : '';
   const summary = `${rangeLabel} ${range.completed}/${range.scheduled} completed · ${pct}%${pending}${overdue}${overallBit}`;
+  const shown = effectivePriority ?? folder.priority;
+  const named = isNamedPriority(shown);
+  const paint = folderCardPaint(folder.status === 'completed');
 
   return (
     <Card
@@ -71,17 +78,23 @@ function FolderGroupCard({
         gap: compact ? spacing.xs : spacing.sm,
         minWidth: 0,
         alignSelf: 'stretch',
-        backgroundColor: folder.status === 'completed' ? (p.scheme === 'dark' ? '#3A414B' : '#E4E6EB') : p.surface,
+        overflow: 'hidden',
+        backgroundColor: paint.backgroundColor,
+        borderColor: paint.borderColor,
         ...(stretch ? { flex: 1 } : null),
       }}>
+      <View style={{ height: 8, marginTop: -spacing.lg, marginHorizontal: -spacing.lg, backgroundColor: paint.tab }} />
       <FolderCardChrome
         name={folder.name}
         color={folder.color}
         icon={folder.icon}
         percent={pct}
         summary={summary}
-        priorityLabel={PRIORITY_LABEL[folder.priority]}
-        priorityColor={p.priority[folder.priority]}
+        detail={settings.folderDetailView}
+        todoCount={range.pending}
+        priorityLabel={named ? PRIORITY_LABEL[shown] : ''}
+        priorityColor={named ? p.priority[shown] : p.textSecondary}
+        ink={paint.ink}
         targetText={target}
         targetUrgent={!!target?.includes('overdue')}
         statusLabel={statusLabel}
@@ -144,6 +157,7 @@ export function PlannerDayGroups({
   /** Day tab: hide the Unassigned label + count; still list the tasks. */
   hideUnassignedHeader = false,
   layout = 'list',
+  effectiveOf,
 }: {
   groups: DayFolderGroups;
   today: DateKey;
@@ -153,6 +167,7 @@ export function PlannerDayGroups({
   showTaskDate?: (a: Agenda) => boolean;
   hideUnassignedHeader?: boolean;
   layout?: 'grid' | 'list';
+  effectiveOf?: (folder: Folder) => FolderPriority;
 }) {
   const { columns, onGridLayout, compact } = useFolderGridColumns(layout);
   if (!groups.folders.length && !groups.unassigned.length) return <AppText muted>{emptyText}</AppText>;
@@ -169,6 +184,7 @@ export function PlannerDayGroups({
               range={group.range}
               overall={group.overall}
               compact={compact}
+              effectivePriority={effectiveOf?.(group.folder) ?? group.folder.priority}
               testID={`${testID}-folder-${group.folder.id}`}>
               {group.tasks.length ? (
                 <TaskList items={group.tasks} testPrefix={`${testID}-task-${group.folder.id}`} showDate={showTaskDate} compact={compact} />
@@ -233,12 +249,14 @@ export function PlannerWeekGroups({
   layout = 'grid',
   /** Match Day: hide Unassigned label / empty copy / count; still list loose tasks. */
   hideUnassignedHeader = true,
+  effectiveOf,
 }: {
   groups: WeekFolderGroups;
   today: DateKey;
   testID: string;
   layout?: 'grid' | 'list';
   hideUnassignedHeader?: boolean;
+  effectiveOf?: (folder: Folder) => FolderPriority;
 }) {
   const p = useTheme();
   const { columns, onGridLayout, compact } = useFolderGridColumns(layout);
@@ -273,6 +291,7 @@ export function PlannerWeekGroups({
               overall={group.overall}
               stretch={grid && columns > 1}
               compact={compact}
+              effectivePriority={effectiveOf?.(group.folder) ?? group.folder.priority}
               testID={`${testID}-folder-${group.folder.id}`}>
               <WeekFolderBody group={group} today={today} compact={compact} testID={`${testID}-folder-${group.folder.id}`} />
             </FolderGroupCard>

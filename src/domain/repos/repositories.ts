@@ -245,6 +245,7 @@ const SETTING_KEYS: Record<keyof AppSettings, string> = {
   showFolderTargetDate: 'show_folder_target_date',
   defaultFolderListView: 'default_folder_list_view',
   showFolderQuickAdd: 'show_folder_quick_add',
+  folderDetailView: 'folder_detail_view',
 };
 
 export class SettingsRepo {
@@ -293,6 +294,7 @@ export class SettingsRepo {
     settings.showFolderTargetDate = settings.showFolderTargetDate === true;
     settings.defaultFolderListView = settings.defaultFolderListView === 'list' ? 'list' : 'grid';
     settings.showFolderQuickAdd = settings.showFolderQuickAdd === true;
+    settings.folderDetailView = settings.folderDetailView === 'advance' ? 'advance' : 'simple';
     return settings;
   }
 

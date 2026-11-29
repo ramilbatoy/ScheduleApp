@@ -108,6 +108,12 @@ export function formatDateKey(key: DateKey, pattern = 'EEE, MMM d'): string {
   return format(fromDateKey(key), pattern);
 }
 
+/** Week heading with a full month name (December, not Dec). */
+export function formatWeekTitle(start: DateKey, end: DateKey): string {
+  if (start.slice(0, 7) === end.slice(0, 7)) return `${formatDateKey(start, 'MMMM d')} – ${formatDateKey(end, 'd')}`;
+  return `${formatDateKey(start, 'MMMM d')} – ${formatDateKey(end, 'MMMM d')}`;
+}
+
 /**
  * True when the ISO instant is local midnight — used as “date only, no clock time set”
  * (End Date/Time defaults to none; picking a date without a time stores midnight).

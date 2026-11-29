@@ -1,5 +1,15 @@
 import { diffDays } from './dates';
-import { PRIORITY_RANK, type DateKey, type Folder, type ItemKind, type OccurrenceStatus, type Priority, type Task } from './models';
+import {
+  FOLDER_PRIORITY_RANK,
+  isNamedPriority,
+  type DateKey,
+  type Folder,
+  type FolderPriority,
+  type ItemKind,
+  type OccurrenceStatus,
+  type Priority,
+  type Task,
+} from './models';
 
 /**
  * Folder progress is computed from occurrences. It is never stored.
@@ -49,8 +59,21 @@ export interface FolderTargetStatus {
 export const FOLDER_APPROACHING_DAYS = 7;
 
 export function effectivePriority(task: Pick<Task, 'priority' | 'priorityExplicit'>, folder: Pick<Folder, 'priority'> | null | undefined): Priority {
-  if (task.priorityExplicit === false && folder) return folder.priority;
+  if (task.priorityExplicit === false && folder && isNamedPriority(folder.priority)) return folder.priority;
   return task.priority;
+}
+
+/**
+ * Display and sort priority for a folder. The saved folder priority is not written.
+ * An explicit incomplete task with a higher rank wins until that task is completed.
+ * Inherited tasks match the folder, so they cannot raise it.
+ */
+export function effectiveFolderPriority(saved: FolderPriority, explicitIncomplete: readonly Priority[]): FolderPriority {
+  let best: FolderPriority = saved;
+  for (const priority of explicitIncomplete) {
+    if (FOLDER_PRIORITY_RANK[priority] > FOLDER_PRIORITY_RANK[best]) best = priority;
+  }
+  return best;
 }
 
 export function folderTargetStatus(targetDate: DateKey | null, today: DateKey): FolderTargetStatus {
@@ -93,6 +116,8 @@ export interface FolderCard extends Folder {
   progress: FolderProgress;
   target: FolderTargetStatus;
   taskCount: number;
+  /** Derived for display and priority sort. `priority` stays the saved value. */
+  effectivePriority: FolderPriority;
 }
 
 export type FolderListFilter = 'all' | 'active' | 'overdue' | 'completed' | 'archived';
@@ -118,7 +143,7 @@ export function presentFolders(cards: readonly FolderCard[], opts: { filter?: Fo
   const sort = opts.sort ?? 'name';
   out = [...out].sort((a, b) => {
     if (sort === 'manual') return a.sortOrder - b.sortOrder || a.name.localeCompare(b.name);
-    if (sort === 'priority') return PRIORITY_RANK[b.priority] - PRIORITY_RANK[a.priority] || a.name.localeCompare(b.name);
+    if (sort === 'priority') return FOLDER_PRIORITY_RANK[b.effectivePriority] - FOLDER_PRIORITY_RANK[a.effectivePriority] || a.name.localeCompare(b.name);
     if (sort === 'progress') return b.progress.percent - a.progress.percent || a.name.localeCompare(b.name);
     if (sort === 'created') return a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0;
     if (sort === 'updated') return a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0;
@@ -137,6 +162,8 @@ export function resolvePriority(
   input: { priority: Priority; priorityExplicit?: boolean },
   folder: Pick<Folder, 'priority'> | null,
 ): { priority: Priority; priorityExplicit: boolean } {
-  if (input.priorityExplicit === false && folder) return { priority: folder.priority, priorityExplicit: false };
+  if (input.priorityExplicit === false && folder && isNamedPriority(folder.priority)) return { priority: folder.priority, priorityExplicit: false };
+  // Unset folder priority cannot be inherited. Keep the task's own priority and the inherit flag.
+  if (input.priorityExplicit === false && folder) return { priority: input.priority, priorityExplicit: false };
   return { priority: input.priority, priorityExplicit: true };
 }

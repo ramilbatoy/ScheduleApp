@@ -19,7 +19,7 @@ import { folderGridCellStyle, folderGridWrapStyle } from '@/ui/layout/folderGrid
 import { spacing } from '@/ui/theme';
 
 const STATUSES: { value: StatusFilter; label: string }[] = [
-  { value: 'pending', label: 'Pending' },
+  { value: 'pending', label: 'To-do' },
   { value: 'overdue', label: 'Overdue' },
   { value: 'carried', label: 'Carried over' },
   { value: 'upcoming', label: 'Upcoming' },
@@ -89,7 +89,7 @@ export function ItemBrowseScreen({ kind, title }: { kind: ItemKind; title: strin
   );
   const category = categories.data?.find((c) => c.id === categoryId);
   const selectedFolder = folderId ? folders.data?.find((f) => f.id === folderId) : null;
-  const statusLabel = STATUSES.find((s) => s.value === status)?.label ?? 'Pending';
+  const statusLabel = STATUSES.find((s) => s.value === status)?.label ?? 'To-do';
   const folderLabel = folderId
     ? (selectedFolder?.name ?? 'Folder')
     : folderAssignment === 'unassigned'
@@ -183,7 +183,13 @@ export function ItemBrowseScreen({ kind, title }: { kind: ItemKind; title: strin
                 key={item.kind === 'folder' ? `folder-${item.group.folder.id}` : item.agenda.occurrence.id}
                 style={layout === 'grid' ? folderGridCellStyle(columns) : undefined}>
                 {item.kind === 'folder' ? (
-                  <FolderTaskCard group={item.group} today={today} compact={compact} testID={`list-folder-${index}`} />
+                  <FolderTaskCard
+                    group={item.group}
+                    today={today}
+                    compact={compact}
+                    effectivePriority={folders.data?.find((f) => f.id === item.group.folder.id)?.effectivePriority}
+                    testID={`list-folder-${index}`}
+                  />
                 ) : (
                   <AgendaRow
                     a={item.agenda}

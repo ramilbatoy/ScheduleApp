@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import type { ComponentProps, ReactNode } from 'react';
+import type { ComponentProps, ReactNode, Ref } from 'react';
 import {
   ActivityIndicator,
   Platform,
@@ -66,6 +66,7 @@ export function Screen({
   children,
   scroll = true,
   contentStyle,
+  scrollRef,
 }: {
   title?: string;
   subtitle?: string;
@@ -74,6 +75,7 @@ export function Screen({
   children: ReactNode;
   scroll?: boolean;
   contentStyle?: StyleProp<ViewStyle>;
+  scrollRef?: Ref<{ scrollTo: (opts: { y?: number; animated?: boolean }) => void }>;
 }) {
   const p = useTheme();
   const header = title ? (
@@ -96,6 +98,7 @@ export function Screen({
     <View style={{ flex: 1, backgroundColor: p.background }}>
       {scroll ? (
         <ScrollView
+          ref={scrollRef as never}
           contentContainerStyle={[styles.screenContent, contentStyle]}
           keyboardShouldPersistTaps="handled">
           {header}
@@ -220,6 +223,7 @@ export function Chip({
   color,
   icon,
   testID,
+  flexible,
 }: {
   label: string;
   selected?: boolean;
@@ -227,6 +231,8 @@ export function Chip({
   color?: string;
   icon?: IconName;
   testID?: string;
+  /** Let the label ellipsize so a tight header row keeps the control on screen. */
+  flexible?: boolean;
 }) {
   const p = useTheme();
   const accent = color ?? p.primary;
@@ -239,6 +245,7 @@ export function Chip({
       disabled={!onPress}
       style={[
         styles.chip,
+        flexible && { flexShrink: 1, minWidth: 0, maxWidth: 120 },
         {
           borderColor: selected ? accent : p.border,
           backgroundColor: selected ? `${accent}22` : p.surface,
@@ -246,7 +253,7 @@ export function Chip({
       ]}>
       {icon ? <Ionicons name={icon} size={14} color={selected ? accent : p.textSecondary} /> : null}
       {color && !icon ? <View style={[styles.dot, { backgroundColor: color }]} /> : null}
-      <AppText variant="label" color={selected ? accent : p.text} numberOfLines={1} style={styles.chipLabel}>
+      <AppText variant="label" color={selected ? accent : p.text} numberOfLines={1} style={[styles.chipLabel, flexible && { flexShrink: 1 }]}>
         {label}
       </AppText>
     </Pressable>

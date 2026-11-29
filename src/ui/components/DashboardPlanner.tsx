@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { addDaysKey, formatDateKey, fromDateKey, toDateKey } from '@/domain/dates';
+import { addDaysKey, formatDateKey, formatWeekTitle, fromDateKey, toDateKey } from '@/domain/dates';
 import type { Agenda, DateKey } from '@/domain/models';
 import { groupAgendaByDate, isSameMonth } from '@/domain/monthTable';
 import {
@@ -14,6 +14,7 @@ import {
 import { groupDayByFolder, groupWeekByFolder } from '@/domain/plannerGroups';
 import { selectEmptyFoldersForTasks } from '@/domain/taskListFolders';
 import { AgendaFilterBar, useAgendaFilterState } from '@/ui/components/AgendaFilterBar';
+import { WeekDayStrip } from '@/ui/components/DateStrip';
 import { DatePickerModal } from '@/ui/components/Pickers';
 import { MonthTaskGrid } from '@/ui/components/MonthTaskGrid';
 import { PlannerDayGroups, PlannerWeekGroups } from '@/ui/components/PlannerFolderGroups';
@@ -58,6 +59,7 @@ function usePlannerFolderContext(today: DateKey, filter: { text: string; status?
   const showEmpty = useSettings().showEmptyFoldersOnTasks;
   const cards = useQuery((s) => s.folders.cards(), []);
   const overall = new Map((cards.data ?? []).map((c) => [c.id, c.progress]));
+  const effective = new Map((cards.data ?? []).map((c) => [c.id, c.effectivePriority]));
   const emptyFolders = selectEmptyFoldersForTasks(cards.data ?? [], {
     enabled: showEmpty,
     search: filter.text,
@@ -67,7 +69,7 @@ function usePlannerFolderContext(today: DateKey, filter: { text: string; status?
     includeOnThisKind: true,
     today,
   });
-  return { overall, emptyFolders };
+  return { overall, emptyFolders, effective };
 }
 
 export function DashboardWeekView({
@@ -107,34 +109,26 @@ export function DashboardWeekView({
     sort: filterCtl.filter.sort,
     ...folderCtx,
   });
-  const title = `${formatDateKey(start, 'MMM d')} – ${formatDateKey(end, start.slice(5, 7) === end.slice(5, 7) ? 'd' : 'MMM d')}`;
+  const title = formatWeekTitle(start, end);
 
   return (
     <View style={{ gap: spacing.sm }} testID="dashboard-week">
-      <View style={styles.weekStrip} testID="dash-week-days">
-        {days.map((d) => (
-          <Pressable
-            key={d}
-            accessibilityRole="button"
-            accessibilityLabel={`Add on ${formatDateKey(d, 'EEEE')}`}
-            onPress={() => router.push({ pathname: '/quick-add', params: { date: d } })}
-            style={({ pressed }) => [
-              styles.weekDayChip,
-              { backgroundColor: d === today ? p.primarySoft : p.surfaceVariant, opacity: pressed ? 0.85 : 1 },
-            ]}
-            testID={`dash-week-${d}`}>
-            <AppText variant="caption" color={d === today ? p.primary : p.textSecondary} style={{ textAlign: 'center' }}>
-              {formatDateKey(d, 'EEE')}
-            </AppText>
-            <AppText variant="label" color={d === today ? p.primary : p.text} style={{ textAlign: 'center' }}>
-              {formatDateKey(d, 'd')}
-            </AppText>
-            <View style={styles.dotSlot}>
-              {d === today ? <View style={[styles.dot, { backgroundColor: p.primary }]} testID={`dash-week-dot-${d}`} /> : null}
-            </View>
-          </Pressable>
-        ))}
-      </View>
+      <WeekDayStrip
+        days={days}
+        selected={today}
+        today={today}
+        showTodayDot
+        onSelect={(d) => router.push({ pathname: '/quick-add', params: { date: d } })}
+        onPrev={() => onShiftWeek(-1)}
+        onNext={() => onShiftWeek(1)}
+        prevLabel="Previous week"
+        nextLabel="Next week"
+        testID="dash-week-days"
+        prevTestID="dash-week-prev"
+        nextTestID="dash-week-next"
+        dayTestID={(d) => `dash-week-${d}`}
+        dotTestID={(d) => `dash-week-dot-${d}`}
+      />
       <WeekFilterBar
         testID="dash-week-filter"
         state={filterCtl.state}
@@ -148,11 +142,9 @@ export function DashboardWeekView({
         onLayoutChange={setLayout}
         leading={
           <View style={styles.weekHeading} testID="dash-week-title-row">
-            <IconButton icon="chevron-back" label="Previous week" onPress={() => onShiftWeek(-1)} testID="dash-week-prev" />
-            <AppText variant="title" style={{ flex: 1, minWidth: 0 }} numberOfLines={1} testID="dash-week-title">
+            <AppText variant="title" style={{ flex: 1, minWidth: 0 }} numberOfLines={2} testID="dash-week-title">
               {title}
             </AppText>
-            <IconButton icon="chevron-forward" label="Next week" onPress={() => onShiftWeek(1)} testID="dash-week-next" />
           </View>
         }
         beforeSearch={
@@ -167,7 +159,15 @@ export function DashboardWeekView({
       />
       {items.error ? <ErrorState message={items.error} onRetry={items.reload} /> : null}
       {!items.data && !items.error ? <LoadingState /> : null}
-      {items.data ? <PlannerWeekGroups groups={grouped} today={today} layout={layout} testID="dash-week-groups" /> : null}
+      {items.data ? (
+        <PlannerWeekGroups
+          groups={grouped}
+          today={today}
+          layout={layout}
+          testID="dash-week-groups"
+          effectiveOf={(folder) => folderCtx.effective.get(folder.id) ?? folder.priority}
+        />
+      ) : null}
     </View>
   );
 }
@@ -269,6 +269,7 @@ export function DashboardMonthView({
           showTaskDate={(a) => a.occurrence.date !== anchor}
           hideUnassignedHeader
           layout={layout}
+          effectiveOf={(folder) => folderCtx.effective.get(folder.id) ?? folder.priority}
         />
       ) : null}
       <DatePickerModal

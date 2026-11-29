@@ -2,7 +2,9 @@ import { router } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, type LayoutRectangle } from 'react-native';
 
+import { formatDateKey } from '@/domain/dates';
 import type { FolderCard, FolderListFilter, FolderSortKey } from '@/domain/folderProgress';
+import { isNamedPriority } from '@/domain/models';
 import { useServices, useSettings } from '@/state/appStore';
 import { PRIORITY_LABEL } from '@/ui/components/AgendaRow';
 import { FolderCardChrome } from '@/ui/components/FolderCardChrome';
@@ -11,12 +13,13 @@ import { OptionsModal } from '@/ui/components/Pickers';
 import { ReadyScreen } from '@/ui/components/ReadyScreen';
 import { SearchFieldPopup } from '@/ui/components/SearchFieldPopup';
 import { ViewLayoutToggle, type ListLayout } from '@/ui/components/ViewLayoutToggle';
-import { AppText, Button, Card, Chip, EmptyState, ErrorState, Icon, IconButton, LoadingState } from '@/ui/components/primitives';
+import { AppText, Button, Chip, EmptyState, ErrorState, Icon, IconButton, LoadingState } from '@/ui/components/primitives';
 import { useFolderGridColumns } from '@/ui/hooks/useFolderGridColumns';
 import { useQuery, useTheme } from '@/ui/hooks';
+import { folderCardPaint } from '@/ui/folderCardPaint';
 import { folderGridCellStyle, folderGridWrapStyle } from '@/ui/layout/folderGrid';
 import { useSafeAndroidBack } from '@/ui/navigation';
-import { spacing } from '@/ui/theme';
+import { radius, spacing } from '@/ui/theme';
 
 const FOLDER_STATUS_LABEL: Record<FolderCard['status'], string> = {
   active: 'Active',
@@ -120,7 +123,7 @@ function ProjectsScreenReady() {
     <View style={{ flex: 1, backgroundColor: p.background }}>
       <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.md, paddingBottom: 120 }}>
         <View style={styles.titleRow}>
-          <AppText variant="display" style={{ flexShrink: 1 }} numberOfLines={1} testID="projects-title">
+          <AppText variant="title" style={styles.title} numberOfLines={1} testID="projects-title">
             Folder
           </AppText>
           <View style={styles.titleControls}>
@@ -133,6 +136,7 @@ function ProjectsScreenReady() {
               label={filterLabel}
               selected={filter !== 'all'}
               onPress={() => setPicker('filter')}
+              flexible
             />
             <Chip
               testID="projects-sort"
@@ -140,6 +144,7 @@ function ProjectsScreenReady() {
               label={sortLabel}
               selected={sort !== 'name'}
               onPress={() => setPicker('sort')}
+              flexible
             />
           </View>
         </View>
@@ -160,44 +165,67 @@ function ProjectsScreenReady() {
             const open = () => router.push({ pathname: '/folder/[id]', params: { id: card.id } });
             const completed = card.status === 'completed';
             const summary = `${card.progress.completed}/${card.progress.total || 0} completed · ${card.progress.percent}%${
-              card.progress.pending ? ` · ${card.progress.pending} pending` : ''
+              card.progress.pending ? ` · ${card.progress.pending} to-do` : ''
             }${card.progress.overdue ? ` · ${card.progress.overdue} overdue` : ''}`;
+            const paint = folderCardPaint(completed);
+            const overdueText =
+              card.target.overdue && card.progress.percent < 100
+                ? due
+                : card.progress.overdue
+                  ? `${card.progress.overdue} overdue`
+                  : null;
             return (
-              <View key={card.id} style={layout === 'grid' ? folderGridCellStyle(columns) : undefined}>
-                <Card
+              <View key={card.id} style={layout === 'grid' ? folderGridCellStyle(columns) : { minWidth: 0 }}>
+                <View
                   testID={`project-card-${index}`}
                   style={{
                     gap: compact ? spacing.xs : spacing.sm,
                     minWidth: 0,
-                    backgroundColor: completed ? (p.scheme === 'dark' ? '#3A414B' : '#E4E6EB') : p.surface,
+                    overflow: 'hidden',
+                    borderWidth: StyleSheet.hairlineWidth,
+                    borderColor: paint.borderColor,
+                    borderRadius: radius.lg,
+                    backgroundColor: paint.backgroundColor,
+                    padding: spacing.lg,
                   }}>
-                  <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' }}>
-                    <View style={{ flex: 1, minWidth: 0 }}>
+                  <View style={{ height: 8, marginTop: -spacing.lg, marginHorizontal: -spacing.lg, backgroundColor: paint.tab }} />
+                  <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start', minWidth: 0 }}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Open folder ${card.name}`}
+                      onPress={open}
+                      style={{ flex: 1, minWidth: 0 }}
+                      testID={`project-card-${index}-open`}>
                       <FolderCardChrome
                         name={card.name}
                         color={card.color}
                         icon={card.icon}
                         percent={card.progress.percent}
                         summary={summary}
-                        priorityLabel={PRIORITY_LABEL[card.priority]}
-                        priorityColor={p.priority[card.priority]}
-                        targetText={due}
+                        detail={settings.folderDetailView}
+                        todoCount={card.progress.pending}
+                        metaInline={layout === 'list'}
+                        dateRangeText={card.target.date ? formatDateKey(card.target.date, 'MMM d, yyyy') : null}
+                        overdueText={overdueText}
+                        priorityLabel={isNamedPriority(card.effectivePriority) ? PRIORITY_LABEL[card.effectivePriority] : ''}
+                        priorityColor={isNamedPriority(card.effectivePriority) ? p.priority[card.effectivePriority] : p.textSecondary}
+                        targetText={layout === 'list' ? null : due}
                         targetUrgent={!!(card.target.overdue && card.progress.percent < 100)}
                         statusLabel={card.status !== 'active' ? FOLDER_STATUS_LABEL[card.status] : null}
                         compact={compact}
                         titleLines={2}
+                        ink={paint.ink}
                         testID={`project-card-${index}`}
-                        onOpen={open}
                       />
-                    </View>
+                    </Pressable>
                     {sort === 'manual' ? (
-                      <View>
+                      <View style={{ flexShrink: 0 }}>
                         <Button label="Up" compact tone="ghost" onPress={() => move(card.id, -1)} />
                         <Button label="Down" compact tone="ghost" onPress={() => move(card.id, 1)} />
                       </View>
                     ) : null}
                   </View>
-                </Card>
+                </View>
               </View>
             );
           })}
@@ -252,8 +280,9 @@ function ProjectsScreenReady() {
 }
 
 const styles = StyleSheet.create({
-  titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, justifyContent: 'space-between', flexWrap: 'wrap' },
-  titleControls: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flexWrap: 'wrap', justifyContent: 'flex-end', flexShrink: 1 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 40, minWidth: 0 },
+  title: { flexShrink: 1, minWidth: 48 },
+  titleControls: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: spacing.xs },
   overviewRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
   fab: {
     position: 'absolute',

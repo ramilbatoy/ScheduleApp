@@ -17,8 +17,9 @@ export type NavItemId = (typeof NAV_ITEM_IDS)[number];
  * Bumped when existing installs must be forced onto the canonical drawer order.
  * Saves that already carry this revision keep the user's order.
  * Revision 3 re-forces after #33's revision 2 so post-migrate custom orders reset once.
+ * Revision 4 adds Back up directly under Settings.
  */
-export const DRAWER_ORDER_REVISION = 3;
+export const DRAWER_ORDER_REVISION = 4;
 
 export interface NavigationPrefs {
   drawerEnabled: boolean;
@@ -38,7 +39,7 @@ export interface NavigationPrefs {
  * The Projects row is the Folders screen (`/projects`); there is no second route.
  * There is no `/calendar` route — footer Calendar focuses Month on Day.
  */
-export const DEFAULT_DRAWER_ORDER: NavItemId[] = ['projects', 'statistics', 'settings', 'about'];
+export const DEFAULT_DRAWER_ORDER: NavItemId[] = ['projects', 'statistics', 'settings', 'backup', 'about'];
 
 /**
  * Force the NeoPlanner drawer order when the saved prefs have not yet been

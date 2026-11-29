@@ -2,6 +2,7 @@ import type { Database } from '../../db/types';
 import { isDateKey, nowIso, todayKey, type Clock } from '../dates';
 import {
   computeFolderProgress,
+  effectiveFolderPriority,
   folderTargetStatus,
   presentFolders,
   type FolderCard,
@@ -11,11 +12,13 @@ import {
 } from '../folderProgress';
 import { newId } from '../ids';
 import {
+  FOLDER_PRIORITIES,
   NotFoundError,
-  PRIORITIES,
   ValidationError,
+  isNamedPriority,
   type DateKey,
   type Folder,
+  type FolderPriority,
   type FolderStatus,
   type Priority,
   type Task,
@@ -48,7 +51,7 @@ export interface FolderInput {
   color: string;
   icon: string;
   targetDate?: DateKey | null;
-  priority: Priority;
+  priority: FolderPriority;
 }
 
 export type FolderDeletePlan = { mode: 'unassign' } | { mode: 'move'; folderId: string };
@@ -115,11 +118,21 @@ export class FolderService {
         sources.push({ taskId: task.id, kind: task.kind, recurring: !!task.recurringRuleId, status: o.status, date: o.date });
       }
     }
+    const openTaskIds = new Set<string>();
+    for (const source of sources) {
+      if (source.kind === 'task' && (source.status === 'pending' || source.status === 'missed')) openTaskIds.add(source.taskId);
+    }
+    const explicitIncomplete: Priority[] = [];
+    for (const task of mine) {
+      if (task.kind !== 'task' || task.priorityExplicit === false || !openTaskIds.has(task.id)) continue;
+      explicitIncomplete.push(task.priority);
+    }
     return {
       ...folder,
       progress: computeFolderProgress(sources, today),
       target: folderTargetStatus(folder.targetDate, today),
       taskCount: mine.length,
+      effectivePriority: effectiveFolderPriority(folder.priority, explicitIncomplete),
     };
   }
 
@@ -195,7 +208,7 @@ export class FolderService {
         for (const task of tasks) {
           const patch: Partial<Task> = { folderId: null, updatedAt: now };
           if (!task.priorityExplicit) {
-            patch.priority = folder.priority;
+            if (isNamedPriority(folder.priority)) patch.priority = folder.priority;
             patch.priorityExplicit = true;
           }
           await repos.tasks.patch(task.id, patch);
@@ -232,8 +245,10 @@ export class FolderService {
         const patch: Partial<Task> = { folderId: null, updatedAt: now };
         if (!task.priorityExplicit && task.folderId) {
           const current = await repos.folders.get(task.folderId);
-          if (current) {
+          if (current && isNamedPriority(current.priority)) {
             patch.priority = current.priority;
+            patch.priorityExplicit = true;
+          } else if (current) {
             patch.priorityExplicit = true;
           }
         }
@@ -253,7 +268,7 @@ export class FolderService {
     if (description.length > 500) throw new ValidationError('Description must be 500 characters or fewer.');
     if (!HEX.test(raw.color)) throw new ValidationError('Color must be a hex value like #6366F1.');
     if (!(FOLDER_ICONS as readonly string[]).includes(raw.icon)) throw new ValidationError('Choose a folder icon from the list.');
-    if (!PRIORITIES.includes(raw.priority)) throw new ValidationError('Unknown priority.');
+    if (!FOLDER_PRIORITIES.includes(raw.priority)) throw new ValidationError('Unknown priority.');
     const targetDate = raw.targetDate ?? null;
     if (targetDate && !isDateKey(targetDate)) throw new ValidationError('Target date is invalid.');
     this.assertActiveName(name, activePeers, selfId);

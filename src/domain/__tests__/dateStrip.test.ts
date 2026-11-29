@@ -1,6 +1,6 @@
-import { addDaysKey, fixedClock, nowTimeOfDay } from '@/domain/dates';
+import { addDaysKey, fixedClock, formatWeekTitle, nowTimeOfDay } from '@/domain/dates';
 import type { Agenda, Occurrence, Task } from '@/domain/models';
-import { DATE_STRIP_RADIUS, dateStripWindow, dayProgressFromAgenda, shiftSelectedDate } from '@/ui/components/DateStrip';
+import { DATE_STRIP_RADIUS, dateStripWindow, dayProgressFromAgenda, shiftSelectedDate, visibleWeekDays } from '@/ui/components/DateStrip';
 
 describe('nowTimeOfDay', () => {
   it('returns the clock local HH:mm without overwriting semantics for seeded pickers', () => {
@@ -26,6 +26,27 @@ describe('dateStripWindow', () => {
   it('shifts by civil days (no UTC day-shift across local midnight)', () => {
     expect(shiftSelectedDate('2026-03-01', -1)).toBe('2026-02-28');
     expect(shiftSelectedDate('2026-12-31', 1)).toBe('2027-01-01');
+  });
+
+  it('shows the Monday week that contains the selected day', () => {
+    expect(visibleWeekDays('2026-03-10')).toEqual([
+      '2026-03-09',
+      '2026-03-10',
+      '2026-03-11',
+      '2026-03-12',
+      '2026-03-13',
+      '2026-03-14',
+      '2026-03-15',
+    ]);
+    expect(shiftSelectedDate('2026-03-15', 1)).toBe('2026-03-16');
+    expect(visibleWeekDays('2026-03-16')[0]).toBe('2026-03-16');
+  });
+});
+
+describe('formatWeekTitle', () => {
+  it('uses the full month name', () => {
+    expect(formatWeekTitle('2026-12-01', '2026-12-07')).toBe('December 1 – 7');
+    expect(formatWeekTitle('2026-11-30', '2026-12-06')).toBe('November 30 – December 6');
   });
 });
 

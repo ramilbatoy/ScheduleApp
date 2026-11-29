@@ -173,6 +173,32 @@ export const SQLITE_MIGRATIONS: SqlMigration[] = [
       `CREATE INDEX ix_subtasks_deadline ON task_subtasks(deadline_at)`,
     ],
   },
+  {
+    version: 5,
+    name: '005_folder_priority_none',
+    statements: [
+      `CREATE TABLE folders_v5 (
+        id TEXT PRIMARY KEY NOT NULL,
+        name TEXT NOT NULL,
+        description TEXT NOT NULL DEFAULT '',
+        color TEXT NOT NULL,
+        icon TEXT NOT NULL,
+        target_date TEXT,
+        priority TEXT NOT NULL CHECK (priority IN ('none','low','medium','high','urgent')),
+        status TEXT NOT NULL CHECK (status IN ('active','archived','completed')),
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        archived_at TEXT
+      )`,
+      `INSERT INTO folders_v5 (id, name, description, color, icon, target_date, priority, status, sort_order, created_at, updated_at, archived_at)
+       SELECT id, name, description, color, icon, target_date, priority, status, sort_order, created_at, updated_at, archived_at FROM folders`,
+      `DROP TABLE folders`,
+      `ALTER TABLE folders_v5 RENAME TO folders`,
+      `CREATE UNIQUE INDEX ux_folders_active_name ON folders(name) WHERE status = 'active'`,
+      `CREATE INDEX ix_folders_status ON folders(status, sort_order)`,
+    ],
+  },
 ];
 
 export const LATEST_SCHEMA_VERSION = SQLITE_MIGRATIONS[SQLITE_MIGRATIONS.length - 1].version;

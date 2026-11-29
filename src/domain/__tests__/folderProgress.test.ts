@@ -1,4 +1,4 @@
-import { computeFolderProgress, effectivePriority, folderIsOverdue, folderTargetStatus, presentFolders, resolvePriority, type FolderCard } from '../folderProgress';
+import { computeFolderProgress, effectiveFolderPriority, effectivePriority, folderIsOverdue, folderTargetStatus, presentFolders, resolvePriority, type FolderCard } from '../folderProgress';
 import type { Folder } from '../models';
 import {
   activeDrawerItem,
@@ -63,6 +63,7 @@ describe('folder progress rules', () => {
       progress: { total: 1, completed: 0, pending: 1, overdue: 0, events: 0, percent: 0 },
       target: folderTargetStatus(base.targetDate, today),
       taskCount: 1,
+      effectivePriority: 'high',
     };
     const done: FolderCard = { ...open, progress: { ...open.progress, completed: 1, pending: 0, percent: 100 } };
     expect(folderTargetStatus('2026-03-01', today)).toMatchObject({ remainingDays: -9, overdue: true, approaching: false });
@@ -73,9 +74,9 @@ describe('folder progress rules', () => {
 
   it('filters and sorts folder cards', () => {
     const cards: FolderCard[] = [
-      { ...folder({ id: 'a', name: 'Alpha', priority: 'low', targetDate: '2026-04-01' }), progress: { total: 1, completed: 0, pending: 1, overdue: 0, events: 0, percent: 10 }, target: folderTargetStatus('2026-04-01', today), taskCount: 1 },
-      { ...folder({ id: 'b', name: 'Beta', priority: 'urgent', status: 'archived', targetDate: '2026-03-01' }), progress: { total: 0, completed: 0, pending: 0, overdue: 0, events: 0, percent: 0 }, target: folderTargetStatus('2026-03-01', today), taskCount: 0 },
-      { ...folder({ id: 'c', name: 'Gamma', status: 'completed' }), progress: { total: 2, completed: 2, pending: 0, overdue: 0, events: 0, percent: 100 }, target: folderTargetStatus(null, today), taskCount: 2 },
+      { ...folder({ id: 'a', name: 'Alpha', priority: 'low', targetDate: '2026-04-01' }), progress: { total: 1, completed: 0, pending: 1, overdue: 0, events: 0, percent: 10 }, target: folderTargetStatus('2026-04-01', today), taskCount: 1, effectivePriority: 'low' },
+      { ...folder({ id: 'b', name: 'Beta', priority: 'urgent', status: 'archived', targetDate: '2026-03-01' }), progress: { total: 0, completed: 0, pending: 0, overdue: 0, events: 0, percent: 0 }, target: folderTargetStatus('2026-03-01', today), taskCount: 0, effectivePriority: 'urgent' },
+      { ...folder({ id: 'c', name: 'Gamma', status: 'completed' }), progress: { total: 2, completed: 2, pending: 0, overdue: 0, events: 0, percent: 100 }, target: folderTargetStatus(null, today), taskCount: 2, effectivePriority: 'high' },
     ];
     expect(presentFolders(cards, { filter: 'archived' }).map((c) => c.id)).toEqual(['b']);
     expect(presentFolders(cards, { filter: 'completed' }).map((c) => c.id)).toEqual(['c']);
@@ -91,6 +92,16 @@ describe('folder progress rules', () => {
     expect(effectivePriority({ priority: 'medium', priorityExplicit: false }, null)).toBe('medium');
     expect(resolvePriority({ priority: 'low', priorityExplicit: false }, project)).toEqual({ priority: 'urgent', priorityExplicit: false });
     expect(resolvePriority({ priority: 'low', priorityExplicit: true }, project)).toEqual({ priority: 'low', priorityExplicit: true });
+    const unset = folder({ priority: 'none' });
+    expect(effectivePriority({ priority: 'medium', priorityExplicit: false }, unset)).toBe('medium');
+    expect(resolvePriority({ priority: 'medium', priorityExplicit: false }, unset)).toEqual({ priority: 'medium', priorityExplicit: false });
+  });
+
+  it('raises the displayed folder priority from an incomplete task without changing the saved rank', () => {
+    expect(effectiveFolderPriority('none', [])).toBe('none');
+    expect(effectiveFolderPriority('low', ['medium', 'urgent'])).toBe('urgent');
+    expect(effectiveFolderPriority('urgent', ['high'])).toBe('urgent');
+    expect(effectiveFolderPriority('high', [])).toBe('high');
   });
 });
 
@@ -101,17 +112,18 @@ describe('navigation prefs', () => {
     // Legacy drawer id from the removed `/calendar` route is stripped.
     expect(sanitizeNavigation({ drawerEnabled: true, order: ['today', 'calendar', 'tasks'] }).order).toEqual(['today', 'tasks']);
     expect(sanitizeNavigation(null).drawerEnabled).toBe(true);
-    expect(sanitizeNavigation(null).order).toEqual(['projects', 'statistics', 'settings', 'about']);
+    expect(sanitizeNavigation(null).order).toEqual(['projects', 'statistics', 'settings', 'backup', 'about']);
     expect(sanitizeNavigation({ drawerEnabled: true, order: [] }).order).toEqual([]);
-    expect(upgradeDrawerOrder(['tasks', 'projects', 'about'])).toEqual(['projects', 'statistics', 'settings', 'about']);
-    expect(upgradeDrawerOrder(['projects', 'today'])).toEqual(['projects', 'statistics', 'settings', 'about']);
-    expect(upgradeDrawerOrder(['about', 'settings'], 2)).toEqual(['projects', 'statistics', 'settings', 'about']);
+    expect(upgradeDrawerOrder(['tasks', 'projects', 'about'])).toEqual(['projects', 'statistics', 'settings', 'backup', 'about']);
+    expect(upgradeDrawerOrder(['projects', 'today'])).toEqual(['projects', 'statistics', 'settings', 'backup', 'about']);
+    expect(upgradeDrawerOrder(['about', 'settings'], 2)).toEqual(['projects', 'statistics', 'settings', 'backup', 'about']);
+    expect(upgradeDrawerOrder(['about', 'settings'], 3)).toEqual(['projects', 'statistics', 'settings', 'backup', 'about']);
     expect(upgradeDrawerOrder(['projects', 'today'], DRAWER_ORDER_REVISION)).toEqual(['projects', 'today']);
     const migrated = applyDrawerOrderMigration({ drawerEnabled: true, order: ['today', 'about'] });
     expect(migrated.changed).toBe(true);
     expect(migrated.prefs).toEqual({
       drawerEnabled: true,
-      order: ['projects', 'statistics', 'settings', 'about'],
+      order: ['projects', 'statistics', 'settings', 'backup', 'about'],
       orderRevision: DRAWER_ORDER_REVISION,
     });
     const fromRev2 = applyDrawerOrderMigration({
@@ -120,7 +132,7 @@ describe('navigation prefs', () => {
       orderRevision: 2,
     });
     expect(fromRev2.changed).toBe(true);
-    expect(fromRev2.prefs.order).toEqual(['projects', 'statistics', 'settings', 'about']);
+    expect(fromRev2.prefs.order).toEqual(['projects', 'statistics', 'settings', 'backup', 'about']);
     expect(fromRev2.prefs.orderRevision).toBe(DRAWER_ORDER_REVISION);
     const kept = applyDrawerOrderMigration({
       drawerEnabled: true,

@@ -1,9 +1,9 @@
-import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { formatDateKey, todayKey } from '@/domain/dates';
-import { PRIORITIES, type DateKey, type Folder, type Priority } from '@/domain/models';
+import { isNamedPriority, PRIORITIES, type DateKey, type Folder, type FolderPriority, type Priority } from '@/domain/models';
 import type { FolderInput } from '@/domain/services/folderService';
 import { FOLDER_COLORS, FOLDER_ICONS } from '@/domain/services/folderService';
 import { useAppStore, useServices } from '@/state/appStore';
@@ -19,7 +19,7 @@ const EMPTY: FolderInput = {
   color: FOLDER_COLORS[6] ?? '#6366F1',
   icon: 'folder-outline',
   targetDate: null,
-  priority: 'medium',
+  priority: 'none',
 };
 
 export function FolderForm(props: {
@@ -48,6 +48,10 @@ function FolderFormBody({
   const showPriority = useAppStore((s) => s.settings?.showFolderPriority === true);
   const showTarget = useAppStore((s) => s.settings?.showFolderTargetDate === true);
   const today = todayKey(services.clock);
+  const scrollRef = useRef<{ scrollTo: (opts: { y?: number; animated?: boolean }) => void } | null>(null);
+  const descriptionY = useRef(0);
+  const descriptionFocused = useRef(false);
+  const [keyboardInset, setKeyboardInset] = useState(0);
   const [value, setValue] = useState<FolderInput>(() =>
     folder
       ? { name: folder.name, description: folder.description, color: folder.color, icon: folder.icon, targetDate: folder.targetDate, priority: folder.priority }
@@ -56,13 +60,38 @@ function FolderFormBody({
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [pickingDate, setPickingDate] = useState(false);
-  const [picker, setPicker] = useState<null | 'color' | 'icon'>(null);
+  const [picker, setPicker] = useState<null | 'look' | 'priority'>(null);
+
+  function scrollDescriptionIntoView() {
+    requestAnimationFrame(() => {
+      scrollRef.current?.scrollTo({ y: Math.max(0, descriptionY.current - spacing.md), animated: true });
+    });
+  }
+
+  useEffect(() => {
+    if (!visible) return undefined;
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const show = Keyboard.addListener(showEvent, (e) => {
+      const height = e.endCoordinates?.height ?? 0;
+      // Modals on Android do not resize with adjustResize, so pad the sheet by the keyboard inset.
+      setKeyboardInset(Platform.OS === 'android' ? height : 0);
+      if (descriptionFocused.current) scrollDescriptionIntoView();
+    });
+    const hide = Keyboard.addListener(hideEvent, () => setKeyboardInset(0));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, [visible]);
 
   async function save() {
     setSaving(true);
     setError(null);
     try {
-      const saved = folder ? await services.folders.update(folder.id, value) : await services.folders.create(value);
+      const priority: FolderPriority = showPriority ? value.priority : folder ? folder.priority : 'none';
+      const payload = { ...value, priority };
+      const saved = folder ? await services.folders.update(folder.id, payload) : await services.folders.create(payload);
       onSaved(saved);
       onClose();
     } catch (e) {
@@ -72,104 +101,139 @@ function FolderFormBody({
     }
   }
 
+  const priorityNamed = isNamedPriority(value.priority);
+
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={[styles.backdrop, { backgroundColor: p.overlay }]} onPress={onClose} accessibilityLabel="Close folder editor" />
-      <View style={[styles.sheet, { backgroundColor: p.surface, paddingBottom: insets.bottom + spacing.lg, maxHeight: '92%' }]}>
-        <AppText variant="title">{folder ? 'Edit folder' : 'New folder'}</AppText>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: spacing.md }}>
-          <Field label="Name">
-            <Input testID="folder-name" value={value.name} onChangeText={(name) => setValue((v) => ({ ...v, name }))} placeholder="e.g. Website launch" maxLength={60} />
-          </Field>
-          <Field label="Description">
-            <Input testID="folder-description" value={value.description ?? ''} onChangeText={(description) => setValue((v) => ({ ...v, description }))} placeholder="Optional" multiline maxLength={500} />
-          </Field>
-          <Field label="Color">
-            <Pressable
-              testID="folder-color"
-              accessibilityRole="button"
-              accessibilityLabel="Choose color"
-              onPress={() => setPicker('color')}
-              style={[styles.choice, { borderColor: p.border, backgroundColor: p.surface }]}>
-              <View style={[styles.swatch, { backgroundColor: value.color }]} />
-              <AppText style={{ flex: 1 }}>{value.color}</AppText>
-              <AppText color={p.primary}>Choose</AppText>
-            </Pressable>
-          </Field>
-          <Field label="Icon">
-            <Pressable
-              testID="folder-icon"
-              accessibilityRole="button"
-              accessibilityLabel="Choose icon"
-              onPress={() => setPicker('icon')}
-              style={[styles.choice, { borderColor: p.border, backgroundColor: p.surface }]}>
-              <View style={[styles.iconPick, { backgroundColor: `${value.color}22` }]}>
-                <Icon name={value.icon as IconName} color={value.color} />
-              </View>
-              <AppText style={{ flex: 1 }}>Icon</AppText>
-              <AppText color={p.primary}>Choose</AppText>
-            </Pressable>
-          </Field>
-          {showPriority ? (
-            <Field label="Priority" hint="Tasks without their own priority use this.">
-              <View style={styles.wrap}>
-                {PRIORITIES.map((pr) => (
-                  <Chip key={pr} label={PRIORITY_LABEL[pr]} color={p.priority[pr]} selected={value.priority === pr} onPress={() => setValue((v) => ({ ...v, priority: pr as Priority }))} />
-                ))}
-              </View>
+      <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined} enabled={Platform.OS === 'ios'}>
+        <Pressable style={[styles.backdrop, { backgroundColor: p.overlay }]} onPress={onClose} accessibilityLabel="Close folder editor" />
+        <View
+          style={[
+            styles.sheet,
+            {
+              backgroundColor: p.surface,
+              paddingBottom: insets.bottom + spacing.lg + keyboardInset,
+              maxHeight: keyboardInset > 0 ? '100%' : '92%',
+            },
+          ]}>
+          <AppText variant="title">{folder ? 'Edit folder' : 'New folder'}</AppText>
+          <ScrollView
+            ref={scrollRef as never}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.sm }}>
+            <Field label="Name">
+              <Input testID="folder-name" value={value.name} onChangeText={(name) => setValue((v) => ({ ...v, name }))} placeholder="e.g. Website launch" maxLength={60} />
             </Field>
-          ) : null}
-          {showTarget ? (
-          <Field label="Target date" hint="A project deadline. It does not move task dates.">
-            <View style={styles.wrap}>
-              <Chip
-                testID="folder-target"
-                icon="flag-outline"
-                label={value.targetDate ? formatDateKey(value.targetDate, 'MMM d, yyyy') : 'No target'}
-                selected={!!value.targetDate}
-                onPress={() => setPickingDate(true)}
-              />
-              {value.targetDate ? <Chip label="Clear" onPress={() => setValue((v) => ({ ...v, targetDate: null }))} /> : null}
+            <View
+              onLayout={(e) => {
+                descriptionY.current = e.nativeEvent.layout.y;
+              }}>
+              <Field label="Description">
+                <Input
+                  testID="folder-description"
+                  value={value.description ?? ''}
+                  onChangeText={(description) => {
+                    setValue((v) => ({ ...v, description }));
+                    scrollDescriptionIntoView();
+                  }}
+                  onFocus={() => {
+                    descriptionFocused.current = true;
+                    scrollDescriptionIntoView();
+                  }}
+                  onBlur={() => {
+                    descriptionFocused.current = false;
+                  }}
+                  placeholder="Optional"
+                  multiline
+                  scrollEnabled={false}
+                  maxLength={500}
+                />
+              </Field>
             </View>
-          </Field>
-          ) : null}
-          {error ? <AppText color={p.error}>{error}</AppText> : null}
-        </ScrollView>
-        <View style={{ flexDirection: 'row', gap: spacing.md }}>
-          <Button label="Cancel" tone="secondary" onPress={onClose} style={{ flex: 1 }} />
-          <Button testID="folder-save" label={folder ? 'Save' : 'Create'} onPress={save} loading={saving} disabled={!value.name.trim()} style={{ flex: 1 }} />
+            <View style={styles.options} testID="folder-options-row">
+              <Pressable
+                testID="folder-icon"
+                accessibilityRole="button"
+                accessibilityLabel="Choose icon and color"
+                onPress={() => setPicker('look')}
+                style={[styles.option, { borderColor: p.border, backgroundColor: p.surface }]}>
+                <View style={[styles.iconPick, { backgroundColor: `${value.color}22` }]}>
+                  <Icon name={value.icon as IconName} color={value.color} />
+                </View>
+                <AppText numberOfLines={1}>Icon</AppText>
+              </Pressable>
+              {showPriority ? (
+                <Pressable
+                  testID="folder-priority"
+                  accessibilityRole="button"
+                  accessibilityLabel={priorityNamed ? `Priority ${PRIORITY_LABEL[value.priority as Priority]}` : 'Set priority'}
+                  onPress={() => setPicker('priority')}
+                  style={[styles.option, { borderColor: p.border, backgroundColor: p.surface }]}>
+                  <Icon name={priorityNamed ? 'flag' : 'flag-outline'} color={priorityNamed ? p.priority[value.priority as Priority] : p.textSecondary} />
+                </Pressable>
+              ) : null}
+              {showTarget ? (
+                <Chip
+                  testID="folder-target"
+                  icon="flag-outline"
+                  label={value.targetDate ? formatDateKey(value.targetDate, 'MMM d, yyyy') : 'Target'}
+                  selected={!!value.targetDate}
+                  onPress={() => setPickingDate(true)}
+                  flexible
+                />
+              ) : null}
+              {showTarget && value.targetDate ? <Chip label="Clear" onPress={() => setValue((v) => ({ ...v, targetDate: null }))} /> : null}
+            </View>
+            {error ? <AppText color={p.error}>{error}</AppText> : null}
+          </ScrollView>
+          <View style={{ flexDirection: 'row', gap: spacing.md }}>
+            <Button label="Cancel" tone="secondary" onPress={onClose} style={{ flex: 1 }} />
+            <Button testID="folder-save" label={folder ? 'Save' : 'Create'} onPress={save} loading={saving} disabled={!value.name.trim()} style={{ flex: 1 }} />
+          </View>
         </View>
-      </View>
-      <Sheet visible={picker === 'color'} title="Color" onClose={() => setPicker(null)}>
-        <View style={styles.wrap}>
+      </KeyboardAvoidingView>
+      <Sheet visible={picker === 'look'} title="Icon" onClose={() => setPicker(null)}>
+        <AppText variant="caption" muted>
+          Color
+        </AppText>
+        <View style={styles.wrap} testID="folder-color">
           {FOLDER_COLORS.map((color) => (
             <Pressable
               key={color}
               accessibilityRole="button"
               accessibilityLabel={`Color ${color}`}
-              onPress={() => {
-                setValue((v) => ({ ...v, color }));
-                setPicker(null);
-              }}
+              onPress={() => setValue((v) => ({ ...v, color }))}
               style={[styles.swatch, { backgroundColor: color }, value.color === color && { borderColor: p.text, borderWidth: 2 }]}
             />
           ))}
         </View>
-      </Sheet>
-      <Sheet visible={picker === 'icon'} title="Icon" onClose={() => setPicker(null)}>
+        <AppText variant="caption" muted>
+          Icon
+        </AppText>
         <View style={styles.wrap}>
           {FOLDER_ICONS.map((icon) => (
             <Pressable
               key={icon}
               accessibilityRole="button"
               accessibilityLabel={icon}
-              onPress={() => {
-                setValue((v) => ({ ...v, icon }));
-                setPicker(null);
-              }}
+              onPress={() => setValue((v) => ({ ...v, icon }))}
               style={[styles.iconPick, { backgroundColor: value.icon === icon ? p.primarySoft : p.surfaceVariant }]}>
               <Icon name={icon as IconName} color={value.icon === icon ? p.primary : p.textSecondary} />
             </Pressable>
+          ))}
+        </View>
+      </Sheet>
+      <Sheet visible={picker === 'priority'} title="Priority" onClose={() => setPicker(null)}>
+        <View style={styles.wrap}>
+          <Chip label="None" selected={value.priority === 'none'} onPress={() => setValue((v) => ({ ...v, priority: 'none' }))} />
+          {PRIORITIES.map((pr) => (
+            <Chip
+              key={pr}
+              label={PRIORITY_LABEL[pr]}
+              color={p.priority[pr]}
+              selected={value.priority === pr}
+              onPress={() => setValue((v) => ({ ...v, priority: pr as Priority }))}
+            />
           ))}
         </View>
       </Sheet>
@@ -186,10 +250,12 @@ function FolderFormBody({
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1 },
+  fill: { flex: 1, justifyContent: 'flex-end' },
+  backdrop: { ...StyleSheet.absoluteFill },
   sheet: { borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: spacing.lg, gap: spacing.md, width: '100%', maxWidth: 560, alignSelf: 'center' },
+  options: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, minWidth: 0 },
+  option: { minHeight: 44, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.md, paddingHorizontal: spacing.sm, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  choice: { minHeight: 48, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.md, paddingHorizontal: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   swatch: { width: 28, height: 28, borderRadius: 14 },
   iconPick: { width: 40, height: 40, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
 });

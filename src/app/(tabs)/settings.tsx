@@ -1,5 +1,5 @@
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { APP_HEADER_NAME } from '@/domain/branding';
@@ -22,7 +22,7 @@ const NAV_LABEL: Record<NavItemId, string> = {
   statistics: 'Statistics',
   categories: 'Categories',
   theme: 'Theme',
-  backup: 'Backup & Restore',
+  backup: 'Back up',
   settings: 'Settings',
   about: `About ${APP_HEADER_NAME}`,
 };
@@ -57,6 +57,32 @@ function SettingsScreenReady() {
   const [busy, setBusy] = useState(false);
   const [advanced, setAdvanced] = useState(false);
   const run = useAction();
+  const backupToken = useAppStore((s) => s.settingsBackupToken);
+  const scrollRef = useRef<{ scrollTo: (opts: { y?: number; animated?: boolean }) => void } | null>(null);
+  const backupY = useRef(0);
+  const scrolledFor = useRef(0);
+
+  const scrollToBackup = useCallback(() => {
+    if (!backupToken || scrolledFor.current === backupToken) return;
+    const y = backupY.current;
+    if (!scrollRef.current || y < 40) return;
+    scrollRef.current.scrollTo({ y: Math.max(0, y - 12), animated: true });
+    scrolledFor.current = backupToken;
+  }, [backupToken]);
+
+  // The drawer can request this before Settings is the focused tab, so scroll once it is visible and laid out.
+  useFocusEffect(
+    useCallback(() => {
+      if (!backupToken || scrolledFor.current === backupToken) return undefined;
+      setAdvanced(false);
+      const id = setInterval(scrollToBackup, 80);
+      const stop = setTimeout(() => clearInterval(id), 1600);
+      return () => {
+        clearInterval(id);
+        clearTimeout(stop);
+      };
+    }, [backupToken, scrollToBackup]),
+  );
 
   function moveNav(id: NavItemId, dir: -1 | 1) {
     const order = [...settings.navigation.order];
@@ -243,7 +269,7 @@ function SettingsScreenReady() {
   }
 
   return (
-    <Screen title="Settings">
+    <Screen title="Settings" scrollRef={scrollRef}>
       <AppText variant="label" muted>
         APPEARANCE
       </AppText>
@@ -293,6 +319,20 @@ function SettingsScreenReady() {
           description="Day, Week, and Month folder cards start collapsed. You can still expand or collapse any card."
           value={settings.collapseFoldersByDefault}
           onChange={(v) => update('collapseFoldersByDefault', v)}
+        />
+        <Divider />
+        <AppText>Folder view</AppText>
+        <AppText variant="caption" muted>
+          Under each folder progress bar on Day, Week, and Month. Simple is a to-do count and priority. Advance keeps the full details.
+        </AppText>
+        <Segmented<'simple' | 'advance'>
+          testID="folder-detail-view"
+          value={settings.folderDetailView}
+          onChange={(v) => update('folderDetailView', v)}
+          options={[
+            { value: 'simple', label: 'Simple' },
+            { value: 'advance', label: 'Advance' },
+          ]}
         />
         <Divider />
         <SwitchRow
@@ -409,6 +449,12 @@ function SettingsScreenReady() {
         <ListRow testID="manage-categories" icon="pricetags-outline" label="Manage categories" onPress={() => router.push('/categories')} />
       </Card>
 
+      <View
+        testID="backup-section"
+        style={{ gap: spacing.md }}
+        onLayout={(e) => {
+          backupY.current = e.nativeEvent.layout.y;
+        }}>
       <AppText variant="label" muted>
         BACKUP & RESTORE
       </AppText>
@@ -435,6 +481,7 @@ function SettingsScreenReady() {
           Backups are plain JSON files that stay on your device. Restoring replaces all current data after you confirm.
         </AppText>
       </Card>
+      </View>
 
       <AppText variant="label" muted>
         ABOUT

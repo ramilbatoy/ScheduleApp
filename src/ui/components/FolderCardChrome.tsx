@@ -24,6 +24,16 @@ export type FolderCardChromeProps = {
   compact?: boolean;
   /** Title wraps up to this many lines (default 2 — not aggressive 1-line truncation). */
   titleLines?: number;
+  /** Simple: one to-do line under the bar. Advance: full summary and meta. */
+  detail?: 'simple' | 'advance';
+  /** Incomplete count shown as “4 To-do” in simple view. */
+  todoCount?: number;
+  /** List view puts the date range on the same row as priority and overdue. */
+  metaInline?: boolean;
+  dateRangeText?: string | null;
+  overdueText?: string | null;
+  /** Dark ink for the light-grey folder body so text stays readable in dark theme. */
+  ink?: { text: string; muted: string; track: string };
   testID?: string;
   /**
    * Folder icon + title → details (sibling pressables; not nested under expand).
@@ -56,6 +66,12 @@ export function FolderCardChrome({
   statusLabel,
   compact = false,
   titleLines = 2,
+  detail = 'advance',
+  todoCount = 0,
+  metaInline = false,
+  dateRangeText,
+  overdueText,
+  ink,
   testID,
   onOpen,
   onPressHeader,
@@ -70,12 +86,23 @@ export function FolderCardChrome({
   const gap = compact ? spacing.xs : spacing.sm;
   const rowGap = compact ? spacing.sm : spacing.md;
 
-  const metaParts: { text: string; color: string }[] = [{ text: priorityLabel, color: priorityColor }];
+  const showPriority = priorityLabel.trim().length > 0 && priorityLabel.toLowerCase() !== 'none';
+  const metaParts: { text: string; color: string }[] = [];
+  if (!metaInline && showPriority) metaParts.push({ text: priorityLabel, color: priorityColor });
   // Omit target when unset — never show a "No target" label in folder listings.
-  if (targetText && targetText.length) {
-    metaParts.push({ text: targetText, color: targetUrgent ? p.overdue : p.textSecondary });
+  if (!metaInline && targetText && targetText.length && !/no target/i.test(targetText)) {
+    metaParts.push({ text: targetText, color: targetUrgent ? p.overdue : (ink?.muted ?? p.textSecondary) });
   }
-  if (statusLabel) metaParts.push({ text: statusLabel, color: p.textSecondary });
+  if (!metaInline && statusLabel) metaParts.push({ text: statusLabel, color: ink?.muted ?? p.textSecondary });
+  const inlineParts: { text: string; color: string }[] = [];
+  if (metaInline) {
+    if (dateRangeText) inlineParts.push({ text: dateRangeText, color: ink?.muted ?? p.textSecondary });
+    if (showPriority) inlineParts.push({ text: priorityLabel, color: priorityColor });
+    if (overdueText) inlineParts.push({ text: overdueText, color: targetUrgent ? p.overdue : (ink?.muted ?? p.textSecondary) });
+    if (statusLabel) inlineParts.push({ text: statusLabel, color: ink?.muted ?? p.textSecondary });
+  }
+  const textColor = ink?.text;
+  const mutedColor = ink?.muted ?? p.textSecondary;
 
   const iconEl = (
     <View
@@ -94,27 +121,55 @@ export function FolderCardChrome({
 
   const titleBlock = (
     <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-      <AppText variant={compact ? 'label' : 'title'} numberOfLines={titleLines}>
+      <AppText variant={compact ? 'label' : 'title'} numberOfLines={titleLines} color={textColor}>
         {name}
       </AppText>
     </View>
   );
 
+  const bar = (
+    <View style={{ height: barH, borderRadius: radius.sm, backgroundColor: ink?.track ?? p.surfaceVariant, overflow: 'hidden' }}>
+      <View style={{ width: `${Math.max(0, Math.min(100, percent))}%`, height: barH, backgroundColor: color, borderRadius: radius.sm }} />
+    </View>
+  );
   const summaryBlock = (
-    <View style={{ gap: spacing.xs }} testID={testID ? `${testID}-summary` : undefined}>
-      <View style={{ height: barH, borderRadius: radius.sm, backgroundColor: p.surfaceVariant, overflow: 'hidden' }}>
-        <View style={{ width: `${Math.max(0, Math.min(100, percent))}%`, height: barH, backgroundColor: color, borderRadius: radius.sm }} />
-      </View>
-      <AppText variant="caption" muted numberOfLines={2} testID={testID ? `${testID}-range` : undefined}>
-        {summary}
-      </AppText>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-        {metaParts.map((m) => (
-          <AppText key={`${m.text}-${m.color}`} variant="caption" color={m.color} numberOfLines={1}>
-            {m.text}
+    <View style={{ gap: spacing.xs, minWidth: 0 }} testID={testID ? `${testID}-summary` : undefined}>
+      {bar}
+      {detail === 'simple' ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, minWidth: 0 }}>
+          <AppText variant="caption" numberOfLines={1} color={mutedColor} style={{ flex: 1, minWidth: 0 }} testID={testID ? `${testID}-todo` : undefined}>
+            {todoCount} To-do
           </AppText>
-        ))}
-      </View>
+          {showPriority ? (
+            <AppText variant="caption" color={priorityColor} numberOfLines={1} style={{ flexShrink: 0 }} testID={testID ? `${testID}-priority` : undefined}>
+              {priorityLabel}
+            </AppText>
+          ) : null}
+        </View>
+      ) : (
+        <>
+          <AppText variant="caption" numberOfLines={3} color={mutedColor} testID={testID ? `${testID}-range` : undefined}>
+            {summary}
+          </AppText>
+          {metaInline ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, minWidth: 0 }} testID={testID ? `${testID}-meta` : undefined}>
+              {inlineParts.map((m) => (
+                <AppText key={`${m.text}-${m.color}`} variant="caption" color={m.color} numberOfLines={1}>
+                  {m.text}
+                </AppText>
+              ))}
+            </View>
+          ) : (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, minWidth: 0 }}>
+              {metaParts.map((m) => (
+                <AppText key={`${m.text}-${m.color}`} variant="caption" color={m.color} numberOfLines={1}>
+                  {m.text}
+                </AppText>
+              ))}
+            </View>
+          )}
+        </>
+      )}
     </View>
   );
 

@@ -1,6 +1,6 @@
 import type { FolderProgress } from './folderProgress';
-import type { Agenda, DateKey, Folder } from './models';
-import { isOverdue, sortAgendaItems, type SortKey } from './services/agendaService';
+import type { Agenda, DateKey, Folder, FolderPriority } from './models';
+import { agendaPriority, isOverdue, sortAgendaItems, type SortKey } from './services/agendaService';
 
 /**
  * Presentation grouping for Today, Week, and Month.
@@ -237,4 +237,87 @@ export function monthDayMarkers(items: readonly Agenda[]): MonthDayMarkers {
     marker.count += 1;
   }
   return { folders, unassigned };
+}
+
+export interface DayListingParts {
+  urgentFolders: PlannerFolderGroup[];
+  urgentTasks: Agenda[];
+  urgentEvents: Agenda[];
+  restOverdue: Agenda[];
+  restEvents: Agenda[];
+  restFolders: PlannerFolderGroup[];
+  restUnassigned: Agenda[];
+}
+
+/**
+ * Day tab default order: urgent folders, then urgent tasks, then urgent events, then everything else.
+ * Filters are applied by the caller. Items are not duplicated across sections.
+ */
+export function partitionDayListing(input: {
+  folders: readonly PlannerFolderGroup[];
+  unassigned: readonly Agenda[];
+  events: readonly Agenda[];
+  overdue: readonly Agenda[];
+  effectiveOf: (folder: Folder) => FolderPriority;
+}): DayListingParts {
+  const urgentFolders: PlannerFolderGroup[] = [];
+  const restFolders: PlannerFolderGroup[] = [];
+  const urgentFolderIds = new Set<string>();
+  for (const group of input.folders) {
+    if (input.effectiveOf(group.folder) === 'urgent') {
+      urgentFolders.push(group);
+      urgentFolderIds.add(group.folder.id);
+    } else restFolders.push(group);
+  }
+
+  const seen = new Set<string>();
+  const urgentTasks: Agenda[] = [];
+  const restUnassigned: Agenda[] = [];
+  for (const agenda of input.unassigned) {
+    seen.add(agenda.occurrence.id);
+    if (agenda.task.kind === 'task' && agendaPriority(agenda) === 'urgent') urgentTasks.push(agenda);
+    else restUnassigned.push(agenda);
+  }
+
+  const overdueByFolder = new Map<string, Agenda[]>();
+  const restOverdue: Agenda[] = [];
+  const urgentEvents: Agenda[] = [];
+  for (const agenda of input.overdue) {
+    if (seen.has(agenda.occurrence.id)) continue;
+    seen.add(agenda.occurrence.id);
+    if (agenda.task.kind === 'event') {
+      if (agendaPriority(agenda) === 'urgent') urgentEvents.push(agenda);
+      else restOverdue.push(agenda);
+      continue;
+    }
+    const folderId = agenda.task.folderId;
+    if (folderId && urgentFolderIds.has(folderId)) {
+      const list = overdueByFolder.get(folderId) ?? [];
+      list.push(agenda);
+      overdueByFolder.set(folderId, list);
+      continue;
+    }
+    if (agendaPriority(agenda) === 'urgent') urgentTasks.push(agenda);
+    else restOverdue.push(agenda);
+  }
+
+  const restEvents: Agenda[] = [];
+  for (const agenda of input.events) {
+    if (seen.has(agenda.occurrence.id)) continue;
+    if (agendaPriority(agenda) === 'urgent') urgentEvents.push(agenda);
+    else restEvents.push(agenda);
+  }
+
+  return {
+    urgentFolders: urgentFolders.map((group) => {
+      const extra = (overdueByFolder.get(group.folder.id) ?? []).filter((a) => !group.tasks.some((t) => t.occurrence.id === a.occurrence.id));
+      return extra.length ? { ...group, tasks: [...extra, ...group.tasks] } : group;
+    }),
+    urgentTasks,
+    urgentEvents,
+    restOverdue,
+    restEvents,
+    restFolders,
+    restUnassigned,
+  };
 }

@@ -103,18 +103,11 @@ export function CompactFilterToolbar({
             />
           </View>
           <IconButton
-            icon="close-circle"
+            icon="close-circle-outline"
             label="Clear search"
             onPress={() => onSearchChange('')}
             testID={`${testID}-search-clear`}
             color={searchValue ? p.textSecondary : p.border}
-          />
-          <IconButton
-            icon="close"
-            label="Close search"
-            onPress={() => onSearchOpenChange(false)}
-            testID={`${testID}-search-close`}
-            color={p.textSecondary}
           />
         </View>
       ) : null}

@@ -1,9 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState, type ComponentRef } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
 import { todayKey } from '@/domain/dates';
-import { PRIORITIES, type Folder, type Priority } from '@/domain/models';
+import { isNamedPriority, PRIORITIES, type Agenda, type Folder, type FolderPriority, type Priority } from '@/domain/models';
 import type { SortKey, StatusFilter } from '@/domain/services/agendaService';
 import { useAppStore, useServices, useSettings } from '@/state/appStore';
 import {
@@ -25,6 +25,57 @@ import { goBackOrDashboard, useSafeAndroidBack } from '@/ui/navigation';
 import { radius, spacing } from '@/ui/theme';
 
 type FolderPicker = 'status' | 'priority' | 'category' | 'sort';
+
+function ItemGrid({
+  items,
+  layout,
+  columns,
+  compact,
+  focusId,
+  listTop,
+  scrollRef,
+  onGridLayout,
+  testPrefix,
+  borderColor,
+}: {
+  items: Agenda[];
+  layout: ListLayout;
+  columns: 1 | 2 | 3;
+  compact: boolean;
+  focusId?: string;
+  listTop: { current: number };
+  scrollRef: { current: ComponentRef<typeof ScrollView> | null };
+  onGridLayout: (e: LayoutChangeEvent) => void;
+  testPrefix: string;
+  borderColor: string;
+}) {
+  return (
+    <View
+      style={layout === 'grid' ? folderGridWrapStyle() : { gap: spacing.sm, minWidth: 0 }}
+      onLayout={(e) => {
+        listTop.current = e.nativeEvent.layout.y;
+        if (layout === 'grid') onGridLayout(e);
+      }}>
+      {items.map((a, i) => {
+        const highlighted = focusId === a.occurrence.id;
+        return (
+          <View
+            key={a.occurrence.id}
+            style={[
+              layout === 'grid' ? folderGridCellStyle(columns) : { minWidth: 0 },
+              highlighted ? { borderWidth: 2, borderColor, borderRadius: radius.md } : undefined,
+            ]}
+            onLayout={(e) => {
+              if (!highlighted) return;
+              scrollRef.current?.scrollTo({ y: Math.max(0, listTop.current + e.nativeEvent.layout.y - spacing.md), animated: false });
+            }}>
+            <AgendaRow a={a} showDate compact={compact} collapseSubtasksByDefault testID={`${testPrefix}-${i}`} />
+          </View>
+        );
+      })}
+    </View>
+  );
+}
 
 export default function FolderDetailScreen() {
   const { id, focus } = useLocalSearchParams<{ id: string; focus?: string }>();
@@ -79,7 +130,7 @@ export default function FolderDetailScreen() {
           notes: '',
           categoryId: null,
           folderId: folder.id,
-          priority: folder.priority,
+          priority: isNamedPriority(folder.priority) ? folder.priority : 'medium',
           priorityExplicit: false,
           date: today,
           allDay: false,
@@ -146,12 +197,15 @@ export default function FolderDetailScreen() {
 
   const due =
     folder.target.remainingDays === null
-      ? 'No target date'
+      ? null
       : folder.target.overdue && folder.progress.percent < 100
         ? `${Math.abs(folder.target.remainingDays)} day${Math.abs(folder.target.remainingDays) === 1 ? '' : 's'} overdue`
         : folder.target.remainingDays === 0
           ? 'Due today'
           : `${folder.target.remainingDays} day${folder.target.remainingDays === 1 ? '' : 's'} left`;
+  const shownPriority: FolderPriority = folder.effectivePriority;
+  const taskItems = (tasks.data ?? []).filter((a) => a.task.kind === 'task');
+  const eventItems = (tasks.data ?? []).filter((a) => a.task.kind === 'event');
 
   return (
     <View style={{ flex: 1, backgroundColor: p.background }}>
@@ -172,6 +226,7 @@ export default function FolderDetailScreen() {
               ) : null}
             </View>
             <IconButton testID="folder-options" icon="ellipsis-horizontal" label="Folder options" onPress={() => setOptionsOpen(true)} />
+            <IconButton testID="folder-back" icon="arrow-back" label="Back" onPress={goBackOrDashboard} />
           </View>
           <AppText variant="caption" muted>
             {folder.progress.completed} completed · {folder.progress.pending} pending · {folder.progress.overdue} overdue · {folder.progress.percent}%
@@ -180,11 +235,14 @@ export default function FolderDetailScreen() {
           <View style={{ height: 8, borderRadius: radius.sm, backgroundColor: p.surfaceVariant, overflow: 'hidden' }}>
             <View style={{ width: `${folder.progress.percent}%`, height: 8, backgroundColor: folder.color }} />
           </View>
-          <AppText color={folder.target.overdue && folder.progress.percent < 100 ? p.overdue : p.textSecondary}>{due}</AppText>
-          <AppText variant="caption" muted>
-            Priority {PRIORITY_LABEL[folder.priority]}
-            {folder.status !== 'active' ? ` · ${folder.status}` : ''}
-          </AppText>
+          {due ? <AppText color={folder.target.overdue && folder.progress.percent < 100 ? p.overdue : p.textSecondary}>{due}</AppText> : null}
+          {isNamedPriority(shownPriority) || folder.status !== 'active' ? (
+            <AppText variant="caption" muted>
+              {isNamedPriority(shownPriority) ? `Priority ${PRIORITY_LABEL[shownPriority]}` : ''}
+              {isNamedPriority(shownPriority) && folder.status !== 'active' ? ' · ' : ''}
+              {folder.status !== 'active' ? folder.status : ''}
+            </AppText>
+          ) : null}
         </Card>
 
         {settings.showFolderQuickAdd ? (
@@ -247,39 +305,43 @@ export default function FolderDetailScreen() {
           ]}
         />
 
-        {typeof tasks.data?.length === 'number' ? (
-          <AppText variant="caption" muted>
-            {tasks.data.length} match{tasks.data.length === 1 ? '' : 'es'}
-          </AppText>
-        ) : null}
-
         {tasks.error ? <ErrorState message={tasks.error} onRetry={tasks.reload} /> : null}
         {!tasks.data && !tasks.error ? <LoadingState /> : null}
         {tasks.data && tasks.data.length === 0 ? <AppText muted>No tasks in this folder for these filters.</AppText> : null}
-        <View
-          style={layout === 'grid' ? folderGridWrapStyle() : { gap: spacing.sm }}
-          onLayout={(e) => {
-            listTop.current = e.nativeEvent.layout.y;
-            if (layout === 'grid') onGridLayout(e);
-          }}>
-          {tasks.data?.map((a, i) => {
-            const highlighted = focusId === a.occurrence.id;
-            return (
-              <View
-                key={a.occurrence.id}
-                style={[
-                  layout === 'grid' ? folderGridCellStyle(columns) : undefined,
-                  highlighted ? { borderWidth: 2, borderColor: p.primary, borderRadius: radius.md } : undefined,
-                ]}
-                onLayout={(e) => {
-                  if (!highlighted) return;
-                  scrollRef.current?.scrollTo({ y: Math.max(0, listTop.current + e.nativeEvent.layout.y - spacing.md), animated: false });
-                }}>
-                <AgendaRow a={a} showDate compact={compact} collapseSubtasksByDefault testID={`folder-task-${i}`} />
-              </View>
-            );
-          })}
-        </View>
+        {taskItems.length > 0 ? (
+          <View style={{ gap: spacing.sm }} testID="folder-tasks-section">
+            <AppText variant="heading">Tasks</AppText>
+            <ItemGrid
+              items={taskItems}
+              layout={layout}
+              columns={columns}
+              compact={compact}
+              focusId={focusId}
+              listTop={listTop}
+              scrollRef={scrollRef}
+              onGridLayout={onGridLayout}
+              testPrefix="folder-task"
+              borderColor={p.primary}
+            />
+          </View>
+        ) : null}
+        {eventItems.length > 0 ? (
+          <View style={{ gap: spacing.sm }} testID="folder-events-section">
+            <AppText variant="heading">Events</AppText>
+            <ItemGrid
+              items={eventItems}
+              layout={layout}
+              columns={columns}
+              compact={compact}
+              focusId={focusId}
+              listTop={listTop}
+              scrollRef={scrollRef}
+              onGridLayout={onGridLayout}
+              testPrefix="folder-event"
+              borderColor={p.primary}
+            />
+          </View>
+        ) : null}
       </ScrollView>
 
       <Pressable

@@ -1,7 +1,7 @@
 import { addDaysKey } from '../dates';
 import type { Agenda, DateKey, Folder } from '../models';
 import { groupAgendaByDate } from '../monthTable';
-import { groupDayByFolder, groupWeekByFolder, monthDayMarkers, weekDisplayDate } from '../plannerGroups';
+import { groupDayByFolder, groupWeekByFolder, monthDayMarkers, partitionDayListing, weekDisplayDate } from '../plannerGroups';
 import { filterAgendaItems, projectOverdueOntoToday } from '../services/agendaService';
 import { DRIVERS } from '../../test/databases';
 import { item, makeApp } from '../../test/fixtures';
@@ -106,6 +106,33 @@ describe.each(DRIVERS)('planner folder grouping (%s)', (_name, open) => {
     expect(monthDayMarkers(markers[TODAY]).unassigned).toBe(2);
     expect(markers['2026-03-20']).toBeUndefined();
     expect(markers['2026-03-01']).toBeUndefined();
+  });
+
+  it('orders the day as urgent folders, then urgent tasks, then urgent events', async () => {
+    const { app } = await makeApp(open, '2026-03-10T09:00:00');
+    const home = await app.folders.create(folderInput('Home', 'low', null));
+    await app.tasks.create(item({ title: 'Hot inside', folderId: home.id, priority: 'urgent', priorityExplicit: true, date: TODAY }));
+    await app.tasks.create(item({ title: 'Loose urgent', priority: 'urgent', priorityExplicit: true, date: TODAY }));
+    await app.tasks.create(item({ title: 'Party', kind: 'event', priority: 'urgent', priorityExplicit: true, date: TODAY, startTime: '18:00' }));
+    await app.tasks.create(item({ title: 'Later', priority: 'low', priorityExplicit: true, date: TODAY }));
+    const cards = await app.folders.cards();
+    const day = await app.agenda.day(TODAY);
+    const groups = groupDayByFolder(
+      day.filter((a) => a.task.kind === 'task'),
+      { today: TODAY, now: NOW },
+    );
+    const parts = partitionDayListing({
+      folders: groups.folders,
+      unassigned: groups.unassigned,
+      events: day.filter((a) => a.task.kind === 'event'),
+      overdue: [],
+      effectiveOf: (folder) => cards.find((c) => c.id === folder.id)?.effectivePriority ?? folder.priority,
+    });
+    expect(parts.urgentFolders.map((g) => g.folder.name)).toEqual(['Home']);
+    expect(parts.urgentTasks.map((a) => a.task.title)).toEqual(['Loose urgent']);
+    expect(parts.urgentEvents.map((a) => a.task.title)).toEqual(['Party']);
+    expect(parts.restUnassigned.map((a) => a.task.title)).toEqual(['Later']);
+    expect(parts.restFolders).toEqual([]);
   });
 });
 

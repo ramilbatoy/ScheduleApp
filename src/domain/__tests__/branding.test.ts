@@ -48,7 +48,8 @@ describe.each(DRIVERS)('branding settings (%s)', (_name, open) => {
     expect((await app.settings.get()).showFolderTargetDate).toBe(false);
     expect((await app.settings.get()).defaultFolderListView).toBe('grid');
     expect((await app.settings.get()).showFolderQuickAdd).toBe(false);
-    expect((await app.settings.get()).navigation.order).toEqual(['projects', 'statistics', 'settings', 'about']);
+    expect((await app.settings.get()).navigation.order).toEqual(['projects', 'statistics', 'settings', 'backup', 'about']);
+    expect((await app.settings.get()).folderDetailView).toBe('simple');
     const logo = logoFromBase64(png);
     await app.settings.set('branding', { mode: 'logo', logo });
     await app.settings.set('showEmptyFoldersOnTasks', true);
@@ -71,8 +72,8 @@ describe.each(DRIVERS)('branding settings (%s)', (_name, open) => {
     expect(saved.showFolderTargetDate).toBe(true);
     expect(saved.defaultFolderListView).toBe('list');
     expect(saved.showFolderQuickAdd).toBe(true);
-    expect(saved.navigation.order).toEqual(['projects', 'statistics', 'settings', 'about']);
-    expect(saved.navigation.orderRevision).toBe(3);
+    expect(saved.navigation.order).toEqual(['projects', 'statistics', 'settings', 'backup', 'about']);
+    expect(saved.navigation.orderRevision).toBe(4);
     expect(JSON.stringify(saved.branding)).not.toMatch(/file:|content:|blob:/);
 
     const named = await app.settings.set('branding', { mode: 'name', logo });

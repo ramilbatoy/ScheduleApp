@@ -20,6 +20,8 @@ interface AppState {
   dashMode: DashMode;
   /** Bumped when the Day footer tab asks to reset to today's civil date. */
   dayFocusToken: number;
+  /** Bumped when the drawer Back up row should scroll Settings to Backup & restore. */
+  settingsBackupToken: number;
   setReady(services: AppServices, settings: AppSettings): void;
   setError(message: string): void;
   setLoading(): void;
@@ -32,6 +34,7 @@ interface AppState {
   requestDayFocus(): void;
   /** Footer Calendar icon: Day route with Month segment (no `/calendar` route). */
   requestMonthFocus(): void;
+  requestSettingsBackup(): void;
 }
 
 export const useAppStore = create<AppState>((set) => ({
@@ -43,6 +46,7 @@ export const useAppStore = create<AppState>((set) => ({
   drawerOpen: false,
   dashMode: 'today',
   dayFocusToken: 0,
+  settingsBackupToken: 0,
   setReady: (services, settings) => set({ status: 'ready', services, settings, error: null }),
   setError: (message) => set({ status: 'error', error: message }),
   setLoading: () => set({ status: 'loading', error: null }),
@@ -54,6 +58,7 @@ export const useAppStore = create<AppState>((set) => ({
   setDashMode: (dashMode) => set({ dashMode }),
   requestDayFocus: () => set((s) => ({ dashMode: 'today', dayFocusToken: s.dayFocusToken + 1 })),
   requestMonthFocus: () => set({ dashMode: 'month' }),
+  requestSettingsBackup: () => set((s) => ({ settingsBackupToken: s.settingsBackupToken + 1 })),
 }));
 
 export function useServices(): AppServices {

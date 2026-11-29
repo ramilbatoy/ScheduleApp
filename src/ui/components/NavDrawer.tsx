@@ -19,7 +19,7 @@ const LINKS: { id: NavItemId; label: string; icon: IconName; href: '/' | '/tasks
   { id: 'statistics', label: 'Statistics', icon: 'stats-chart-outline', href: '/stats' },
   { id: 'categories', label: 'Categories', icon: 'pricetags-outline', href: '/categories' },
   { id: 'theme', label: 'Theme', icon: 'color-palette-outline', href: '/theme-settings' },
-  { id: 'backup', label: 'Backup & Restore', icon: 'download-outline', href: '/settings' },
+  { id: 'backup', label: 'Back up', icon: 'download-outline', href: '/settings' },
   { id: 'settings', label: 'Settings', icon: 'settings-outline', href: '/settings' },
   { id: 'about', label: `About ${APP_HEADER_NAME}`, icon: 'information-circle-outline', href: '/about' },
 ];
@@ -85,9 +85,10 @@ export function NavDrawer() {
   const done = progress.data?.completed ?? 0;
   const total = progress.data?.total ?? 0;
 
-  function go(href: (typeof LINKS)[number]['href']) {
+  function go(item: (typeof LINKS)[number]) {
     close();
-    router.navigate(href);
+    if (item.id === 'backup') useAppStore.getState().requestSettingsBackup();
+    router.navigate(item.href);
   }
 
   return (
@@ -132,7 +133,7 @@ export function NavDrawer() {
                   accessibilityRole="menuitem"
                   accessibilityState={{ selected }}
                   accessibilityLabel={item.label}
-                  onPress={() => go(item.href)}
+                  onPress={() => go(item)}
                   style={({ pressed }) => [
                     styles.item,
                     {

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 
 import { combineDateTime, deadlineHasClockTime, formatDateKey, formatTime, toDateKey, todayKey } from '@/domain/dates';
-import type { DateKey, ItemKind, SubtaskNode } from '@/domain/models';
+import { isNamedPriority, type DateKey, type ItemKind, type SubtaskNode } from '@/domain/models';
 import { describeOffset } from '@/domain/services/reminderService';
 import type { EditScope, ItemInput } from '@/domain/services/taskService';
 import { useAppStore, useServices, useSettings } from '@/state/appStore';
@@ -319,10 +319,11 @@ function Form({
                 }
                 const nextFolder = folders.data?.find((f) => f.id === folderId);
                 if (!priorityTouched || inheriting) {
+                  const named = nextFolder && isNamedPriority(nextFolder.priority) ? nextFolder.priority : null;
                   set({
                     folderId,
-                    priorityExplicit: false,
-                    priority: nextFolder?.priority ?? v.priority,
+                    priorityExplicit: named !== null ? false : true,
+                    priority: named ?? v.priority,
                   });
                   return;
                 }
@@ -337,7 +338,7 @@ function Form({
               value={v.priority}
               priorityExplicit={v.priorityExplicit !== false}
               folderId={v.folderId ?? null}
-              folderPriority={folder?.priority ?? null}
+              folderPriority={folder && isNamedPriority(folder.priority) ? folder.priority : null}
               onChange={(next) => {
                 setPriorityTouched(true);
                 set(next);
@@ -420,7 +421,8 @@ function Form({
           folders.reload();
           // New folder on an untouched priority → auto-inherit.
           if (!priorityTouched || inheriting) {
-            set({ folderId: created.id, priorityExplicit: false, priority: created.priority });
+            const named = isNamedPriority(created.priority) ? created.priority : null;
+            set({ folderId: created.id, priorityExplicit: named !== null ? false : true, priority: named ?? 'medium' });
           } else {
             set({ folderId: created.id });
           }

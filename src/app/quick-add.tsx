@@ -4,7 +4,7 @@ import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'rea
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { formatDateKey, formatTime, todayKey } from '@/domain/dates';
-import type { DateKey, ItemKind, Priority, TimeOfDay } from '@/domain/models';
+import { isNamedPriority, type DateKey, type ItemKind, type Priority, type TimeOfDay } from '@/domain/models';
 import { parseQuickAdd } from '@/domain/quickParse';
 import { useAppStore, useServices, useSettings } from '@/state/appStore';
 import { FolderForm } from '@/ui/components/FolderForm';
@@ -50,8 +50,9 @@ export default function QuickAddScreen() {
   const nlPriority = parsed.priority;
   const chosenPriority = priority ?? nlPriority;
   const selectedFolder = folders.data?.find((f) => f.id === folderId) ?? null;
-  const inheriting = !!selectedFolder && chosenPriority == null;
-  const effectivePriority = chosenPriority ?? selectedFolder?.priority ?? 'medium';
+  const namedFolderPriority = selectedFolder && isNamedPriority(selectedFolder.priority) ? selectedFolder.priority : null;
+  const inheriting = namedFolderPriority !== null && chosenPriority == null;
+  const effectivePriority: Priority = chosenPriority ?? namedFolderPriority ?? 'medium';
   const category = parsed.categoryName
     ? (categories.data?.find((c) => c.name.toLowerCase() === parsed.categoryName!.toLowerCase()) ?? null)
     : null;
@@ -181,7 +182,7 @@ export default function QuickAddScreen() {
                 value={effectivePriority}
                 priorityExplicit={!inheriting}
                 folderId={folderId}
-                folderPriority={selectedFolder?.priority ?? null}
+                folderPriority={namedFolderPriority}
                 onChange={({ priority: next }) => setPriority(next)}
               />
             </View>

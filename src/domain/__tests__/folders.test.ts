@@ -148,7 +148,7 @@ describe.each(DRIVERS)('folders (%s)', (_name, open) => {
     expect(next.navigation).toEqual({
       drawerEnabled: false,
       order: ['projects', 'today'],
-      orderRevision: 3,
+      orderRevision: 4,
     });
     expect(next.notificationsEnabled).toBe(false);
     const again = await app.settings.get();
@@ -168,26 +168,47 @@ describe.each(DRIVERS)('folders (%s)', (_name, open) => {
       '2026-11-26T00:00:00.000Z',
     );
     const first = await app.settings.get();
-    expect(first.navigation.order).toEqual(['projects', 'statistics', 'settings', 'about']);
-    expect(first.navigation.orderRevision).toBe(3);
+    expect(first.navigation.order).toEqual(['projects', 'statistics', 'settings', 'backup', 'about']);
+    expect(first.navigation.orderRevision).toBe(4);
     const raw = await app.db.get('app_settings', 'navigation');
-    expect(JSON.parse(String(raw!.value)).order).toEqual(['projects', 'statistics', 'settings', 'about']);
-    expect(JSON.parse(String(raw!.value)).orderRevision).toBe(3);
+    expect(JSON.parse(String(raw!.value)).order).toEqual(['projects', 'statistics', 'settings', 'backup', 'about']);
+    expect(JSON.parse(String(raw!.value)).orderRevision).toBe(4);
 
-    // Users who reordered after #33's revision 2 must be re-forced once on revision 3.
+    // Revision 3 customs are re-forced once so Back up appears under Settings.
     await createRepos(app.db).settings.set(
       'navigation',
-      { drawerEnabled: true, order: ['about', 'settings', 'statistics'], orderRevision: 2 },
+      { drawerEnabled: true, order: ['about', 'settings', 'statistics'], orderRevision: 3 },
       '2026-11-26T01:00:00.000Z',
     );
-    const fromRev2 = await app.settings.get();
-    expect(fromRev2.navigation.order).toEqual(['projects', 'statistics', 'settings', 'about']);
-    expect(fromRev2.navigation.orderRevision).toBe(3);
+    const fromRev3 = await app.settings.get();
+    expect(fromRev3.navigation.order).toEqual(['projects', 'statistics', 'settings', 'backup', 'about']);
+    expect(fromRev3.navigation.orderRevision).toBe(4);
 
     await app.settings.set('navigation', { drawerEnabled: true, order: ['about', 'settings'] });
     const afterCustom = await app.settings.get();
     expect(afterCustom.navigation.order).toEqual(['about', 'settings']);
-    expect(afterCustom.navigation.orderRevision).toBe(3);
+    expect(afterCustom.navigation.orderRevision).toBe(4);
+  });
+
+  it('stores none and derives a higher incomplete task priority without rewriting the folder', async () => {
+    const plain = await app.folders.create({
+      name: 'Plain',
+      description: '',
+      color: '#6366F1',
+      icon: 'folder-outline',
+      priority: 'none',
+      targetDate: null,
+    });
+    expect(plain.priority).toBe('none');
+    expect((await app.folders.card(plain.id)).effectivePriority).toBe('none');
+    const hot = await app.tasks.create(item({ title: 'Hot', folderId: plain.id, priority: 'urgent', priorityExplicit: true, date: '2026-03-10' }));
+    const raised = await app.folders.card(plain.id);
+    expect(raised.priority).toBe('none');
+    expect(raised.effectivePriority).toBe('urgent');
+    await app.tasks.complete(hot.id);
+    const fell = await app.folders.card(plain.id);
+    expect(fell.priority).toBe('none');
+    expect(fell.effectivePriority).toBe('none');
   });
 });
 

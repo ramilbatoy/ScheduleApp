@@ -1,22 +1,29 @@
-import { useEffect, useMemo, useRef, type ComponentRef } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { startOfWeek } from 'date-fns';
 
-import { addDaysKey, dateRange, formatDateKey } from '@/domain/dates';
+import { addDaysKey, dateRange, formatDateKey, fromDateKey, toDateKey } from '@/domain/dates';
 import type { Agenda, DateKey } from '@/domain/models';
 import type { DaySummary } from '@/domain/services/agendaService';
-import { AppText, Button, IconButton } from '@/ui/components/primitives';
+import { AppText, IconButton } from '@/ui/components/primitives';
 import { useTheme } from '@/ui/hooks';
 import { radius, spacing } from '@/ui/theme';
 
-/** Days on each side of the selected date (window = 2*radius + 1). */
+/** Days on each side of the selected date (window = 2*radius + 1). Kept for callers that still want a wider range. */
 export const DATE_STRIP_RADIUS = 10;
 
-const CELL_WIDTH = 52;
-const CELL_GAP = spacing.sm;
+/** Monday-start week, matching the Week dashboard. */
+export const STRIP_WEEK_STARTS_ON = 1 as const;
 
 /** Civil-date window centered on `selected` (inclusive). */
 export function dateStripWindow(selected: DateKey, radius = DATE_STRIP_RADIUS): DateKey[] {
   return dateRange(addDaysKey(selected, -radius), addDaysKey(selected, radius));
+}
+
+/** The Monday–Sunday week that contains `selected`. */
+export function visibleWeekDays(selected: DateKey, weekStartsOn: 0 | 1 = STRIP_WEEK_STARTS_ON): DateKey[] {
+  const start = toDateKey(startOfWeek(fromDateKey(selected), { weekStartsOn }));
+  return Array.from({ length: 7 }, (_, i) => addDaysKey(start, i));
 }
 
 export function shiftSelectedDate(selected: DateKey, dir: 1 | -1): DateKey {
@@ -30,6 +37,102 @@ export function dayProgressFromAgenda(items: Agenda[]): { completed: number; tot
   return { completed, total: items.length, carried };
 }
 
+type StripProps = {
+  days: DateKey[];
+  /** Highlighted civil day. Week mode highlights today; Day mode highlights the selected day. */
+  selected?: DateKey | null;
+  today: DateKey;
+  summaries?: Partial<Record<DateKey, DaySummary>>;
+  /** When summaries are omitted, draw a dot on today. */
+  showTodayDot?: boolean;
+  onSelect: (date: DateKey) => void;
+  onPrev: () => void;
+  onNext: () => void;
+  prevLabel: string;
+  nextLabel: string;
+  testID?: string;
+  prevTestID?: string;
+  nextTestID?: string;
+  dayTestID?: (date: DateKey) => string;
+  dotTestID?: (date: DateKey) => string;
+};
+
+/**
+ * One week between side arrows. Cells flex so the row fits from 320px up.
+ * Day and Week dashboards share this layout; only the arrow step differs.
+ */
+export function WeekDayStrip({
+  days,
+  selected,
+  today,
+  summaries,
+  showTodayDot = false,
+  onSelect,
+  onPrev,
+  onNext,
+  prevLabel,
+  nextLabel,
+  testID = 'week-day-strip',
+  prevTestID,
+  nextTestID,
+  dayTestID,
+  dotTestID,
+}: StripProps) {
+  const p = useTheme();
+  const [narrow, setNarrow] = useState(false);
+  return (
+    <View
+      style={styles.row}
+      testID={testID}
+      onLayout={(e) => {
+        const w = e.nativeEvent.layout.width;
+        if (w > 0) setNarrow(w < 420);
+      }}>
+      <IconButton icon="chevron-back" label={prevLabel} testID={prevTestID ?? `${testID}-prev`} onPress={onPrev} style={styles.arrow} />
+      <View style={styles.days}>
+        {days.map((d) => {
+          const isSelected = d === selected;
+          const isToday = d === today;
+          const hasItems = (summaries?.[d]?.total ?? 0) > 0;
+          const dot = hasItems || (showTodayDot && isToday);
+          return (
+            <Pressable
+              key={d}
+              testID={dayTestID ? dayTestID(d) : `${testID}-day-${d}`}
+              accessibilityRole="button"
+              accessibilityState={{ selected: isSelected }}
+              accessibilityLabel={formatDateKey(d, 'EEEE, MMMM d')}
+              onPress={() => onSelect(d)}
+              style={({ pressed }) => [
+                styles.cell,
+                {
+                  borderColor: isSelected ? p.primary : p.border,
+                  backgroundColor: isSelected ? `${p.primary}22` : pressed ? p.surfaceVariant : p.surface,
+                },
+              ]}>
+              <AppText variant="caption" color={isToday ? p.primary : p.textSecondary} numberOfLines={1} style={styles.weekday}>
+                {formatDateKey(d, narrow ? 'EEEEE' : 'EEE')}
+              </AppText>
+              <AppText variant="label" color={isSelected ? p.primary : p.text} numberOfLines={1} style={styles.dayNum}>
+                {formatDateKey(d, 'd')}
+              </AppText>
+              <View style={styles.dotSlot}>
+                {dot ? (
+                  <View
+                    testID={dotTestID?.(d)}
+                    style={[styles.dot, { backgroundColor: isSelected || isToday ? p.primary : p.textSecondary }]}
+                  />
+                ) : null}
+              </View>
+            </Pressable>
+          );
+        })}
+      </View>
+      <IconButton icon="chevron-forward" label={nextLabel} testID={nextTestID ?? `${testID}-next`} onPress={onNext} style={styles.arrow} />
+    </View>
+  );
+}
+
 type Props = {
   selected: DateKey;
   today: DateKey;
@@ -37,119 +140,48 @@ type Props = {
   summaries?: Partial<Record<DateKey, DaySummary>>;
   onSelect: (date: DateKey) => void;
   testID?: string;
-  /** When false, omit the text Today button (Day uses an icon on the toolbar instead). */
-  showTodayButton?: boolean;
 };
 
 /**
- * Horizontal civil-date strip: arrows, swipe, tap-to-select, optional Today jump.
- * Nested inside a vertical ScrollView — locks to horizontal gestures where supported.
+ * Day strip: the week containing the selected day, arrows on the sides.
+ * Arrows move one civil day.
  */
-export function DateStrip({ selected, today, summaries, onSelect, testID = 'date-strip', showTodayButton = true }: Props) {
-  const p = useTheme();
-  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
-  const days = useMemo(() => dateStripWindow(selected), [selected]);
-  const selectedIndex = days.indexOf(selected);
-
-  useEffect(() => {
-    if (selectedIndex < 0) return;
-    const x = Math.max(0, selectedIndex * (CELL_WIDTH + CELL_GAP) - CELL_WIDTH * 2);
-    const id = requestAnimationFrame(() => {
-      scrollRef.current?.scrollTo({ x, animated: true });
-    });
-    return () => cancelAnimationFrame(id);
-  }, [selected, selectedIndex]);
-
+export function DateStrip({ selected, today, summaries, onSelect, testID = 'date-strip' }: Props) {
+  const days = visibleWeekDays(selected);
   return (
-    <View style={styles.wrap} testID={testID}>
-      <View style={styles.row}>
-        <IconButton
-          icon="chevron-back"
-          label="Previous day"
-          testID={`${testID}-prev`}
-          onPress={() => onSelect(shiftSelectedDate(selected, -1))}
-        />
-        <ScrollView
-          ref={scrollRef}
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          nestedScrollEnabled
-          directionalLockEnabled
-          decelerationRate="fast"
-          contentContainerStyle={styles.strip}
-          style={styles.scroll}
-          testID={`${testID}-scroll`}>
-          {days.map((d) => {
-            const isSelected = d === selected;
-            const isToday = d === today;
-            const hasItems = (summaries?.[d]?.total ?? 0) > 0;
-            return (
-              <Pressable
-                key={d}
-                testID={`${testID}-day-${d}`}
-                accessibilityRole="button"
-                accessibilityState={{ selected: isSelected }}
-                accessibilityLabel={`${formatDateKey(d, 'EEEE, MMMM d')}${hasItems ? ', has items' : ''}`}
-                onPress={() => onSelect(d)}
-                style={({ pressed }) => [
-                  styles.cell,
-                  {
-                    borderColor: isSelected ? p.primary : p.border,
-                    backgroundColor: isSelected ? `${p.primary}22` : pressed ? p.surfaceVariant : p.surface,
-                  },
-                ]}>
-                <AppText variant="caption" color={isToday ? p.primary : p.textSecondary} numberOfLines={1}>
-                  {formatDateKey(d, 'EEE')}
-                </AppText>
-                <AppText variant="heading" color={isSelected ? p.primary : p.text} numberOfLines={1}>
-                  {formatDateKey(d, 'd')}
-                </AppText>
-                <View style={styles.dotSlot}>
-                  {hasItems ? <View style={[styles.dot, { backgroundColor: isSelected ? p.primary : p.textSecondary }]} /> : null}
-                </View>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-        <IconButton
-          icon="chevron-forward"
-          label="Next day"
-          testID={`${testID}-next`}
-          onPress={() => onSelect(shiftSelectedDate(selected, 1))}
-        />
-      </View>
-      {showTodayButton && selected !== today ? (
-        <Button
-          testID={`${testID}-today`}
-          label="Today"
-          compact
-          tone="ghost"
-          icon="today-outline"
-          onPress={() => onSelect(today)}
-          style={styles.todayBtn}
-        />
-      ) : null}
-    </View>
+    <WeekDayStrip
+      days={days}
+      selected={selected}
+      today={today}
+      summaries={summaries}
+      onSelect={onSelect}
+      onPrev={() => onSelect(shiftSelectedDate(selected, -1))}
+      onNext={() => onSelect(shiftSelectedDate(selected, 1))}
+      prevLabel="Previous day"
+      nextLabel="Next day"
+      testID={testID}
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: spacing.sm },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  scroll: { flex: 1 },
-  strip: { gap: CELL_GAP, paddingVertical: 2, ...(Platform.OS === 'web' ? ({ scrollSnapType: 'x proximity' } as object) : null) },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, width: '100%', minWidth: 0 },
+  arrow: { minWidth: 36, minHeight: 36, flexShrink: 0 },
+  days: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'stretch', gap: 2 },
   cell: {
-    width: CELL_WIDTH,
-    minHeight: 64,
+    flex: 1,
+    minWidth: 0,
+    minHeight: 56,
     borderRadius: radius.md,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: spacing.sm,
-    gap: 2,
-    ...(Platform.OS === 'web' ? ({ scrollSnapAlign: 'center' } as object) : null),
+    paddingVertical: spacing.xs,
+    paddingHorizontal: 0,
+    gap: 1,
   },
+  weekday: { fontSize: 10, lineHeight: 12, textAlign: 'center', width: '100%' },
+  dayNum: { fontSize: 13, lineHeight: 16, textAlign: 'center' },
   dotSlot: { height: 6, justifyContent: 'center', alignItems: 'center' },
   dot: { width: 5, height: 5, borderRadius: 2.5 },
-  todayBtn: { alignSelf: 'center' },
 });

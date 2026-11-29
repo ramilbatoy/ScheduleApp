@@ -3,6 +3,8 @@ import { DEFAULT_NAVIGATION, type NavigationPrefs } from './navigationPrefs';
 
 export type ItemKind = 'task' | 'event';
 export type Priority = 'low' | 'medium' | 'high' | 'urgent';
+/** Folder priority. `none` means the user did not set one (never a silent medium). */
+export type FolderPriority = Priority | 'none';
 /** `missed`: a past recurring instance superseded by a newer instance of the same series. */
 export type OccurrenceStatus = 'pending' | 'completed' | 'cancelled' | 'missed';
 export type OccurrenceSource = 'manual' | 'recurrence' | 'carry_forward';
@@ -64,7 +66,13 @@ export type HistoryEventType =
   | 'restored';
 
 export const PRIORITIES: Priority[] = ['low', 'medium', 'high', 'urgent'];
+export const FOLDER_PRIORITIES: FolderPriority[] = ['none', 'low', 'medium', 'high', 'urgent'];
 export const PRIORITY_RANK: Record<Priority, number> = { urgent: 4, high: 3, medium: 2, low: 1 };
+export const FOLDER_PRIORITY_RANK: Record<FolderPriority, number> = { none: 0, low: 1, medium: 2, high: 3, urgent: 4 };
+
+export function isNamedPriority(priority: FolderPriority): priority is Priority {
+  return priority !== 'none';
+}
 
 /** Civil calendar date `YYYY-MM-DD` in the device's local zone. */
 export type DateKey = string;
@@ -108,7 +116,8 @@ export interface Folder {
   icon: string;
   /** Project deadline (civil date). Never an occurrence date. */
   targetDate: DateKey | null;
-  priority: Priority;
+  /** Saved priority. Display may use a higher incomplete-task priority without writing it here. */
+  priority: FolderPriority;
   status: FolderStatus;
   sortOrder: number;
   createdAt: string;
@@ -246,6 +255,8 @@ export interface AppSettings {
   defaultFolderListView: 'grid' | 'list';
   /** Folder detail shows the inline Quick Add section when true. Default hidden; floating + still works. */
   showFolderQuickAdd: boolean;
+  /** Day, Week, and Month folder cards. Simple is one to-do line; Advance is the full details. */
+  folderDetailView: 'simple' | 'advance';
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -267,6 +278,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   showFolderTargetDate: false,
   defaultFolderListView: 'grid',
   showFolderQuickAdd: false,
+  folderDetailView: 'simple',
 };
 
 /** An occurrence joined with its parent definition — what most screens render. */

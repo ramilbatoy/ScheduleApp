@@ -13,7 +13,7 @@ import { spacing } from '@/ui/theme';
 
 export const AGENDA_STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
   { value: 'all', label: 'All' },
-  { value: 'pending', label: 'Pending' },
+  { value: 'pending', label: 'To-do' },
   { value: 'overdue', label: 'Overdue' },
   { value: 'carried', label: 'Carried over' },
   { value: 'completed', label: 'Completed' },

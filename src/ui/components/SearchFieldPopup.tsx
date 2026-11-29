@@ -79,7 +79,7 @@ export function SearchFieldPopup({
               />
             </View>
             <IconButton
-              icon="close-circle"
+              icon="close-circle-outline"
               label="Clear search"
               onPress={() => onChangeText('')}
               testID={`${testID}-clear`}

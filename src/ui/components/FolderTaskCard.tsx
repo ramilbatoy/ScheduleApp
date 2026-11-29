@@ -1,11 +1,13 @@
 import { router } from 'expo-router';
-import { Pressable } from 'react-native';
+import { Pressable, View } from 'react-native';
 
-import type { DateKey } from '@/domain/models';
+import { isNamedPriority, type DateKey, type FolderPriority } from '@/domain/models';
 import { folderTargetStatus } from '@/domain/folderProgress';
 import { folderFocusId, type TaskFolderGroup } from '@/domain/taskListFolders';
 import { PRIORITY_LABEL } from '@/ui/components/AgendaRow';
 import { FolderCardChrome } from '@/ui/components/FolderCardChrome';
+import { folderCardPaint } from '@/ui/folderCardPaint';
+import { useSettings } from '@/state/appStore';
 import { spacing } from '@/ui/theme';
 import { useTheme } from '@/ui/hooks';
 
@@ -36,27 +38,45 @@ export function FolderTaskCard({
   today,
   testID,
   compact = false,
+  effectivePriority,
 }: {
   group: TaskFolderGroup;
   today: DateKey;
   testID?: string;
   compact?: boolean;
+  effectivePriority?: FolderPriority;
 }) {
   const p = useTheme();
+  const detail = useSettings().folderDetailView;
   const due = targetLine(group, today);
   const focus = folderFocusId(group);
   const title = (a: (typeof group.matches)[number]) => a.occurrence.titleOverride ?? a.task.title;
   const summary = `${group.completed} completed · ${group.pending} pending · ${group.total} total`;
+  const shown = effectivePriority ?? group.folder.priority;
+  const named = isNamedPriority(shown);
+  const paint = folderCardPaint(group.folder.status === 'completed');
   return (
-    <Card testID={testID} style={{ gap: compact ? spacing.xs : spacing.sm, minWidth: 0 }}>
+    <Card
+      testID={testID}
+      style={{
+        gap: compact ? spacing.xs : spacing.sm,
+        minWidth: 0,
+        overflow: 'hidden',
+        backgroundColor: paint.backgroundColor,
+        borderColor: paint.borderColor,
+      }}>
+      <View style={{ height: 8, marginTop: -spacing.lg, marginHorizontal: -spacing.lg, backgroundColor: paint.tab }} />
       <FolderCardChrome
         name={group.folder.name}
         color={group.folder.color}
         icon={group.folder.icon}
         percent={group.percent}
         summary={summary}
-        priorityLabel={PRIORITY_LABEL[group.folder.priority]}
-        priorityColor={p.priority[group.folder.priority]}
+        detail={detail}
+        todoCount={group.pending}
+        priorityLabel={named ? PRIORITY_LABEL[shown] : ''}
+        priorityColor={named ? p.priority[shown] : p.textSecondary}
+        ink={paint.ink}
         targetText={due?.text}
         targetUrgent={!!due?.urgent}
         compact={compact}

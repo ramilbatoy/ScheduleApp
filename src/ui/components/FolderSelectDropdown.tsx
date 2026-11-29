@@ -39,6 +39,8 @@ export function FolderSelectDropdown({ folders, value, onChange, includeArchived
   const selected = visible.find((f) => f.id === value) ?? null;
   const needle = query.trim().toLowerCase();
   const matches = needle ? visible.filter((f) => f.name.toLowerCase().includes(needle) || f.description.toLowerCase().includes(needle)) : visible;
+  const current = value ? (visible.find((f) => f.id === value) ?? null) : null;
+  const rest = matches.filter((f) => f.id !== value);
 
   function pick(id: string | null) {
     onChange(id);
@@ -115,7 +117,29 @@ export function FolderSelectDropdown({ folders, value, onChange, includeArchived
                   <AppText color={p.primary}>Add New Folder</AppText>
                 </Pressable>
               ) : null}
-              {matches.map((f) => {
+              {current ? (
+                <Pressable
+                  key={current.id}
+                  testID={`${testID}-current`}
+                  accessibilityRole="button"
+                  onPress={() => pick(current.id)}
+                  style={[styles.option, { backgroundColor: p.primarySoft }]}>
+                  <View style={[styles.swatch, { backgroundColor: `${current.color}22` }]}>
+                    <Icon name={current.icon as IconName} size={16} color={current.color} />
+                  </View>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <AppText color={p.primary} numberOfLines={1}>
+                      {current.status === 'archived' ? `${current.name} (archived)` : current.name}
+                    </AppText>
+                    {current.description ? (
+                      <AppText variant="caption" muted numberOfLines={1}>
+                        {current.description}
+                      </AppText>
+                    ) : null}
+                  </View>
+                </Pressable>
+              ) : null}
+              {rest.map((f) => {
                 const selectedRow = f.id === value;
                 return (
                   <Pressable
@@ -140,7 +164,7 @@ export function FolderSelectDropdown({ folders, value, onChange, includeArchived
                   </Pressable>
                 );
               })}
-              {!matches.length ? (
+              {!rest.length && !current ? (
                 <AppText muted testID={`${testID}-empty`} style={{ padding: spacing.md }}>
                   No folders match “{query.trim()}”.
                 </AppText>

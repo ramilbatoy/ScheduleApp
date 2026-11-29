@@ -68,7 +68,7 @@ export interface ValidatedBackup {
 const ENUMS: Record<string, Record<string, readonly string[]>> = {
   recurring_rules: { frequency: ['daily', 'weekly', 'monthly', 'yearly'] },
   tasks: { item_kind: ['task', 'event'], priority: ['low', 'medium', 'high', 'urgent'] },
-  folders: { priority: ['low', 'medium', 'high', 'urgent'], status: ['active', 'archived', 'completed'] },
+  folders: { priority: ['none', 'low', 'medium', 'high', 'urgent'], status: ['active', 'archived', 'completed'] },
   task_occurrences: {
     status: ['pending', 'completed', 'cancelled', 'missed'],
     source: ['manual', 'recurrence', 'carry_forward'],
