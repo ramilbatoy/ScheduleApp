@@ -21,6 +21,8 @@ import { PlannerDayGroups, PlannerWeekGroups } from '@/ui/components/PlannerFold
 import { useWeekFilterState, WeekFilterBar } from '@/ui/components/WeekFilterBar';
 import { type ListLayout } from '@/ui/components/ViewLayoutToggle';
 import { AppText, Button, Card, ErrorState, IconButton, LoadingState } from '@/ui/components/primitives';
+import { useFolderGridColumns } from '@/ui/hooks/useFolderGridColumns';
+import { FOLDER_GRID_GUTTER } from '@/ui/layout/folderGrid';
 import { useQuery, useTheme } from '@/ui/hooks';
 import { useServices, useSettings } from '@/state/appStore';
 import { radius, spacing } from '@/ui/theme';
@@ -86,6 +88,8 @@ export function DashboardWeekView({
   const p = useTheme();
   const services = useServices();
   const [layout, setLayout] = useState<ListLayout>('grid');
+  const { onGridLayout, gridAllowed, showGrid, windowWidth } = useFolderGridColumns(layout);
+  const listingLayout: ListLayout = showGrid ? 'grid' : 'list';
   const [start, end] = mondayWeekRange(anchor);
   const thisWeekStart = mondayWeekRange(today)[0];
   const items = useQuery((s) => s.agenda.range(start, end), [start, end]);
@@ -113,6 +117,13 @@ export function DashboardWeekView({
 
   return (
     <View style={{ gap: spacing.sm }} testID="dashboard-week">
+      <View
+        key={windowWidth}
+        collapsable={false}
+        pointerEvents="none"
+        onLayout={onGridLayout}
+        style={{ height: 0, marginHorizontal: -FOLDER_GRID_GUTTER, overflow: 'hidden' }}
+      />
       <WeekDayStrip
         days={days}
         selected={today}
@@ -138,8 +149,8 @@ export function DashboardWeekView({
         onCategoryId={filterCtl.setCategoryId}
         onFolder={filterCtl.setFolder}
         matchCount={items.data ? filtered.length + earlier.length : undefined}
-        layout={layout}
-        onLayoutChange={setLayout}
+        layout={gridAllowed ? layout : undefined}
+        onLayoutChange={gridAllowed ? setLayout : undefined}
         leading={
           <View style={styles.weekHeading} testID="dash-week-title-row">
             <AppText variant="title" style={{ flex: 1, minWidth: 0 }} numberOfLines={2} testID="dash-week-title">
@@ -163,7 +174,7 @@ export function DashboardWeekView({
         <PlannerWeekGroups
           groups={grouped}
           today={today}
-          layout={layout}
+          layout={listingLayout}
           testID="dash-week-groups"
           effectiveOf={(folder) => folderCtx.effective.get(folder.id) ?? folder.priority}
         />
@@ -188,6 +199,8 @@ export function DashboardMonthView({
   const services = useServices();
   const [goToOpen, setGoToOpen] = useState(false);
   const [layout, setLayout] = useState<ListLayout>('grid');
+  const { onGridLayout, gridAllowed, showGrid, windowWidth } = useFolderGridColumns(layout);
+  const listingLayout: ListLayout = showGrid ? 'grid' : 'list';
   const monthStart = `${anchor.slice(0, 7)}-01` as DateKey;
   const monthEnd = toDateKey(addDays(addMonths(fromDateKey(monthStart), 1), -1));
   const gridFirst = toDateKey(startOfWeek(fromDateKey(monthStart), { weekStartsOn: 0 }));
@@ -211,6 +224,13 @@ export function DashboardMonthView({
 
   return (
     <View style={{ gap: spacing.md }} testID="dashboard-month">
+      <View
+        key={windowWidth}
+        collapsable={false}
+        pointerEvents="none"
+        onLayout={onGridLayout}
+        style={{ height: 0, marginHorizontal: -FOLDER_GRID_GUTTER, overflow: 'hidden' }}
+      />
       <View style={styles.nav}>
         <IconButton icon="chevron-back" label="Previous month" onPress={() => onShiftMonth(-1)} testID="dash-month-prev" />
         <Pressable
@@ -253,8 +273,8 @@ export function DashboardMonthView({
         onCategoryId={filterCtl.setCategoryId}
         onSort={filterCtl.setSort}
         matchCount={range.data ? filteredRange.length : undefined}
-        layout={layout}
-        onLayoutChange={setLayout}
+        layout={gridAllowed ? layout : undefined}
+        onLayoutChange={gridAllowed ? setLayout : undefined}
       />
       <AppText variant="heading">{formatDateKey(anchor, 'EEEE, MMMM d')}</AppText>
       {day.error ? <ErrorState message={day.error} onRetry={day.reload} /> : null}
@@ -268,7 +288,7 @@ export function DashboardMonthView({
           emptyText={day.data.length ? 'No matches for this day.' : 'Nothing scheduled.'}
           showTaskDate={(a) => a.occurrence.date !== anchor}
           hideUnassignedHeader
-          layout={layout}
+          layout={listingLayout}
           effectiveOf={(folder) => folderCtx.effective.get(folder.id) ?? folder.priority}
         />
       ) : null}

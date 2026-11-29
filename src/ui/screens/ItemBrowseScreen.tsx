@@ -15,7 +15,7 @@ import { QuickAddButton } from '@/ui/components/QuickAddButton';
 import { SearchFieldPopup } from '@/ui/components/SearchFieldPopup';
 import { useFolderGridColumns } from '@/ui/hooks/useFolderGridColumns';
 import { useQuery, useTheme } from '@/ui/hooks';
-import { folderGridCellStyle, folderGridWrapStyle } from '@/ui/layout/folderGrid';
+import { FOLDER_GRID_GUTTER, folderGridCellStyle, folderGridListStyle, folderGridWrapStyle } from '@/ui/layout/folderGrid';
 import { spacing } from '@/ui/theme';
 
 const STATUSES: { value: StatusFilter; label: string }[] = [
@@ -53,7 +53,7 @@ export function ItemBrowseScreen({ kind, title }: { kind: ItemKind; title: strin
   const [sort, setSort] = useState<SortKey>('date');
   const [groupByFolder, setGroupByFolder] = useState(false);
   const [layout, setLayout] = useState<'list' | 'grid'>('grid');
-  const { columns, compact, onGridLayout } = useFolderGridColumns(layout);
+  const { columns, compact, onGridLayout, gridAllowed, showGrid } = useFolderGridColumns(layout);
   const [picker, setPicker] = useState<Picker | null>(null);
   const searchBtnRef = useRef<ComponentRef<typeof View>>(null);
   const [searchAnchor, setSearchAnchor] = useState<LayoutRectangle | null>(null);
@@ -137,7 +137,7 @@ export function ItemBrowseScreen({ kind, title }: { kind: ItemKind; title: strin
             <IconButton testID={`${kind}-search-open`} icon="search" label="Search" onPress={openSearch} />
           </View>
           <IconButton testID={`${kind}-options`} icon="ellipsis-horizontal" label="Options" onPress={() => setOptionsOpen(true)} />
-          <ViewLayoutToggle testID={`${kind}-layout`} layout={layout} onChange={setLayout} />
+          {gridAllowed ? <ViewLayoutToggle testID={`${kind}-layout`} layout={layout} onChange={setLayout} /> : null}
         </View>
       </View>
       {list.data ? (
@@ -163,6 +163,12 @@ export function ItemBrowseScreen({ kind, title }: { kind: ItemKind; title: strin
         contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: 120, gap: spacing.sm }}
         keyboardShouldPersistTaps="handled">
         {header}
+        <View
+          collapsable={false}
+          pointerEvents="none"
+          onLayout={onGridLayout}
+          style={{ height: 0, marginHorizontal: -FOLDER_GRID_GUTTER, overflow: 'hidden' }}
+        />
         {list.error ? (
           <ErrorState message={list.error} onRetry={list.reload} />
         ) : !list.data ? (
@@ -174,14 +180,11 @@ export function ItemBrowseScreen({ kind, title }: { kind: ItemKind; title: strin
             message={text ? `Nothing matches "${text}" with these filters.` : 'Try another filter or add something new.'}
           />
         ) : (
-          <View
-            style={layout === 'grid' ? folderGridWrapStyle() : { gap: spacing.sm }}
-            onLayout={layout === 'grid' ? onGridLayout : undefined}
-            testID={`${kind}-list`}>
+          <View style={showGrid ? folderGridWrapStyle() : folderGridListStyle()} testID={`${kind}-list`}>
             {rows.map((item, index) => (
               <View
                 key={item.kind === 'folder' ? `folder-${item.group.folder.id}` : item.agenda.occurrence.id}
-                style={layout === 'grid' ? folderGridCellStyle(columns) : undefined}>
+                style={showGrid ? folderGridCellStyle(columns) : { minWidth: 0 }}>
                 {item.kind === 'folder' ? (
                   <FolderTaskCard
                     group={item.group}

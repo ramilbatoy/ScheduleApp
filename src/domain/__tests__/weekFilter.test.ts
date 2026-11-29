@@ -28,9 +28,10 @@ describe('weekFilterToListFilter', () => {
 });
 
 describe('folderGridColumns / weekFolderColumns', () => {
-  it('uses content-width breakpoints: 1 under 346, 2 through tablet, 3 at desktop', () => {
+  it('uses content-width breakpoints: 1 under 340, 2 through tablet, 3 at desktop', () => {
     expect(folderGridColumns(320)).toBe(1);
-    expect(folderGridColumns(345)).toBe(1);
+    expect(folderGridColumns(339)).toBe(1);
+    expect(folderGridColumns(340)).toBe(2);
     expect(folderGridColumns(346)).toBe(2);
     expect(folderGridColumns(360)).toBe(2);
     expect(folderGridColumns(375)).toBe(2);

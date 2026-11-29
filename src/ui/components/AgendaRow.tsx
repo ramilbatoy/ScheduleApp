@@ -113,7 +113,7 @@ export function AgendaRow({
   const accent = a.task.kind === 'event' ? (a.category?.color ?? p.primary) : p.priority[agendaPriority(a)];
   const hasSubtasks = a.task.kind === 'task' && a.subtasks.length > 0;
   const [subsOpen, setSubsOpen] = useState(!collapseSubtasksByDefault);
-  const checkW = compact ? 36 : TOUCH;
+  const checkW = compact ? 32 : TOUCH;
 
   return (
     <View
@@ -158,12 +158,12 @@ export function AgendaRow({
                 flex: 1,
                 minWidth: 0,
                 gap: compact ? 2 : 4,
-                paddingVertical: compact ? spacing.sm : spacing.md,
-                paddingRight: compact ? spacing.sm : spacing.md,
+                paddingVertical: compact ? spacing.xs : spacing.md,
+                paddingRight: compact ? spacing.xs : spacing.md,
               },
               pressed && { opacity: 0.7 },
             ]}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minWidth: 0 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: compact ? spacing.xs : spacing.sm, minWidth: 0 }}>
               {a.task.kind === 'event' ? <Ionicons name="calendar" size={14} color={p.textSecondary} /> : null}
               <AppText
                 variant={compact ? 'label' : 'heading'}
@@ -190,7 +190,7 @@ export function AgendaRow({
               onPress={() => setSubsOpen((v) => !v)}
               hitSlop={6}
               style={{
-                width: 36,
+                width: compact ? 28 : 36,
                 alignItems: 'center',
                 justifyContent: 'center',
                 paddingTop: compact ? spacing.sm : spacing.md,

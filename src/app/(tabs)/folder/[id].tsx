@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState, type ComponentRef } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { todayKey } from '@/domain/dates';
 import { isNamedPriority, PRIORITIES, type Agenda, type Folder, type FolderPriority, type Priority } from '@/domain/models';
@@ -20,7 +20,7 @@ import { type ListLayout } from '@/ui/components/ViewLayoutToggle';
 import { AppText, Button, Card, EmptyState, ErrorState, Icon, IconButton, Input, LoadingState, type IconName } from '@/ui/components/primitives';
 import { useFolderGridColumns } from '@/ui/hooks/useFolderGridColumns';
 import { useAction, useQuery, useTheme, useToast } from '@/ui/hooks';
-import { folderGridCellStyle, folderGridWrapStyle } from '@/ui/layout/folderGrid';
+import { FOLDER_GRID_GUTTER, folderGridCellStyle, folderGridListStyle, folderGridWrapStyle } from '@/ui/layout/folderGrid';
 import { goBackOrDashboard, useSafeAndroidBack } from '@/ui/navigation';
 import { radius, spacing } from '@/ui/theme';
 
@@ -28,33 +28,30 @@ type FolderPicker = 'status' | 'priority' | 'category' | 'sort';
 
 function ItemGrid({
   items,
-  layout,
+  showGrid,
   columns,
   compact,
   focusId,
   listTop,
   scrollRef,
-  onGridLayout,
   testPrefix,
   borderColor,
 }: {
   items: Agenda[];
-  layout: ListLayout;
+  showGrid: boolean;
   columns: 1 | 2 | 3;
   compact: boolean;
   focusId?: string;
   listTop: { current: number };
   scrollRef: { current: ComponentRef<typeof ScrollView> | null };
-  onGridLayout: (e: LayoutChangeEvent) => void;
   testPrefix: string;
   borderColor: string;
 }) {
   return (
     <View
-      style={layout === 'grid' ? folderGridWrapStyle() : { gap: spacing.sm, minWidth: 0 }}
+      style={showGrid ? folderGridWrapStyle() : folderGridListStyle()}
       onLayout={(e) => {
         listTop.current = e.nativeEvent.layout.y;
-        if (layout === 'grid') onGridLayout(e);
       }}>
       {items.map((a, i) => {
         const highlighted = focusId === a.occurrence.id;
@@ -62,7 +59,7 @@ function ItemGrid({
           <View
             key={a.occurrence.id}
             style={[
-              layout === 'grid' ? folderGridCellStyle(columns) : { minWidth: 0 },
+              showGrid ? folderGridCellStyle(columns) : { minWidth: 0 },
               highlighted ? { borderWidth: 2, borderColor, borderRadius: radius.md } : undefined,
             ]}
             onLayout={(e) => {
@@ -97,7 +94,7 @@ export default function FolderDetailScreen() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [picker, setPicker] = useState<FolderPicker | null>(null);
   const [layout, setLayout] = useState<ListLayout>('grid');
-  const { columns, onGridLayout, compact } = useFolderGridColumns(layout);
+  const { columns, onGridLayout, compact, gridAllowed, showGrid, windowWidth } = useFolderGridColumns(layout);
   const filterCtl = useAgendaFilterState({ status: 'all' });
   const card = useQuery((s) => s.folders.card(id), [id]);
   const categories = useQuery((s) => s.categories.list(), []);
@@ -210,6 +207,13 @@ export default function FolderDetailScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: p.background }}>
       <ScrollView ref={scrollRef} contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, paddingBottom: 120 }}>
+        <View
+          key={windowWidth}
+          collapsable={false}
+          pointerEvents="none"
+          onLayout={onGridLayout}
+          style={{ height: 0, marginHorizontal: -FOLDER_GRID_GUTTER, overflow: 'hidden' }}
+        />
         <Card>
           <View style={{ flexDirection: 'row', gap: spacing.md, alignItems: 'center', minWidth: 0 }}>
             <View style={{ width: 40, height: 40, borderRadius: radius.md, backgroundColor: `${folder.color}22`, alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
@@ -271,8 +275,8 @@ export default function FolderDetailScreen() {
           searchPlaceholder="Search in this folder"
           filtersOpen={filtersOpen}
           onFiltersOpenChange={setFiltersOpen}
-          layout={layout}
-          onLayoutChange={setLayout}
+          layout={gridAllowed ? layout : undefined}
+          onLayoutChange={gridAllowed ? setLayout : undefined}
           filterRows={[
             {
               testID: 'folder-filter-status',
@@ -313,13 +317,12 @@ export default function FolderDetailScreen() {
             <AppText variant="heading">Tasks</AppText>
             <ItemGrid
               items={taskItems}
-              layout={layout}
+              showGrid={showGrid}
               columns={columns}
               compact={compact}
               focusId={focusId}
               listTop={listTop}
               scrollRef={scrollRef}
-              onGridLayout={onGridLayout}
               testPrefix="folder-task"
               borderColor={p.primary}
             />
@@ -330,13 +333,12 @@ export default function FolderDetailScreen() {
             <AppText variant="heading">Events</AppText>
             <ItemGrid
               items={eventItems}
-              layout={layout}
+              showGrid={showGrid}
               columns={columns}
               compact={compact}
               focusId={focusId}
               listTop={listTop}
               scrollRef={scrollRef}
-              onGridLayout={onGridLayout}
               testPrefix="folder-event"
               borderColor={p.primary}
             />

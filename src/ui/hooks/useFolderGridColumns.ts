@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 
-import { FOLDER_GRID_ROW_MIN, folderGridColumns } from '@/ui/layout/folderGrid';
+import { FOLDER_GRID_GUTTER, FOLDER_GRID_ROW_MIN, folderGridAllowed, folderGridColumns } from '@/ui/layout/folderGrid';
+
+/** Page padding is 16px each side; the grid wrap's negative gutter adds the same inset back. */
+function estimateRowWidth(windowWidth: number): number {
+  return Math.max(0, windowWidth - 32 + FOLDER_GRID_GUTTER * 2);
+}
 
 /**
  * Tracks content width (via onLayout) with window width as the first paint fallback.
@@ -10,7 +15,7 @@ import { FOLDER_GRID_ROW_MIN, folderGridColumns } from '@/ui/layout/folderGrid';
  */
 export function useFolderGridColumns(layout: 'grid' | 'list' = 'grid') {
   const { width: windowWidth } = useWindowDimensions();
-  const [contentWidth, setContentWidth] = useState(windowWidth);
+  const [contentWidth, setContentWidth] = useState(() => estimateRowWidth(windowWidth));
   const measured = useRef(false);
   const lastWindow = useRef(windowWidth);
 
@@ -34,8 +39,10 @@ export function useFolderGridColumns(layout: 'grid' | 'list' = 'grid') {
     });
   }, []);
 
-  const columns = layout === 'list' ? 1 : folderGridColumns(contentWidth);
-  /** Multi-column grids use compact chrome; single-column grid/list stay full. */
-  const compact = layout === 'grid' && columns >= 2;
-  return { columns: columns as 1 | 2 | 3, contentWidth, onGridLayout, compact, windowWidth };
+  const gridAllowed = folderGridAllowed(contentWidth);
+  const showGrid = layout === 'grid' && gridAllowed;
+  const columns = (showGrid ? folderGridColumns(contentWidth) : 1) as 1 | 2 | 3;
+  /** Multi-column grids use compact chrome; list and single-column stay full. */
+  const compact = showGrid && columns >= 2;
+  return { columns, contentWidth, onGridLayout, compact, windowWidth, gridAllowed, showGrid };
 }

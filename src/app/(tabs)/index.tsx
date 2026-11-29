@@ -21,7 +21,7 @@ import { ReadyScreen } from '@/ui/components/ReadyScreen';
 import { useWeekFilterState, WeekFilterBar } from '@/ui/components/WeekFilterBar';
 import { type ListLayout } from '@/ui/components/ViewLayoutToggle';
 import { useFolderGridColumns } from '@/ui/hooks/useFolderGridColumns';
-import { folderGridCellStyle, folderGridWrapStyle } from '@/ui/layout/folderGrid';
+import { FOLDER_GRID_GUTTER, folderGridCellStyle, folderGridListStyle, folderGridWrapStyle } from '@/ui/layout/folderGrid';
 import { AppText, Button, Card, ErrorState, Icon, IconButton, LoadingState, SectionHeader, Segmented } from '@/ui/components/primitives';
 import { QuickAddButton } from '@/ui/components/QuickAddButton';
 import { useAction, useQuery, useTheme } from '@/ui/hooks';
@@ -84,15 +84,14 @@ function ProgressCard({ completed, total, carried }: { completed: number; total:
 }
 
 function List({ items, testPrefix, layout = 'list' }: { items: Agenda[]; testPrefix: string; layout?: ListLayout }) {
-  const { columns, onGridLayout, compact } = useFolderGridColumns(layout);
-  const grid = layout === 'grid';
+  const { columns, onGridLayout, compact, showGrid } = useFolderGridColumns(layout);
   return (
     <View
-      style={grid ? [folderGridWrapStyle(), { marginHorizontal: 0 }] : { gap: spacing.sm }}
-      onLayout={grid ? onGridLayout : undefined}
-      testID={grid ? `${testPrefix}-grid` : undefined}>
+      style={showGrid ? folderGridWrapStyle() : folderGridListStyle()}
+      onLayout={onGridLayout}
+      testID={showGrid ? `${testPrefix}-grid` : undefined}>
       {items.map((a, i) => (
-        <View key={a.occurrence.id} style={grid ? folderGridCellStyle(columns) : undefined}>
+        <View key={a.occurrence.id} style={showGrid ? folderGridCellStyle(columns) : { minWidth: 0 }}>
           <AgendaRow a={a} compact={compact} testID={`${testPrefix}-${i}`} />
         </View>
       ))}
@@ -120,6 +119,8 @@ function TodayDashboard({
   const summariesQ = useQuery((s) => s.agenda.summaries(stripStart, stripEnd), [stripStart, stripEnd]);
   const filterCtl = useWeekFilterState({ status: 'all' });
   const [layout, setLayout] = useState<ListLayout>('grid');
+  const { onGridLayout, gridAllowed, showGrid, windowWidth } = useFolderGridColumns(layout);
+  const listingLayout: ListLayout = showGrid ? 'grid' : 'list';
   const now = services.clock.now();
   const items = dayQ.data ?? [];
   const overall = new Map((cards.data ?? []).map((c) => [c.id, c.progress]));
@@ -161,6 +162,13 @@ function TodayDashboard({
 
   return (
     <View style={{ gap: spacing.sm }} testID="dashboard-today">
+      <View
+        key={windowWidth}
+        collapsable={false}
+        pointerEvents="none"
+        onLayout={onGridLayout}
+        style={{ height: 0, marginHorizontal: -FOLDER_GRID_GUTTER, overflow: 'hidden' }}
+      />
       <DateStrip
         selected={selectedDate}
         today={systemToday}
@@ -177,8 +185,8 @@ function TodayDashboard({
         onPriority={filterCtl.setPriority}
         onCategoryId={filterCtl.setCategoryId}
         onFolder={filterCtl.setFolder}
-        layout={layout}
-        onLayoutChange={setLayout}
+        layout={gridAllowed ? layout : undefined}
+        onLayoutChange={gridAllowed ? setLayout : undefined}
         searchPlaceholder="Search: task, events, or folder"
         leading={
           <AppText variant="title" testID="today-heading" numberOfLines={2}>
@@ -206,12 +214,12 @@ function TodayDashboard({
               emptyText={EMPTY_DAY_COPY}
               showTaskDate={(a) => a.occurrence.date < systemToday}
               hideUnassignedHeader
-              layout={layout}
+              layout={listingLayout}
               effectiveOf={effectiveOf}
             />
           ) : null}
-          {parts.urgentTasks.length > 0 ? <List items={parts.urgentTasks} testPrefix="urgent-task" layout={layout} /> : null}
-          {parts.urgentEvents.length > 0 ? <List items={parts.urgentEvents} testPrefix="urgent-event" layout={layout} /> : null}
+          {parts.urgentTasks.length > 0 ? <List items={parts.urgentTasks} testPrefix="urgent-task" layout={listingLayout} /> : null}
+          {parts.urgentEvents.length > 0 ? <List items={parts.urgentEvents} testPrefix="urgent-event" layout={listingLayout} /> : null}
 
           {parts.restOverdue.length > 0 ? (
             <SectionHeader
@@ -235,12 +243,12 @@ function TodayDashboard({
               Unfinished tasks from earlier days stay visible here until completed. Turn on automatic carry-forward in Settings, or move them.
             </AppText>
           ) : null}
-          {parts.restOverdue.length > 0 ? <List items={parts.restOverdue} testPrefix="overdue" layout={layout} /> : null}
+          {parts.restOverdue.length > 0 ? <List items={parts.restOverdue} testPrefix="overdue" layout={listingLayout} /> : null}
 
           {parts.restEvents.length > 0 ? (
             <>
               <SectionHeader title="Events" count={parts.restEvents.length} />
-              <List items={parts.restEvents} testPrefix="event" layout={layout} />
+              <List items={parts.restEvents} testPrefix="event" layout={listingLayout} />
             </>
           ) : null}
 
@@ -255,7 +263,7 @@ function TodayDashboard({
                 emptyText={EMPTY_DAY_COPY}
                 showTaskDate={(a) => a.occurrence.date < systemToday}
                 hideUnassignedHeader
-                layout={layout}
+                layout={listingLayout}
                 effectiveOf={effectiveOf}
               />
             </>

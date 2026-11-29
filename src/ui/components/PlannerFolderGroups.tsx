@@ -9,7 +9,7 @@ import type { DayFolderGroups, PlannerFolderGroup, RangeSummary, WeekFolderGroup
 import { useSettings } from '@/state/appStore';
 import { folderCardPaint } from '@/ui/folderCardPaint';
 import { useFolderGridColumns } from '@/ui/hooks/useFolderGridColumns';
-import { folderGridCellStyle, folderGridWrapStyle } from '@/ui/layout/folderGrid';
+import { folderGridCellStyle, folderGridListStyle, folderGridWrapStyle } from '@/ui/layout/folderGrid';
 import { spacing } from '@/ui/theme';
 import { useTheme } from '@/ui/hooks';
 
@@ -81,9 +81,17 @@ function FolderGroupCard({
         overflow: 'hidden',
         backgroundColor: paint.backgroundColor,
         borderColor: paint.borderColor,
+        padding: compact ? spacing.sm : spacing.lg,
         ...(stretch ? { flex: 1 } : null),
       }}>
-      <View style={{ height: 8, marginTop: -spacing.lg, marginHorizontal: -spacing.lg, backgroundColor: paint.tab }} />
+      <View
+        style={{
+          height: 8,
+          marginTop: -(compact ? spacing.sm : spacing.lg),
+          marginHorizontal: -(compact ? spacing.sm : spacing.lg),
+          backgroundColor: paint.tab,
+        }}
+      />
       <FolderCardChrome
         name={folder.name}
         color={folder.color}
@@ -130,16 +138,22 @@ function TaskList({
   compact?: boolean;
   layout?: 'grid' | 'list';
 }) {
-  const { columns, onGridLayout, compact: gridCompact } = useFolderGridColumns(layout);
-  const grid = layout === 'grid';
+  const { columns, onGridLayout, compact: gridCompact, showGrid } = useFolderGridColumns(layout);
   const rowCompact = compact ?? gridCompact;
+  const measureRow = showGrid || layout === 'grid';
   return (
     <View
-      style={grid ? [folderGridWrapStyle(), { marginHorizontal: 0, minWidth: 0 }] : { gap: rowCompact ? spacing.xs : spacing.sm, minWidth: 0 }}
-      onLayout={grid ? onGridLayout : undefined}
-      testID={grid ? `${testPrefix}-grid` : undefined}>
+      style={
+        showGrid
+          ? [folderGridWrapStyle(), { minWidth: 0 }]
+          : measureRow
+            ? folderGridListStyle()
+            : { gap: rowCompact ? spacing.xs : spacing.sm, minWidth: 0 }
+      }
+      onLayout={measureRow ? onGridLayout : undefined}
+      testID={showGrid ? `${testPrefix}-grid` : undefined}>
       {items.map((a, i) => (
-        <View key={a.occurrence.id} style={grid ? folderGridCellStyle(columns) : undefined}>
+        <View key={a.occurrence.id} style={showGrid ? folderGridCellStyle(columns) : { minWidth: 0 }}>
           <AgendaRow a={a} showDate={showDate?.(a)} compact={rowCompact} testID={`${testPrefix}-${i}`} />
         </View>
       ))}
@@ -169,14 +183,15 @@ export function PlannerDayGroups({
   layout?: 'grid' | 'list';
   effectiveOf?: (folder: Folder) => FolderPriority;
 }) {
-  const { columns, onGridLayout, compact } = useFolderGridColumns(layout);
+  const { columns, onGridLayout, compact, showGrid } = useFolderGridColumns(layout);
   if (!groups.folders.length && !groups.unassigned.length) return <AppText muted>{emptyText}</AppText>;
-  const grid = layout === 'grid';
   return (
     <View style={{ gap: spacing.md }} testID={testID}>
-      <View style={grid ? folderGridWrapStyle() : undefined} onLayout={grid ? onGridLayout : undefined}>
+      <View
+        style={showGrid ? folderGridWrapStyle() : folderGridListStyle()}
+        onLayout={onGridLayout}>
         {groups.folders.map((group) => (
-          <View key={group.folder.id} style={grid ? folderGridCellStyle(columns) : undefined}>
+          <View key={group.folder.id} style={showGrid ? folderGridCellStyle(columns) : { minWidth: 0 }}>
             <FolderGroupCard
               folder={group.folder}
               today={today}
@@ -259,16 +274,16 @@ export function PlannerWeekGroups({
   effectiveOf?: (folder: Folder) => FolderPriority;
 }) {
   const p = useTheme();
-  const { columns, onGridLayout, compact } = useFolderGridColumns(layout);
-  const grid = layout === 'grid';
+  const { columns, onGridLayout, compact, showGrid } = useFolderGridColumns(layout);
+  const grid = showGrid;
   const looseCount = groups.unassignedByDay.reduce((n, d) => n + d.tasks.length, 0);
   if (!groups.folders.length && !looseCount) return <AppText muted>Nothing is currently listed here.</AppText>;
   const showUnassignedBlock = looseCount > 0 || !hideUnassignedHeader;
   return (
     <View style={{ gap: spacing.md }} testID={testID}>
       <View
-        style={grid ? [folderGridWrapStyle(), { marginHorizontal: 0 }] : { gap: spacing.sm }}
-        onLayout={grid ? onGridLayout : undefined}
+        style={grid ? folderGridWrapStyle() : folderGridListStyle()}
+        onLayout={onGridLayout}
         testID={`${testID}-grid`}>
         {groups.folders.map((group) => (
           <View
@@ -281,7 +296,7 @@ export function PlannerWeekGroups({
                       ...folderGridCellStyle(columns, 4),
                       // Keep minWidth 0 so 2-col does not wrap under ~400px (old bug was minWidth 220).
                     }
-                : undefined
+                : { minWidth: 0 }
             }>
             <FolderGroupCard
               folder={group.folder}

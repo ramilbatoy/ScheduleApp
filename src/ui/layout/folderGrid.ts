@@ -1,7 +1,7 @@
 import type { ViewStyle } from 'react-native';
 
-/** Two columns fit in the folder row measured at a 370px viewport. Narrower rows stay a list. */
-export const FOLDER_GRID_ROW_MIN = 346;
+/** Two columns fit when the measured card row is at least this wide. Narrower rows stay a list. */
+export const FOLDER_GRID_ROW_MIN = 340;
 
 /** Horizontal cell inset. The wrap uses the same amount as a negative margin so the row width stays stable. */
 export const FOLDER_GRID_GUTTER = 4;
@@ -11,8 +11,8 @@ export const FOLDER_GRID_GUTTER = 4;
  *
  * | Content width | Columns |
  * | --- | --- |
- * | &lt; 346 | 1 (callers force list view and hide the grid toggle) |
- * | 346–1023 | 2 |
+ * | &lt; 340 | 1 (callers force list view and hide the grid toggle) |
+ * | 340–1023 | 2 |
  * | ≥ 1024 | 3 |
  */
 export function folderGridColumns(contentWidth: number): 1 | 2 | 3 {
@@ -38,4 +38,9 @@ export function folderGridCellStyle(columns: 1 | 2 | 3, pad = FOLDER_GRID_GUTTER
 
 export function folderGridWrapStyle(pad = FOLDER_GRID_GUTTER): ViewStyle {
   return { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -pad, alignItems: 'stretch' };
+}
+
+/** List layout with the same horizontal margin as the grid wrap, so the measured row width does not jump. */
+export function folderGridListStyle(pad = FOLDER_GRID_GUTTER): ViewStyle {
+  return { marginHorizontal: -pad, paddingHorizontal: pad, gap: 8, minWidth: 0 };
 }

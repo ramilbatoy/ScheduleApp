@@ -64,8 +64,16 @@ export function FolderTaskCard({
         overflow: 'hidden',
         backgroundColor: paint.backgroundColor,
         borderColor: paint.borderColor,
+        padding: compact ? spacing.sm : spacing.lg,
       }}>
-      <View style={{ height: 8, marginTop: -spacing.lg, marginHorizontal: -spacing.lg, backgroundColor: paint.tab }} />
+      <View
+        style={{
+          height: 8,
+          marginTop: -(compact ? spacing.sm : spacing.lg),
+          marginHorizontal: -(compact ? spacing.sm : spacing.lg),
+          backgroundColor: paint.tab,
+        }}
+      />
       <FolderCardChrome
         name={group.folder.name}
         color={group.folder.color}

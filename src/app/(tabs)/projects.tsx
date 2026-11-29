@@ -17,7 +17,7 @@ import { AppText, Button, Chip, EmptyState, ErrorState, Icon, IconButton, Loadin
 import { useFolderGridColumns } from '@/ui/hooks/useFolderGridColumns';
 import { useQuery, useTheme } from '@/ui/hooks';
 import { folderCardPaint } from '@/ui/folderCardPaint';
-import { FOLDER_GRID_GUTTER, FOLDER_GRID_ROW_MIN, folderGridCellStyle, folderGridWrapStyle } from '@/ui/layout/folderGrid';
+import { folderGridCellStyle, folderGridListStyle, folderGridWrapStyle } from '@/ui/layout/folderGrid';
 import { useSafeAndroidBack } from '@/ui/navigation';
 import { radius, spacing } from '@/ui/theme';
 
@@ -90,10 +90,7 @@ function ProjectsScreenReady() {
     setSearchAnchor(null);
     setSearchOpen(true);
   }
-  const { columns, onGridLayout, contentWidth, windowWidth } = useFolderGridColumns('grid');
-  const gridAllowed = contentWidth >= FOLDER_GRID_ROW_MIN;
-  const showGrid = gridAllowed && layout === 'grid';
-  const compact = showGrid;
+  const { columns, onGridLayout, gridAllowed, showGrid, compact } = useFolderGridColumns(layout);
   const all = useQuery((s) => s.folders.cards(), []);
   const shown = useQuery((s) => s.folders.cards({ text, filter, sort }), [text, filter, sort]);
   const filterLabel = FILTERS.find((f) => f.value === filter)?.label ?? 'All';
@@ -163,12 +160,9 @@ function ProjectsScreenReady() {
           <EmptyState icon="folder-open-outline" title={text ? 'No matches' : 'No folders yet'} message="Folders group tasks into projects. Tap + to add one. Categories stay separate." />
         ) : null}
         <View
-          key={windowWidth}
           onLayout={onGridLayout}
           style={
-            showGrid
-              ? folderGridWrapStyle()
-              : { marginHorizontal: -FOLDER_GRID_GUTTER, paddingHorizontal: FOLDER_GRID_GUTTER, gap: spacing.sm }
+            showGrid ? folderGridWrapStyle() : folderGridListStyle()
           }>
           {shown.data?.map((card, index) => {
             const due = targetLabel(card);
