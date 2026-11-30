@@ -1,17 +1,17 @@
 import { router } from 'expo-router';
-import { Pressable, View } from 'react-native';
+import { Pressable } from 'react-native';
 
 import { isNamedPriority, type DateKey, type FolderPriority } from '@/domain/models';
 import { folderTargetStatus } from '@/domain/folderProgress';
 import { folderFocusId, type TaskFolderGroup } from '@/domain/taskListFolders';
 import { PRIORITY_LABEL } from '@/ui/components/AgendaRow';
 import { FolderCardChrome } from '@/ui/components/FolderCardChrome';
+import { FolderShell } from '@/ui/components/FolderShell';
 import { folderCardPaint } from '@/ui/folderCardPaint';
 import { useSettings } from '@/state/appStore';
-import { spacing } from '@/ui/theme';
 import { useTheme } from '@/ui/hooks';
 
-import { AppText, Card } from './primitives';
+import { AppText } from './primitives';
 
 function openFolder(folderId: string, focus?: string | null) {
   router.push({
@@ -56,24 +56,7 @@ export function FolderTaskCard({
   const named = isNamedPriority(shown);
   const paint = folderCardPaint(group.folder.status === 'completed');
   return (
-    <Card
-      testID={testID}
-      style={{
-        gap: compact ? spacing.xs : spacing.sm,
-        minWidth: 0,
-        overflow: 'hidden',
-        backgroundColor: paint.backgroundColor,
-        borderColor: paint.borderColor,
-        padding: compact ? spacing.sm : spacing.lg,
-      }}>
-      <View
-        style={{
-          height: 8,
-          marginTop: -(compact ? spacing.sm : spacing.lg),
-          marginHorizontal: -(compact ? spacing.sm : spacing.lg),
-          backgroundColor: paint.tab,
-        }}
-      />
+    <FolderShell testID={testID}>
       <FolderCardChrome
         name={group.folder.name}
         color={group.folder.color}
@@ -111,6 +94,6 @@ export function FolderTaskCard({
             </Pressable>
           ))
         : null}
-    </Card>
+    </FolderShell>
   );
 }

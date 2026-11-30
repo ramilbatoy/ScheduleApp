@@ -8,6 +8,7 @@ import { isNamedPriority } from '@/domain/models';
 import { useServices, useSettings } from '@/state/appStore';
 import { PRIORITY_LABEL } from '@/ui/components/AgendaRow';
 import { FolderCardChrome } from '@/ui/components/FolderCardChrome';
+import { FolderShell } from '@/ui/components/FolderShell';
 import { FolderForm } from '@/ui/components/FolderForm';
 import { OptionsModal } from '@/ui/components/Pickers';
 import { ReadyScreen } from '@/ui/components/ReadyScreen';
@@ -19,7 +20,7 @@ import { useQuery, useTheme } from '@/ui/hooks';
 import { folderCardPaint } from '@/ui/folderCardPaint';
 import { folderGridCellStyle, folderGridListStyle, folderGridWrapStyle } from '@/ui/layout/folderGrid';
 import { useSafeAndroidBack } from '@/ui/navigation';
-import { radius, spacing } from '@/ui/theme';
+import { spacing } from '@/ui/theme';
 
 const FOLDER_STATUS_LABEL: Record<FolderCard['status'], string> = {
   active: 'Active',
@@ -180,26 +181,7 @@ function ProjectsScreenReady() {
                   : null;
             return (
               <View key={card.id} style={showGrid ? folderGridCellStyle(columns) : { minWidth: 0 }}>
-                <View
-                  testID={`project-card-${index}`}
-                  style={{
-                    gap: compact ? spacing.xs : spacing.sm,
-                    minWidth: 0,
-                    overflow: 'hidden',
-                    borderWidth: StyleSheet.hairlineWidth,
-                    borderColor: paint.borderColor,
-                    borderRadius: radius.lg,
-                    backgroundColor: paint.backgroundColor,
-                    padding: compact ? spacing.sm : spacing.lg,
-                  }}>
-                  <View
-                    style={{
-                      height: 8,
-                      marginTop: -(compact ? spacing.sm : spacing.lg),
-                      marginHorizontal: -(compact ? spacing.sm : spacing.lg),
-                      backgroundColor: paint.tab,
-                    }}
-                  />
+                <FolderShell testID={`project-card-${index}`}>
                   <View style={{ flexDirection: 'row', gap: compact ? spacing.xs : spacing.sm, alignItems: 'flex-start', minWidth: 0 }}>
                     <Pressable
                       accessibilityRole="button"
@@ -236,7 +218,7 @@ function ProjectsScreenReady() {
                       </View>
                     ) : null}
                   </View>
-                </View>
+                </FolderShell>
               </View>
             );
           })}

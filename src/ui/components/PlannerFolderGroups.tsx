@@ -15,7 +15,8 @@ import { useTheme } from '@/ui/hooks';
 
 import { AgendaRow, PRIORITY_LABEL } from './AgendaRow';
 import { FolderCardChrome } from './FolderCardChrome';
-import { AppText, Card, Icon, SectionHeader } from './primitives';
+import { FolderShell } from './FolderShell';
+import { AppText, Icon, SectionHeader } from './primitives';
 
 export { weekFolderColumns, folderGridColumns } from '@/ui/layout/folderGrid';
 
@@ -72,26 +73,7 @@ function FolderGroupCard({
   const paint = folderCardPaint(folder.status === 'completed');
 
   return (
-    <Card
-      testID={testID}
-      style={{
-        gap: compact ? spacing.xs : spacing.sm,
-        minWidth: 0,
-        alignSelf: 'stretch',
-        overflow: 'hidden',
-        backgroundColor: paint.backgroundColor,
-        borderColor: paint.borderColor,
-        padding: compact ? spacing.sm : spacing.lg,
-        ...(stretch ? { flex: 1 } : null),
-      }}>
-      <View
-        style={{
-          height: 8,
-          marginTop: -(compact ? spacing.sm : spacing.lg),
-          marginHorizontal: -(compact ? spacing.sm : spacing.lg),
-          backgroundColor: paint.tab,
-        }}
-      />
+    <FolderShell testID={testID} stretch={stretch}>
       <FolderCardChrome
         name={folder.name}
         color={folder.color}
@@ -120,7 +102,7 @@ function FolderGroupCard({
         }
       />
       {open ? <View style={{ gap: compact ? spacing.xs : spacing.sm, minWidth: 0 }}>{children}</View> : null}
-    </Card>
+    </FolderShell>
   );
 }
 
