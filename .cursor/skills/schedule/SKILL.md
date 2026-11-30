@@ -92,11 +92,11 @@ Use this skill for **any** work on `ramilbatoy/ScheduleApp` (display name NeoPla
 - Subtask optional `deadline_at` (schema v4); rides with carry-forward on the occurrence
 - Android button/chip/segment labels: `includeFontPadding: false` + vertical padding; EmptyState labels use `flexShrink: 0` + `textBreakStrategy: simple` (Phase 5 clipping fix)
 - Web: never nest `<button>` (Pressable / Paper `accessibilityRole="button"`). Outer cards that wrap chips use non-button parents
-- Sideload APKs: same `com.dayplanner.app` + debug keystore for upgrade path; versioned `Finalinstall/<ver>/NeoPlanner-<ver>-release.apk` from **1.3.1** (earlier builds keep `NeoOrganizer-` filenames). Latest built: **1.4.0** (versionCode 8) at `Finalinstall/1.4/NeoPlanner-1.4-release.apk`
+- Sideload APKs: same `com.dayplanner.app` + debug keystore for upgrade path; versioned `Finalinstall/<ver>/NeoPlanner-<ver>-release.apk` from **1.3.1** (earlier builds keep `NeoOrganizer-` filenames). Latest built: **1.4.1** (versionCode 9) at `Finalinstall/1.4.1/NeoPlanner-1.4.1-release.apk`
 
 ## Accomplishments (keep current)
 
-**Last skill refresh:** 2026-11-30 Asia/Manila — classic folder shell from `origin/main`. APK stays **1.4.0** (versionCode 8). Schema stays v5. Pull request #43 was not continued.  
+**Last skill refresh:** 2026-11-30 Asia/Manila — NeoPlanner **1.4.1** (versionCode 9) from `origin/main` after merged #44. Schema stays v5. Pull request #43 was not continued.  
 Update this section whenever a phase finishes, a PR merges, or acceptance status changes. Date entries in Asia/Manila.
 
 ### Done
@@ -146,13 +146,14 @@ Update this section whenever a phase finishes, a PR merges, or acceptance status
 | 340px grid on every list | Merged (2026-11-29 Asia/Manila) | https://github.com/ramilbatoy/ScheduleApp/pull/41 — two columns from an inner row of 340px on Folders, Day, Week, Month, folder detail, Tasks, and Events; below that, list only and the grid toggle is hidden. Compact cards tightened. APK stays 1.3.3. **258** tests. Report: `/cursor/stores/self/docs/folder-search-day-week.md` |
 | NeoPlanner 1.4.0 upgrade APK | Merged (2026-11-30 Asia/Manila) | https://github.com/ramilbatoy/ScheduleApp/pull/42 — `versionName` 1.4.0 / `versionCode` 8; same package `com.dayplanner.app` + debug keystore SHA-1 `5E:8F:16:06:…:F6:25`. Android APK: `~/Desktop/git/ScheduleApp/Finalinstall/1.4/NeoPlanner-1.4-release.apk`. Report: `/cursor/stores/self/docs/neoplanner-1.4-build-report.md` |
 | Folder face accordion | Not continued (2026-11-30 Asia/Manila) | https://github.com/ramilbatoy/ScheduleApp/pull/43 — left as-is. Later folder chrome starts from `origin/main` instead of this branch. |
-| Classic folder shell | Open (2026-11-30 Asia/Manila) | https://github.com/ramilbatoy/ScheduleApp/pull/44 — from `origin/main`. Folder chrome follows Settings light/dark (light card `#EEF0FF`, tab `#DAD9FF`, icon `#4F46E5`, title `#171B2D`; dark card `#222A44`, tab `#3A4274`, icon `#A5A6FF`, title `#EEF0FF`). No accordion. Priority and carried-over colors stay independent. APK stays 1.4.0. **258** tests. Report: `/cursor/stores/self/docs/folder-search-day-week.md` |
+| Classic folder shell | Merged (2026-11-30 Asia/Manila) | https://github.com/ramilbatoy/ScheduleApp/pull/44 — from `origin/main`. Folder chrome follows Settings light/dark (light card `#EEF0FF`, tab `#DAD9FF`, icon `#4F46E5`, title `#171B2D`; dark card `#222A44`, tab `#3A4274`, icon `#A5A6FF`, title `#EEF0FF`). No accordion. Priority and carried-over colors stay independent. **258** tests. Report: `/cursor/stores/self/docs/folder-search-day-week.md` |
+| NeoPlanner 1.4.1 upgrade APK | Open (2026-11-30 Asia/Manila) | `versionName` 1.4.1 / `versionCode` 9; same package `com.dayplanner.app` + debug keystore SHA-1 `5E:8F:16:06:…:F6:25` (matches 1.4 and 1.3.3). Android APK: `~/Desktop/git/ScheduleApp/Finalinstall/1.4.1/NeoPlanner-1.4.1-release.apk`. Schema stays v5; `schedule.db` is only opened. Report: `/cursor/stores/self/docs/neoplanner-1.4.1-build-report.md` |
 
 ### In progress / remaining
 
 | Item | Status | Notes |
 | --- | --- | --- |
-| Device re-verify | Optional | Physical phone smoke: install-over Finalinstall 1.4 APK (data keep from 1.0–1.3.3), alarms, clipping |
+| Device re-verify | Optional | Physical phone smoke: install-over Finalinstall 1.4.1 APK (data keep from 1.0–1.4), alarms, clipping |
 | iOS signed IPA | Blocked | Needs Apple Developer team / certificates; see `Finalinstall/1.2.0/ios/README.md` |
 | Production signing | Optional | Replace debug-keystore release with Play/EAS credentials when publishing |
 | Project templates | Optional | Spec mentioned Website Launch / etc.; not required for core folders |
@@ -215,7 +216,8 @@ cd android && ./gradlew assembleDebug assembleRelease
 
 APK / iOS artifacts:  
 - Sideload Android (preferred, versioned): `~/Desktop/git/ScheduleApp/Finalinstall/<version>/NeoPlanner-<version>-release.apk` (from 1.3.1)  
-  - `…/Finalinstall/1.4/NeoPlanner-1.4-release.apk` (current; versionName 1.4.0, versionCode 8)  
+  - `…/Finalinstall/1.4.1/NeoPlanner-1.4.1-release.apk` (current; versionName 1.4.1, versionCode 9)  
+  - `…/Finalinstall/1.4/NeoPlanner-1.4-release.apk` (versionName 1.4.0, versionCode 8)  
   - `…/Finalinstall/1.3.3/NeoPlanner-1.3.3-release.apk` (versionCode 7)  
   - `…/Finalinstall/1.3.2/NeoPlanner-1.3.2-release.apk`  
   - `…/Finalinstall/1.3.1/NeoPlanner-1.3.1-release.apk`  
