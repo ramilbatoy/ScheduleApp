@@ -1,17 +1,17 @@
 import { router } from 'expo-router';
-import { Pressable, View } from 'react-native';
+import { Pressable } from 'react-native';
 
 import { isNamedPriority, type DateKey, type FolderPriority } from '@/domain/models';
 import { folderTargetStatus } from '@/domain/folderProgress';
 import { folderFocusId, type TaskFolderGroup } from '@/domain/taskListFolders';
 import { PRIORITY_LABEL } from '@/ui/components/AgendaRow';
 import { FolderCardChrome } from '@/ui/components/FolderCardChrome';
+import { FolderFace } from '@/ui/components/FolderFace';
 import { folderCardPaint } from '@/ui/folderCardPaint';
 import { useSettings } from '@/state/appStore';
-import { spacing } from '@/ui/theme';
 import { useTheme } from '@/ui/hooks';
 
-import { AppText, Card } from './primitives';
+import { AppText } from './primitives';
 
 function openFolder(folderId: string, focus?: string | null) {
   router.push({
@@ -56,47 +56,32 @@ export function FolderTaskCard({
   const named = isNamedPriority(shown);
   const paint = folderCardPaint(group.folder.status === 'completed');
   return (
-    <Card
+    <FolderFace
+      name={group.folder.name}
+      icon={group.folder.icon}
+      iconColor={group.folder.color}
+      compact={compact}
+      onOpen={() => openFolder(group.folder.id, focus)}
       testID={testID}
-      style={{
-        gap: compact ? spacing.xs : spacing.sm,
-        minWidth: 0,
-        overflow: 'hidden',
-        backgroundColor: paint.backgroundColor,
-        borderColor: paint.borderColor,
-        padding: compact ? spacing.sm : spacing.lg,
-      }}>
-      <View
-        style={{
-          height: 8,
-          marginTop: -(compact ? spacing.sm : spacing.lg),
-          marginHorizontal: -(compact ? spacing.sm : spacing.lg),
-          backgroundColor: paint.tab,
-        }}
-      />
-      <FolderCardChrome
-        name={group.folder.name}
-        color={group.folder.color}
-        icon={group.folder.icon}
-        percent={group.percent}
-        summary={summary}
-        detail={detail}
-        todoCount={group.pending}
-        priorityLabel={named ? PRIORITY_LABEL[shown] : ''}
-        priorityColor={named ? p.priority[shown] : p.textSecondary}
-        ink={paint.ink}
-        targetText={due?.text}
-        targetUrgent={!!due?.urgent}
-        compact={compact}
-        titleLines={2}
-        testID={testID}
-        onOpen={() => openFolder(group.folder.id, focus)}
-        trailing={
-          <AppText variant="label" color={group.folder.color} style={{ flexShrink: 0 }}>
-            {group.percent}%
-          </AppText>
-        }
-      />
+      details={
+        <FolderCardChrome
+          name={group.folder.name}
+          color={group.folder.color}
+          icon={group.folder.icon}
+          percent={group.percent}
+          summary={summary}
+          detail={detail}
+          todoCount={group.pending}
+          priorityLabel={named ? PRIORITY_LABEL[shown] : ''}
+          priorityColor={named ? p.priority[shown] : p.textSecondary}
+          ink={paint.ink}
+          targetText={due?.text}
+          targetUrgent={!!due?.urgent}
+          compact={compact}
+          detailsOnly
+          testID={testID}
+        />
+      }>
       {group.matches.length > 0
         ? group.matches.map((a) => (
             <Pressable
@@ -111,6 +96,6 @@ export function FolderTaskCard({
             </Pressable>
           ))
         : null}
-    </Card>
+    </FolderFace>
   );
 }

@@ -15,7 +15,8 @@ import { useTheme } from '@/ui/hooks';
 
 import { AgendaRow, PRIORITY_LABEL } from './AgendaRow';
 import { FolderCardChrome } from './FolderCardChrome';
-import { AppText, Card, Icon, SectionHeader } from './primitives';
+import { FolderFace } from './FolderFace';
+import { AppText, SectionHeader } from './primitives';
 
 export { weekFolderColumns, folderGridColumns } from '@/ui/layout/folderGrid';
 
@@ -72,55 +73,38 @@ function FolderGroupCard({
   const paint = folderCardPaint(folder.status === 'completed');
 
   return (
-    <Card
+    <FolderFace
+      name={folder.name}
+      icon={folder.icon}
+      iconColor={folder.color}
+      compact={compact}
+      stretch={stretch}
+      expanded={open}
+      onToggle={toggle}
+      onOpen={() => router.push({ pathname: '/folder/[id]', params: { id: folder.id } })}
       testID={testID}
-      style={{
-        gap: compact ? spacing.xs : spacing.sm,
-        minWidth: 0,
-        alignSelf: 'stretch',
-        overflow: 'hidden',
-        backgroundColor: paint.backgroundColor,
-        borderColor: paint.borderColor,
-        padding: compact ? spacing.sm : spacing.lg,
-        ...(stretch ? { flex: 1 } : null),
-      }}>
-      <View
-        style={{
-          height: 8,
-          marginTop: -(compact ? spacing.sm : spacing.lg),
-          marginHorizontal: -(compact ? spacing.sm : spacing.lg),
-          backgroundColor: paint.tab,
-        }}
-      />
-      <FolderCardChrome
-        name={folder.name}
-        color={folder.color}
-        icon={folder.icon}
-        percent={pct}
-        summary={summary}
-        detail={settings.folderDetailView}
-        todoCount={range.pending}
-        priorityLabel={named ? PRIORITY_LABEL[shown] : ''}
-        priorityColor={named ? p.priority[shown] : p.textSecondary}
-        ink={paint.ink}
-        targetText={target}
-        targetUrgent={!!target?.includes('overdue')}
-        statusLabel={statusLabel}
-        compact={compact}
-        titleLines={2}
-        testID={testID}
-        onOpen={() => router.push({ pathname: '/folder/[id]', params: { id: folder.id } })}
-        onPressHeader={toggle}
-        headerAccessibilityLabel={`${open ? 'Collapse' : 'Expand'} ${folder.name}`}
-        headerExpanded={open}
-        trailing={
-          <View style={{ width: 28, height: 28, alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-            <Icon name={open ? 'chevron-up' : 'chevron-down'} color={p.textSecondary} size={compact ? 18 : 20} />
-          </View>
-        }
-      />
+      details={
+        <FolderCardChrome
+          name={folder.name}
+          color={folder.color}
+          icon={folder.icon}
+          percent={pct}
+          summary={summary}
+          detail={settings.folderDetailView}
+          todoCount={range.pending}
+          priorityLabel={named ? PRIORITY_LABEL[shown] : ''}
+          priorityColor={named ? p.priority[shown] : p.textSecondary}
+          ink={paint.ink}
+          targetText={target}
+          targetUrgent={!!target?.includes('overdue')}
+          statusLabel={statusLabel}
+          compact={compact}
+          detailsOnly
+          testID={testID}
+        />
+      }>
       {open ? <View style={{ gap: compact ? spacing.xs : spacing.sm, minWidth: 0 }}>{children}</View> : null}
-    </Card>
+    </FolderFace>
   );
 }
 

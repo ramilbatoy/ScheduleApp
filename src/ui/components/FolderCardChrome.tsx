@@ -34,6 +34,8 @@ export type FolderCardChromeProps = {
   overdueText?: string | null;
   /** Dark ink for the light-grey folder body so text stays readable in dark theme. */
   ink?: { text: string; muted: string; track: string };
+  /** Progress and simple/advance lines only, for the expanded white card. */
+  detailsOnly?: boolean;
   testID?: string;
   /**
    * Folder icon + title → details (sibling pressables; not nested under expand).
@@ -72,6 +74,7 @@ export function FolderCardChrome({
   dateRangeText,
   overdueText,
   ink,
+  detailsOnly = false,
   testID,
   onOpen,
   onPressHeader,
@@ -172,6 +175,8 @@ export function FolderCardChrome({
       )}
     </View>
   );
+
+  if (detailsOnly) return summaryBlock;
 
   const expandState = headerExpanded === undefined ? undefined : { expanded: headerExpanded };
   /** Icon + name open details; chevron/summary keep expand when both handlers exist. */

@@ -8,6 +8,7 @@ import { isNamedPriority } from '@/domain/models';
 import { useServices, useSettings } from '@/state/appStore';
 import { PRIORITY_LABEL } from '@/ui/components/AgendaRow';
 import { FolderCardChrome } from '@/ui/components/FolderCardChrome';
+import { FolderFace } from '@/ui/components/FolderFace';
 import { FolderForm } from '@/ui/components/FolderForm';
 import { OptionsModal } from '@/ui/components/Pickers';
 import { ReadyScreen } from '@/ui/components/ReadyScreen';
@@ -19,7 +20,7 @@ import { useQuery, useTheme } from '@/ui/hooks';
 import { folderCardPaint } from '@/ui/folderCardPaint';
 import { folderGridCellStyle, folderGridListStyle, folderGridWrapStyle } from '@/ui/layout/folderGrid';
 import { useSafeAndroidBack } from '@/ui/navigation';
-import { radius, spacing } from '@/ui/theme';
+import { spacing } from '@/ui/theme';
 
 const FOLDER_STATUS_LABEL: Record<FolderCard['status'], string> = {
   active: 'Active',
@@ -53,6 +54,84 @@ function targetLabel(card: FolderCard): string | null {
   }
   if (card.target.remainingDays === 0) return 'Due today';
   return `${card.target.remainingDays} day${card.target.remainingDays === 1 ? '' : 's'} left`;
+}
+
+function ProjectFolderCard({
+  card,
+  index,
+  compact,
+  showGrid,
+  sort,
+  onMove,
+}: {
+  card: FolderCard;
+  index: number;
+  compact: boolean;
+  showGrid: boolean;
+  sort: FolderSortKey;
+  onMove: (id: string, dir: -1 | 1) => void;
+}) {
+  const p = useTheme();
+  const settings = useSettings();
+  const [open, setOpen] = useState(false);
+  const due = targetLabel(card);
+  const overdueText =
+    card.target.overdue && card.progress.percent < 100
+      ? due
+      : card.progress.overdue
+        ? `${card.progress.overdue} overdue`
+        : null;
+  const summary = `${card.progress.completed}/${card.progress.total || 0} completed · ${card.progress.percent}%${
+    card.progress.pending ? ` · ${card.progress.pending} to-do` : ''
+  }${card.progress.overdue ? ` · ${card.progress.overdue} overdue` : ''}`;
+  const paint = folderCardPaint(card.status === 'completed');
+  const priority = card.effectivePriority;
+  const named = isNamedPriority(priority);
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-start', minWidth: 0, gap: compact ? spacing.xs : spacing.sm }}>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <FolderFace
+          name={card.name}
+          icon={card.icon}
+          iconColor={card.color}
+          compact={compact}
+          expanded={open}
+          onToggle={() => setOpen((v) => !v)}
+          onOpen={() => router.push({ pathname: '/folder/[id]', params: { id: card.id } })}
+          testID={`project-card-${index}`}
+          details={
+            <FolderCardChrome
+              name={card.name}
+              color={card.color}
+              icon={card.icon}
+              percent={card.progress.percent}
+              summary={summary}
+              detail={settings.folderDetailView}
+              todoCount={card.progress.pending}
+              metaInline={!showGrid}
+              dateRangeText={due}
+              overdueText={overdueText}
+              priorityLabel={named ? PRIORITY_LABEL[priority] : ''}
+              priorityColor={named ? p.priority[priority] : p.textSecondary}
+              targetText={showGrid ? (card.target.overdue && card.progress.percent < 100 ? due : card.target.date ? due : null) : null}
+              targetUrgent={!!(card.target.overdue && card.progress.percent < 100)}
+              statusLabel={card.status !== 'active' ? FOLDER_STATUS_LABEL[card.status] : null}
+              compact={compact}
+              detailsOnly
+              ink={paint.ink}
+              testID={`project-card-${index}`}
+            />
+          }
+        />
+      </View>
+      {sort === 'manual' ? (
+        <View style={{ flexShrink: 0 }}>
+          <Button label="Up" compact tone="ghost" onPress={() => onMove(card.id, -1)} />
+          <Button label="Down" compact tone="ghost" onPress={() => onMove(card.id, 1)} />
+        </View>
+      ) : null}
+    </View>
+  );
 }
 
 export default function ProjectsScreen() {
@@ -164,82 +243,18 @@ function ProjectsScreenReady() {
           style={
             showGrid ? folderGridWrapStyle() : folderGridListStyle()
           }>
-          {shown.data?.map((card, index) => {
-            const due = targetLabel(card);
-            const open = () => router.push({ pathname: '/folder/[id]', params: { id: card.id } });
-            const completed = card.status === 'completed';
-            const summary = `${card.progress.completed}/${card.progress.total || 0} completed · ${card.progress.percent}%${
-              card.progress.pending ? ` · ${card.progress.pending} to-do` : ''
-            }${card.progress.overdue ? ` · ${card.progress.overdue} overdue` : ''}`;
-            const paint = folderCardPaint(completed);
-            const overdueText =
-              card.target.overdue && card.progress.percent < 100
-                ? due
-                : card.progress.overdue
-                  ? `${card.progress.overdue} overdue`
-                  : null;
-            return (
-              <View key={card.id} style={showGrid ? folderGridCellStyle(columns) : { minWidth: 0 }}>
-                <View
-                  testID={`project-card-${index}`}
-                  style={{
-                    gap: compact ? spacing.xs : spacing.sm,
-                    minWidth: 0,
-                    overflow: 'hidden',
-                    borderWidth: StyleSheet.hairlineWidth,
-                    borderColor: paint.borderColor,
-                    borderRadius: radius.lg,
-                    backgroundColor: paint.backgroundColor,
-                    padding: compact ? spacing.sm : spacing.lg,
-                  }}>
-                  <View
-                    style={{
-                      height: 8,
-                      marginTop: -(compact ? spacing.sm : spacing.lg),
-                      marginHorizontal: -(compact ? spacing.sm : spacing.lg),
-                      backgroundColor: paint.tab,
-                    }}
-                  />
-                  <View style={{ flexDirection: 'row', gap: compact ? spacing.xs : spacing.sm, alignItems: 'flex-start', minWidth: 0 }}>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`Open folder ${card.name}`}
-                      onPress={open}
-                      style={{ flex: 1, minWidth: 0 }}
-                      testID={`project-card-${index}-open`}>
-                      <FolderCardChrome
-                        name={card.name}
-                        color={card.color}
-                        icon={card.icon}
-                        percent={card.progress.percent}
-                        summary={summary}
-                        detail={settings.folderDetailView}
-                        todoCount={card.progress.pending}
-                        metaInline={!showGrid}
-                        dateRangeText={card.target.date ? formatDateKey(card.target.date, 'MMM d, yyyy') : null}
-                        overdueText={overdueText}
-                        priorityLabel={isNamedPriority(card.effectivePriority) ? PRIORITY_LABEL[card.effectivePriority] : ''}
-                        priorityColor={isNamedPriority(card.effectivePriority) ? p.priority[card.effectivePriority] : p.textSecondary}
-                        targetText={showGrid ? due : null}
-                        targetUrgent={!!(card.target.overdue && card.progress.percent < 100)}
-                        statusLabel={card.status !== 'active' ? FOLDER_STATUS_LABEL[card.status] : null}
-                        compact={compact}
-                        titleLines={2}
-                        ink={paint.ink}
-                        testID={`project-card-${index}`}
-                      />
-                    </Pressable>
-                    {sort === 'manual' ? (
-                      <View style={{ flexShrink: 0 }}>
-                        <Button label="Up" compact tone="ghost" onPress={() => move(card.id, -1)} />
-                        <Button label="Down" compact tone="ghost" onPress={() => move(card.id, 1)} />
-                      </View>
-                    ) : null}
-                  </View>
-                </View>
-              </View>
-            );
-          })}
+          {shown.data?.map((card, index) => (
+            <View key={card.id} style={showGrid ? folderGridCellStyle(columns) : { minWidth: 0 }}>
+              <ProjectFolderCard
+                card={card}
+                index={index}
+                compact={compact}
+                showGrid={showGrid}
+                sort={sort}
+                onMove={(id, dir) => void move(id, dir)}
+              />
+            </View>
+          ))}
         </View>
       </ScrollView>
       <SearchFieldPopup
