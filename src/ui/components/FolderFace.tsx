@@ -1,15 +1,15 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, LayoutAnimation, Platform, Pressable, StyleSheet, UIManager, View } from 'react-native';
 
 import { spacing } from '@/ui/theme';
 
 import { AppText, Icon, type IconName } from './primitives';
 
-/** Lit manila, matched to a physical folder rather than flat amber blocks. */
-const TAB_FACE = '#F8D15C';
-const TAB_LIP = '#C98416';
-const BOARD = '#E3A822';
-const COVER = '#F6C94A';
+/** Classic folder: darker back and tab, bright front, pale sheet in the pocket. */
+const BACK = '#FFC107';
+const COVER = '#FFE14A';
+const PAPER = '#F4F4F4';
+const PAPER_EDGE = '#E0E0E0';
 const INK = '#1C2430';
 const SPRING_DAMPING = 0.72;
 
@@ -39,41 +39,22 @@ function playFolderSpring() {
   LayoutAnimation.configureNext(FOLDER_LAYOUT_SPRING);
 }
 
-/** Wider toward the base so the right edge slopes down into the board. */
-const TAB_STEPS = [62, 72, 82, 92, 96];
-
-function FolderTab() {
+function FolderTab({ width }: { width: number }) {
+  const shoulder = 18;
+  const face = Math.max(44, width - shoulder);
   return (
-    <View style={styles.tab} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      {TAB_STEPS.map((width, index) => {
-        const lip = index === TAB_STEPS.length - 1;
-        const crown = index === 0;
-        return (
-          <View
-            key={width}
-            style={{
-              width,
-              height: crown ? 6 : 4,
-              backgroundColor: lip ? TAB_LIP : TAB_FACE,
-              borderTopLeftRadius: crown ? 8 : 0,
-              borderTopRightRadius: crown ? 7 : 1,
-              borderTopWidth: crown ? 1 : 0,
-              borderLeftWidth: crown ? 1 : 0,
-              borderColor: 'rgba(255,255,255,0.75)',
-            }}>
-            {crown ? <View style={styles.tabSheen} /> : null}
-          </View>
-        );
-      })}
+    <View style={[styles.tab, { width }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <View style={[styles.tabFace, { width: face }]} />
+      <View style={[styles.tabShoulder, { left: face - 1 }]} />
     </View>
   );
 }
 
 /**
- * Manila folder face. A tab, rear board, stacked paper edges, and a beveled
- * cover. The circular chevron expands the white details card with a spring
- * layout animation. Icon and title stay a sibling button that opens the
- * folder, so web buttons are not nested.
+ * Folder face matched to a physical file folder: darker tab sloping into the
+ * back, a pale sheet in the pocket, and a bright front cover. The circular
+ * chevron expands the white details card with a spring layout animation.
+ * Icon and title stay a sibling button that opens the folder.
  */
 export function FolderFace({
   name,
@@ -103,6 +84,8 @@ export function FolderFace({
 }) {
   const collapsible = !!onToggle;
   const open = collapsible ? !!expanded : true;
+  const [rowWidth, setRowWidth] = useState(0);
+  const tabWidth = rowWidth > 0 ? Math.round(Math.min(120, Math.max(68, rowWidth * 0.38))) : 96;
   const lift = useRef(new Animated.Value(open ? 1 : 0)).current;
 
   useEffect(() => {
@@ -153,20 +136,20 @@ export function FolderFace({
   );
 
   return (
-    <View style={[styles.wrap, stretch ? { flex: 1 } : null]} testID={testID}>
-      <FolderTab />
+    <View
+      style={[styles.wrap, stretch ? { flex: 1 } : null]}
+      testID={testID}
+      onLayout={(e) => {
+        const next = Math.round(e.nativeEvent.layout.width);
+        setRowWidth((prev) => (prev === next ? prev : next));
+      }}>
+      <FolderTab width={tabWidth} />
       <View style={styles.back}>
-        <View pointerEvents="none" style={styles.boardRim} />
         <Animated.View pointerEvents="none" style={[styles.papers, { transform: [{ translateY: paperY }] }]}>
-          <View style={[styles.paperEdge, styles.paperRear]} />
-          <View style={[styles.paperEdge, styles.paperMid]} />
-          <View style={[styles.paperEdge, styles.paperFront]} />
+          <View style={styles.paperRear} />
+          <View style={styles.paperFront} />
         </Animated.View>
-        <View style={styles.coverShell}>
-          <View style={styles.cover}>
-            <View pointerEvents="none" style={styles.coverSheen} />
-            <View pointerEvents="none" style={styles.coverCrease} />
-            <View pointerEvents="none" style={styles.coverShade} />
+        <View style={styles.cover}>
             <View style={styles.header}>
               {onOpen ? (
                 <Pressable
@@ -196,7 +179,6 @@ export function FolderFace({
                 </Pressable>
               ) : null}
             </View>
-          </View>
         </View>
         {body}
       </View>
@@ -205,135 +187,96 @@ export function FolderFace({
 }
 
 const styles = StyleSheet.create({
-  wrap: { marginTop: 16, minWidth: 0 },
+  wrap: { marginTop: 14, minWidth: 0 },
   tab: {
     position: 'absolute',
     top: 0,
-    left: 14,
-    width: 96,
+    left: 16,
+    height: 16,
     zIndex: 4,
   },
-  tabSheen: {
-    height: 5,
-    borderTopLeftRadius: 7,
-    borderTopRightRadius: 6,
-    backgroundColor: 'rgba(255,248,214,0.85)',
+  tabFace: {
+    height: 16,
+    backgroundColor: BACK,
+    borderTopLeftRadius: 8,
+    borderTopRightRadius: 3,
   },
-  back: {
-    marginTop: 18,
-    backgroundColor: BOARD,
-    borderRadius: 16,
-    borderTopLeftRadius: 4,
-    paddingBottom: 7,
-    minWidth: 0,
-    shadowColor: '#6B3E08',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.24,
-    shadowRadius: 12,
-    elevation: 7,
-  },
-  boardRim: {
+  /** Short slope where the tab meets the top of the back. */
+  tabShoulder: {
     position: 'absolute',
     top: 0,
-    right: 0,
-    bottom: 0,
-    width: 5,
-    backgroundColor: '#C98416',
-    borderTopRightRadius: 16,
-    borderBottomRightRadius: 16,
+    width: 0,
+    height: 0,
+    borderBottomWidth: 16,
+    borderRightWidth: 18,
+    borderLeftWidth: 0,
+    borderTopWidth: 0,
+    borderBottomColor: BACK,
+    borderRightColor: 'transparent',
+  },
+  back: {
+    marginTop: 15,
+    backgroundColor: BACK,
+    borderTopRightRadius: 12,
+    borderBottomLeftRadius: 18,
+    borderBottomRightRadius: 18,
+    borderTopLeftRadius: 4,
+    minWidth: 0,
+    shadowColor: '#C48A00',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.22,
+    shadowRadius: 8,
+    elevation: 4,
   },
   papers: {
     position: 'absolute',
-    top: 4,
-    left: 18,
-    right: 14,
+    top: 3,
+    left: 10,
+    right: 10,
     zIndex: 1,
   },
-  paperEdge: { height: 6, borderTopLeftRadius: 2, borderTopRightRadius: 2 },
-  paperRear: { backgroundColor: '#C5D69A', marginRight: 10 },
-  paperMid: { marginTop: -1, marginLeft: 5, marginRight: 4, backgroundColor: '#E3EEC4' },
-  paperFront: { marginTop: -1, marginLeft: 10, backgroundColor: '#F8F3E2', borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.8)' },
-  coverShell: {
-    marginTop: 18,
-    marginLeft: 5,
-    marginRight: 4,
-    backgroundColor: '#C88912',
-    borderRadius: 16,
-    paddingRight: 5,
-    paddingBottom: 5,
-    zIndex: 2,
-    shadowColor: '#8A5A08',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.22,
-    shadowRadius: 3,
-    elevation: 3,
+  paperRear: {
+    height: 7,
+    marginRight: 8,
+    borderTopLeftRadius: 3,
+    borderTopRightRadius: 3,
+    backgroundColor: PAPER_EDGE,
+  },
+  paperFront: {
+    height: 12,
+    marginTop: -3,
+    borderTopLeftRadius: 3,
+    borderTopRightRadius: 4,
+    backgroundColor: PAPER,
   },
   cover: {
+    marginTop: 18,
     backgroundColor: COVER,
-    borderRadius: 15,
-    borderTopWidth: 1,
-    borderLeftWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.72)',
-    borderLeftColor: 'rgba(255,255,255,0.4)',
+    borderRadius: 18,
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.sm,
-    overflow: 'hidden',
+    zIndex: 2,
   },
-  coverSheen: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 16,
-    backgroundColor: 'rgba(255,236,170,0.85)',
-  },
-  coverCrease: {
-    position: 'absolute',
-    top: 15,
-    left: 0,
-    right: 0,
-    height: 3,
-    backgroundColor: 'rgba(140, 78, 8, 0.22)',
-  },
-  coverShade: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: 14,
-    backgroundColor: 'rgba(140, 78, 8, 0.2)',
-  },
-  header: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minWidth: 0, zIndex: 1 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minWidth: 0 },
   iconBox: { borderRadius: 10, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   chevronHit: { flexShrink: 0 },
   chevron: {
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: 'rgba(255,248,230,0.88)',
+    backgroundColor: 'rgba(255,255,255,0.92)',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#8A5A08',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.2,
-    shadowRadius: 1,
-    elevation: 1,
   },
   sheet: {
-    marginTop: 8,
+    marginTop: 6,
     marginHorizontal: 8,
+    marginBottom: 8,
     backgroundColor: '#FFFFFF',
     borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#F3E6C4',
     padding: spacing.sm,
     gap: spacing.sm,
     minWidth: 0,
     zIndex: 2,
-    shadowColor: '#8A5A10',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.14,
-    shadowRadius: 2,
-    elevation: 1,
   },
 });
