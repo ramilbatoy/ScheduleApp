@@ -1,13 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useTheme } from '@/ui/hooks';
+import { folderChrome } from '@/ui/folderCardPaint';
 import { spacing } from '@/ui/theme';
-
-/** Classic file folder: darker back and tab, pale sheet, bright front. */
-const BACK = '#FFC107';
-const COVER = '#FFE14A';
-const PAPER = '#F4F4F4';
-const PAPER_EDGE = '#E0E0E0';
 
 /**
  * Visual shell only. Children keep the existing folder card (title, details,
@@ -22,6 +18,8 @@ export function FolderShell({
   testID?: string;
   stretch?: boolean;
 }) {
+  const scheme = useTheme().scheme;
+  const chrome = folderChrome(scheme);
   const [rowWidth, setRowWidth] = useState(0);
   const tabWidth = rowWidth > 0 ? Math.round(Math.min(120, Math.max(68, rowWidth * 0.38))) : 96;
   const face = Math.max(44, tabWidth - 18);
@@ -34,15 +32,15 @@ export function FolderShell({
       }}
       style={[styles.wrap, stretch ? { flex: 1 } : null]}>
       <View style={[styles.tab, { width: tabWidth }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <View style={[styles.tabFace, { width: face }]} />
-        <View style={[styles.tabShoulder, { left: face - 1 }]} />
+        <View style={[styles.tabFace, { width: face, backgroundColor: chrome.tab }]} />
+        <View style={[styles.tabShoulder, { left: face - 1, borderBottomColor: chrome.tab }]} />
       </View>
-      <View style={styles.back}>
+      <View style={[styles.back, { backgroundColor: chrome.tab, shadowColor: scheme === 'dark' ? '#000000' : '#3A3F72' }]}>
         <View pointerEvents="none" style={styles.papers}>
-          <View style={styles.paperRear} />
-          <View style={styles.paperFront} />
+          <View style={[styles.paperRear, { backgroundColor: chrome.paperEdge }]} />
+          <View style={[styles.paperFront, { backgroundColor: chrome.paper }]} />
         </View>
-        <View style={styles.cover}>{children}</View>
+        <View style={[styles.cover, { backgroundColor: chrome.card }]}>{children}</View>
       </View>
     </View>
   );
@@ -53,7 +51,6 @@ const styles = StyleSheet.create({
   tab: { position: 'absolute', top: 0, left: 16, height: 16, zIndex: 4 },
   tabFace: {
     height: 16,
-    backgroundColor: BACK,
     borderTopLeftRadius: 8,
     borderTopRightRadius: 3,
   },
@@ -66,12 +63,10 @@ const styles = StyleSheet.create({
     borderRightWidth: 18,
     borderLeftWidth: 0,
     borderTopWidth: 0,
-    borderBottomColor: BACK,
     borderRightColor: 'transparent',
   },
   back: {
     marginTop: 15,
-    backgroundColor: BACK,
     borderTopRightRadius: 12,
     borderBottomLeftRadius: 18,
     borderBottomRightRadius: 18,
@@ -89,18 +84,15 @@ const styles = StyleSheet.create({
     marginRight: 8,
     borderTopLeftRadius: 3,
     borderTopRightRadius: 3,
-    backgroundColor: PAPER_EDGE,
   },
   paperFront: {
     height: 12,
     marginTop: -3,
     borderTopLeftRadius: 3,
     borderTopRightRadius: 4,
-    backgroundColor: PAPER,
   },
   cover: {
     marginTop: 18,
-    backgroundColor: COVER,
     borderRadius: 18,
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.sm,

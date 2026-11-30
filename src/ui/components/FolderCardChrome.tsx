@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { folderChrome } from '@/ui/folderCardPaint';
 import { radius, spacing } from '@/ui/theme';
 import { useTheme } from '@/ui/hooks';
 
@@ -55,7 +56,6 @@ export type FolderCardChromeProps = {
  */
 export function FolderCardChrome({
   name,
-  color,
   icon,
   percent,
   summary,
@@ -71,7 +71,6 @@ export function FolderCardChrome({
   metaInline = false,
   dateRangeText,
   overdueText,
-  ink,
   testID,
   onOpen,
   onPressHeader,
@@ -81,6 +80,7 @@ export function FolderCardChrome({
   children,
 }: FolderCardChromeProps) {
   const p = useTheme();
+  const chrome = folderChrome(p.scheme);
   const iconBox = compact ? 32 : 40;
   const barH = compact ? 4 : 6;
   const gap = compact ? spacing.xs : spacing.sm;
@@ -91,18 +91,18 @@ export function FolderCardChrome({
   if (!metaInline && showPriority) metaParts.push({ text: priorityLabel, color: priorityColor });
   // Omit target when unset — never show a "No target" label in folder listings.
   if (!metaInline && targetText && targetText.length && !/no target/i.test(targetText)) {
-    metaParts.push({ text: targetText, color: targetUrgent ? p.overdue : (ink?.muted ?? p.textSecondary) });
+    metaParts.push({ text: targetText, color: targetUrgent ? p.overdue : chrome.muted });
   }
-  if (!metaInline && statusLabel) metaParts.push({ text: statusLabel, color: ink?.muted ?? p.textSecondary });
+  if (!metaInline && statusLabel) metaParts.push({ text: statusLabel, color: chrome.muted });
   const inlineParts: { text: string; color: string }[] = [];
   if (metaInline) {
-    if (dateRangeText) inlineParts.push({ text: dateRangeText, color: ink?.muted ?? p.textSecondary });
+    if (dateRangeText) inlineParts.push({ text: dateRangeText, color: chrome.muted });
     if (showPriority) inlineParts.push({ text: priorityLabel, color: priorityColor });
-    if (overdueText) inlineParts.push({ text: overdueText, color: targetUrgent ? p.overdue : (ink?.muted ?? p.textSecondary) });
-    if (statusLabel) inlineParts.push({ text: statusLabel, color: ink?.muted ?? p.textSecondary });
+    if (overdueText) inlineParts.push({ text: overdueText, color: targetUrgent ? p.overdue : chrome.muted });
+    if (statusLabel) inlineParts.push({ text: statusLabel, color: chrome.muted });
   }
-  const textColor = ink?.text;
-  const mutedColor = ink?.muted ?? p.textSecondary;
+  const textColor = chrome.title;
+  const mutedColor = chrome.muted;
 
   const iconEl = (
     <View
@@ -110,12 +110,12 @@ export function FolderCardChrome({
         width: iconBox,
         height: iconBox,
         borderRadius: radius.md,
-        backgroundColor: `${color}22`,
+        backgroundColor: chrome.iconSoft,
         alignItems: 'center',
         justifyContent: 'center',
         flexShrink: 0,
       }}>
-      <Icon name={icon as IconName} color={color} size={compact ? 18 : 20} />
+      <Icon name={icon as IconName} color={chrome.icon} size={compact ? 18 : 20} />
     </View>
   );
 
@@ -128,8 +128,8 @@ export function FolderCardChrome({
   );
 
   const bar = (
-    <View style={{ height: barH, borderRadius: radius.sm, backgroundColor: ink?.track ?? p.surfaceVariant, overflow: 'hidden' }}>
-      <View style={{ width: `${Math.max(0, Math.min(100, percent))}%`, height: barH, backgroundColor: color, borderRadius: radius.sm }} />
+    <View style={{ height: barH, borderRadius: radius.sm, backgroundColor: chrome.progressTrack, overflow: 'hidden' }}>
+      <View style={{ width: `${Math.max(0, Math.min(100, percent))}%`, height: barH, backgroundColor: chrome.progress, borderRadius: radius.sm }} />
     </View>
   );
   const summaryBlock = (

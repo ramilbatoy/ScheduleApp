@@ -7,7 +7,7 @@ import { folderFocusId, type TaskFolderGroup } from '@/domain/taskListFolders';
 import { PRIORITY_LABEL } from '@/ui/components/AgendaRow';
 import { FolderCardChrome } from '@/ui/components/FolderCardChrome';
 import { FolderShell } from '@/ui/components/FolderShell';
-import { folderCardPaint } from '@/ui/folderCardPaint';
+import { folderCardPaint, folderChrome } from '@/ui/folderCardPaint';
 import { useSettings } from '@/state/appStore';
 import { useTheme } from '@/ui/hooks';
 
@@ -75,7 +75,7 @@ export function FolderTaskCard({
         testID={testID}
         onOpen={() => openFolder(group.folder.id, focus)}
         trailing={
-          <AppText variant="label" color={group.folder.color} style={{ flexShrink: 0 }}>
+          <AppText variant="label" color={folderChrome(p.scheme).muted} style={{ flexShrink: 0 }}>
             {group.percent}%
           </AppText>
         }
