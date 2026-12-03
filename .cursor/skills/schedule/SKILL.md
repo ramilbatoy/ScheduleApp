@@ -55,7 +55,7 @@ Use this skill for **any** work on `ramilbatoy/ScheduleApp` (display name NeoPla
 
 ## Layout (key paths)
 
-- `src/db/` — drivers, migrations, types (schema through v4 subtask deadlines)
+- `src/db/` — drivers, migrations, types (schema through **v5** folder priority `none`; v4 subtask deadlines)
 - `src/domain/` — models, repos, services (Task, CarryForward, Recurrence, Reminder, Stats, Backup, Settings, Category, Folder, agenda, `plannerGroups`)
 - `src/app/` — Expo Router (tabs, projects/folders, theme-settings, about, item edit, quick-add, categories)
 - `src/theme/` — semantic tokens, presets, ThemeProvider, Paper bridge
@@ -96,7 +96,7 @@ Use this skill for **any** work on `ramilbatoy/ScheduleApp` (display name NeoPla
 
 ## Accomplishments (keep current)
 
-**Last skill refresh:** 2026-11-30 Asia/Manila — NeoPlanner **1.4.1** (versionCode 9) from `origin/main` after merged #44. Schema stays v5. Pull request #43 was not continued.  
+**Last skill refresh:** 2026-12-03 Asia/Manila — `main` through merged **#45** (NeoPlanner **1.4.1**, versionCode 9). Schema stays v5. Folder chrome is classic `FolderShell` with Settings light/dark colors (no accordion; #43 not continued). Always read this skill before any future ScheduleApp prompt.  
 Update this section whenever a phase finishes, a PR merges, or acceptance status changes. Date entries in Asia/Manila.
 
 ### Done
@@ -141,13 +141,13 @@ Update this section whenever a phase finishes, a PR merges, or acceptance status
 | NeoPlanner 1.3.2 upgrade APK | Merged to main (2026-11-26 Asia/Manila) | https://github.com/ramilbatoy/ScheduleApp/pull/36 — `versionName` 1.3.2 / `versionCode` 6; same package `com.dayplanner.app` + debug keystore SHA-1 `5E:8F:16:06:…:F6:25`. Android APK: `~/Desktop/git/ScheduleApp/Finalinstall/1.3.2/NeoPlanner-1.3.2-release.apk`. Report: `/cursor/stores/self/docs/neoplanner-1.3.2-build-report.md` |
 | Grid/list + calendar footer | Merged to main (2026-11-27 Asia/Manila) | https://github.com/ramilbatoy/ScheduleApp/pull/37 — Android flex-wrap layout fix; Calendar footer→Month; Tasks accordion for subtasks; inline clearable search; item detail actions dropdown + footer; folder Priority copy + collapsed subtasks; edit/quick-add Add New Folder; date-only deadline default; **250** tests. Report: `/cursor/stores/self/docs/grid-list-calendar-footer-report.md` |
 | Day/Week/Month + quick-add When | Merged to main (2026-11-27 Asia/Manila) | https://github.com/ramilbatoy/ScheduleApp/pull/38 — footer Android padding; Day 16px inline heading + today icon; Week same toolbar + per-week nav; Month double-tap → quick-add; When All Day + Time; filters below date strip; Schedule→Events; full-width search; grid for events/unassigned; Month Info caption removed; **250** tests. Report: `/cursor/stores/self/docs/day-week-month-quickadd-report.md` |
-| NeoPlanner 1.3.3 upgrade APK | Open (2026-11-27 Asia/Manila) | https://github.com/ramilbatoy/ScheduleApp/pull/39 — `versionName` 1.3.3 / `versionCode` 7; same package `com.dayplanner.app` + debug keystore SHA-1 `5E:8F:16:06:…:F6:25`. Android APK: `~/Desktop/git/ScheduleApp/Finalinstall/1.3.3/NeoPlanner-1.3.3-release.apk`. Report: `/cursor/stores/self/docs/neoplanner-1.3.3-build-report.md` |
+| NeoPlanner 1.3.3 upgrade APK | Merged (2026-11-27 Asia/Manila) | https://github.com/ramilbatoy/ScheduleApp/pull/39 — `versionName` 1.3.3 / `versionCode` 7; same package `com.dayplanner.app` + debug keystore SHA-1 `5E:8F:16:06:…:F6:25`. Android APK: `~/Desktop/git/ScheduleApp/Finalinstall/1.3.3/NeoPlanner-1.3.3-release.apk`. Report: `/cursor/stores/self/docs/neoplanner-1.3.3-build-report.md` |
 | Folder search, Day, and Week layout | Merged (2026-11-29 Asia/Manila) | https://github.com/ramilbatoy/ScheduleApp/pull/40 — one search clear; drawer Back up; folder header, list meta, back, Tasks/Events split; separate Color and Icon controls; grey cards; derived priority; shared week strip; Day title `November 26 - Thursday`; To-do + Simple/Advance; urgent-first Day. Schema v5. APK stays 1.3.3. **258** tests. Report: `/cursor/stores/self/docs/folder-search-day-week.md` |
 | 340px grid on every list | Merged (2026-11-29 Asia/Manila) | https://github.com/ramilbatoy/ScheduleApp/pull/41 — two columns from an inner row of 340px on Folders, Day, Week, Month, folder detail, Tasks, and Events; below that, list only and the grid toggle is hidden. Compact cards tightened. APK stays 1.3.3. **258** tests. Report: `/cursor/stores/self/docs/folder-search-day-week.md` |
 | NeoPlanner 1.4.0 upgrade APK | Merged (2026-11-30 Asia/Manila) | https://github.com/ramilbatoy/ScheduleApp/pull/42 — `versionName` 1.4.0 / `versionCode` 8; same package `com.dayplanner.app` + debug keystore SHA-1 `5E:8F:16:06:…:F6:25`. Android APK: `~/Desktop/git/ScheduleApp/Finalinstall/1.4/NeoPlanner-1.4-release.apk`. Report: `/cursor/stores/self/docs/neoplanner-1.4-build-report.md` |
 | Folder face accordion | Not continued (2026-11-30 Asia/Manila) | https://github.com/ramilbatoy/ScheduleApp/pull/43 — left as-is. Later folder chrome starts from `origin/main` instead of this branch. |
 | Classic folder shell | Merged (2026-11-30 Asia/Manila) | https://github.com/ramilbatoy/ScheduleApp/pull/44 — from `origin/main`. Folder chrome follows Settings light/dark (light card `#EEF0FF`, tab `#DAD9FF`, icon `#4F46E5`, title `#171B2D`; dark card `#222A44`, tab `#3A4274`, icon `#A5A6FF`, title `#EEF0FF`). No accordion. Priority and carried-over colors stay independent. **258** tests. Report: `/cursor/stores/self/docs/folder-search-day-week.md` |
-| NeoPlanner 1.4.1 upgrade APK | Open (2026-11-30 Asia/Manila) | https://github.com/ramilbatoy/ScheduleApp/pull/45 — `versionName` 1.4.1 / `versionCode` 9; same package `com.dayplanner.app` + debug keystore SHA-1 `5E:8F:16:06:…:F6:25` (matches 1.4 and 1.3.3). Android APK: `~/Desktop/git/ScheduleApp/Finalinstall/1.4.1/NeoPlanner-1.4.1-release.apk`. Schema stays v5; `schedule.db` is only opened. Report: `/cursor/stores/self/docs/neoplanner-1.4.1-build-report.md` |
+| NeoPlanner 1.4.1 upgrade APK | Merged (2026-12-01 Asia/Manila) | https://github.com/ramilbatoy/ScheduleApp/pull/45 — `versionName` 1.4.1 / `versionCode` 9; same package `com.dayplanner.app` + debug keystore SHA-1 `5E:8F:16:06:…:F6:25` (matches 1.4 and 1.3.3). Android APK: `~/Desktop/git/ScheduleApp/Finalinstall/1.4.1/NeoPlanner-1.4.1-release.apk`. Schema stays v5; `schedule.db` is only opened. Report: `/cursor/stores/self/docs/neoplanner-1.4.1-build-report.md` |
 
 ### In progress / remaining
 
@@ -170,7 +170,7 @@ Update this section whenever a phase finishes, a PR merges, or acceptance status
 - Folder progress counts occurrences on or before today. Future recurring instances and events are excluded from the percent
 - Week/Day are folder-card first with compact status/priority/category/folder filter dropdowns; Month status is a dropdown. Weekly goals list removed from Week. Day heading shows Today or the selected date; bottom tab label is Day
 - Tasks (`/tasks`) and Events (`/events`) are separate lists. Options popup: Status, Priority, Category, Folder, Sort, Group by. No kind filter and no Folder Target. Search is a popup. Single grid/list toggle; grid columns follow content width (flex-wrap, not FlatList `numColumns`)
-- Folder page (`/projects`, title **Folder**) stays under the tabs layout with `tabBarButton: () => null` (not `href: null` — that sets `hidden` and redirects away). Title left; search/status/sort right. Overview row holds one layout toggle (default grid from `defaultFolderListView`). Floating +, content-width grid. Completed folders use a grey card. Priority and Target date on create/edit stay hidden until the Settings toggles are on. Folder icon **and title** open folder detail
+- Folder page (`/projects`, title **Folder**) stays under the tabs layout with `tabBarButton: () => null` (not `href: null` — that sets `hidden` and redirects away). Title left; search/status/sort right. Overview row holds one layout toggle (default grid from `defaultFolderListView`). Floating +, content-width grid. Folder cards use themed classic `FolderShell` (not a grey completed-only card). Priority and Target date on create/edit stay hidden until the Settings toggles are on. Folder icon **and title** open folder detail
 - Folder detail (`/folder/[id]`) is also under tabs (bottom bar visible). Options ⋯ holds Edit / Archive / Mark Completed / Delete. Inline Quick Add is off until `showFolderQuickAdd`; floating + still adds a task to that folder. Search popup + 4-filter sheet + single grid/list toggle (default grid). Header shows `Priority High` (not “Folder priority”). Tasks with subtasks start **collapsed**
 - Item detail (`/item/[id]`) shows the shared footer tabs. Actions are a ⋯ dropdown. Subtask composer includes note + deadline. Assigned/Date and Deadline share date-only-vs-time formatting (`formatAssignedOrDate` / `formatDeadline`)
 - Item edit / quick-add: folder picker lists **Add New Folder** after None; Repeat is a dropdown; End Date/Time defaults to none (no 5pm); deadline time omitted until set
@@ -195,7 +195,7 @@ Update this section whenever a phase finishes, a PR merges, or acceptance status
 ## How to work
 
 0. **Always** open this skill (and any other relevant Project skills) before planning or coding a change; treat skill rules as binding for this thread.
-1. Branch from updated `main` (through #38; 1.3.3 packaging supersedes #29). Prefer the Mac local checkout for all new work.
+1. Branch from updated `main` (through **#45** / NeoPlanner **1.4.1**; #43 not continued; #29 superseded). Prefer the Mac local checkout for all new work.
 2. Keep domain services pure of UI; add tests on **both** SQLite and IndexedDB drivers for storage-touching logic.
 3. Run `npm test` and `npm run typecheck` before declaring a slice done. Avoid nested web buttons.
 4. After each completed phase or merged PR: **update Accomplishments above** and `project-context.md`.
