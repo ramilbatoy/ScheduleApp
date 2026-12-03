@@ -52,11 +52,15 @@ export function agendaFilterFromState(state: AgendaFilterState): ListFilter {
 }
 
 export function useAgendaFilterState(initial?: Partial<AgendaFilterState>) {
+  const status0 = initial?.status ?? 'all';
+  const priority0 = initial?.priority ?? null;
+  const category0 = initial?.categoryId ?? null;
+  const sort0 = initial?.sort ?? 'date';
   const [text, setText] = useState(initial?.text ?? '');
-  const [status, setStatus] = useState<StatusFilter>(initial?.status ?? 'all');
-  const [priority, setPriority] = useState<Priority | null>(initial?.priority ?? null);
-  const [categoryId, setCategoryId] = useState<string | null>(initial?.categoryId ?? null);
-  const [sort, setSort] = useState<SortKey>(initial?.sort ?? 'date');
+  const [status, setStatus] = useState<StatusFilter>(status0);
+  const [priority, setPriority] = useState<Priority | null>(priority0);
+  const [categoryId, setCategoryId] = useState<string | null>(category0);
+  const [sort, setSort] = useState<SortKey>(sort0);
   return {
     state: { text, status, priority, categoryId, sort } satisfies AgendaFilterState,
     setText,
@@ -65,6 +69,13 @@ export function useAgendaFilterState(initial?: Partial<AgendaFilterState>) {
     setCategoryId,
     setSort,
     filter: agendaFilterFromState({ text, status, priority, categoryId, sort }),
+    filtersDirty: status !== status0 || priority !== priority0 || categoryId !== category0 || sort !== sort0,
+    resetFilters() {
+      setStatus(status0);
+      setPriority(priority0);
+      setCategoryId(category0);
+      setSort(sort0);
+    },
   };
 }
 
@@ -79,7 +90,8 @@ type Props = {
   statuses?: { value: StatusFilter; label: string }[];
   sorts?: { value: SortKey; label: string }[];
   showStatusRow?: boolean;
-  matchCount?: number;
+  searchCount?: number;
+  filterResultCount?: number;
   testID?: string;
   searchPlaceholder?: string;
   layout?: ListLayout;
@@ -99,7 +111,8 @@ export function AgendaFilterBar({
   statuses = AGENDA_STATUS_OPTIONS.filter((s) => s.value !== 'upcoming'),
   sorts = AGENDA_SORT_OPTIONS,
   showStatusRow = true,
-  matchCount,
+  searchCount,
+  filterResultCount,
   testID = 'agenda-filter',
   searchPlaceholder = 'Search: task, events, or folder',
   layout,
@@ -172,10 +185,17 @@ export function AgendaFilterBar({
         layout={layout}
         onLayoutChange={onLayoutChange}
         filterRows={filterRows}
+        filterResultCount={filterResultCount}
+        onClearFilters={() => {
+          onStatus('all');
+          onPriority(null);
+          onCategoryId(null);
+          onSort('date');
+        }}
       />
-      {typeof matchCount === 'number' ? (
-        <AppText variant="caption" muted>
-          {matchCount} match{matchCount === 1 ? '' : 'es'}
+      {state.text.trim() && typeof searchCount === 'number' ? (
+        <AppText variant="caption" muted testID={`${testID}-search-results`}>
+          {`Search results: ${searchCount}`}
         </AppText>
       ) : null}
       <OptionsModal<StatusFilter>

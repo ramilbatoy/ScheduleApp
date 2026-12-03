@@ -78,7 +78,7 @@ function Report({ r }: { r: StatsReport }) {
       <View style={styles.tiles}>
         <StatTile label="Pending" value={String(t.pending)} hint={label} />
         <StatTile label="Overdue" value={String(t.overdue)} hint="past date or deadline" tone={t.overdue ? 'danger' : undefined} />
-        <StatTile label="Carried forward" value={String(t.carryMoves)} hint={t.carryDays ? `${plural(t.carryDays, 'day')} moved` : 'times moved'} tone={t.carryMoves ? 'warning' : undefined} />
+        <StatTile label="Carries Over" value={String(t.carryMoves)} hint={t.carryDays ? `${plural(t.carryDays, 'day')} moved` : 'times moved'} tone={t.carryMoves ? 'warning' : undefined} />
         <StatTile label="Events" value={`${t.eventsDone}/${t.events}`} hint="attended / scheduled" />
         <StatTile label="Streak" value={plural(r.streak, 'day')} hint="in a row with a completion" tone={r.streak ? 'success' : undefined} />
         <StatTile

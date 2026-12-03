@@ -21,12 +21,15 @@ export function ItemBadges({
   hideFolder,
   /** Compact nested rows: keep urgency/priority; drop lower-priority chrome. */
   compact = false,
+  /** Tasks and Events lists: a completed row shows Completed instead of priority. */
+  asCompleted = false,
 }: {
   a: Agenda;
   showDate?: boolean;
   /** Nested under a folder card — folder chip is redundant and eats width. */
   hideFolder?: boolean;
   compact?: boolean;
+  asCompleted?: boolean;
 }) {
   const p = useTheme();
   const services = useAppStore((s) => s.services);
@@ -39,6 +42,16 @@ export function ItemBadges({
   const timeline = overdue ? overdueTimeline(a, today, now) : null;
   const overdueLabels = timeline ? formatOverdueLabels(timeline, today) : null;
   const deadlinePassed = !!a.task.deadlineAt && new Date(a.task.deadlineAt) < now && o.status === 'pending';
+  if (asCompleted && o.status === 'completed') {
+    const grey = p.scheme === 'dark' ? '#C5C8D6' : '#5C6378';
+    const greyBg = p.scheme === 'dark' ? '#3A4158' : '#E4E6EE';
+    return (
+      <View style={styles.badges}>
+        {showDate ? <Badge label={formatDateKey(o.date, 'MMM d')} color={p.textSecondary} background={p.surfaceVariant} icon="calendar-outline" /> : null}
+        <Badge label="Completed" color={grey} background={greyBg} icon="checkmark-circle" />
+      </View>
+    );
+  }
   return (
     <View style={styles.badges}>
       {showDate ? <Badge label={formatDateKey(o.date, 'MMM d')} color={p.textSecondary} background={p.surfaceVariant} icon="calendar-outline" /> : null}
@@ -95,14 +108,18 @@ export function AgendaRow({
   testID,
   /** Narrow folder grid cells (~400px / 2-col): tighter chrome, hide folder chip. */
   compact = false,
-  /** When true (folder detail), nested subtasks start collapsed. */
-  collapseSubtasksByDefault = false,
+  /** Inside a folder card or folder detail — do not repeat the folder name. */
+  hideFolder = false,
+  /** Tasks / Events pages: grey card and a Completed badge. */
+  completedTone = false,
 }: {
   a: Agenda;
   showDate?: boolean;
   testID?: string;
   compact?: boolean;
   collapseSubtasksByDefault?: boolean;
+  hideFolder?: boolean;
+  completedTone?: boolean;
 }) {
   const p = useTheme();
   const run = useAction();
@@ -112,8 +129,9 @@ export function AgendaRow({
   const time = o.startTime ? `${formatTime(o.startTime)}${o.endTime ? ` – ${formatTime(o.endTime)}` : ''}` : a.task.allDay ? 'All day' : null;
   const accent = a.task.kind === 'event' ? (a.category?.color ?? p.primary) : p.priority[agendaPriority(a)];
   const hasSubtasks = a.task.kind === 'task' && a.subtasks.length > 0;
-  const [subsOpen, setSubsOpen] = useState(!collapseSubtasksByDefault);
+  const [subsOpen, setSubsOpen] = useState(false);
   const checkW = compact ? 32 : TOUCH;
+  const completedGrey = p.scheme === 'dark' ? '#2C3348' : '#E6E8EE';
 
   return (
     <View
@@ -121,7 +139,7 @@ export function AgendaRow({
         styles.row,
         styles.mainTask,
         {
-          backgroundColor: p.surface,
+          backgroundColor: done && completedTone ? completedGrey : p.surface,
           borderColor: hasSubtasks ? accent : p.border,
           borderLeftColor: accent,
           minWidth: 0,
@@ -179,9 +197,9 @@ export function AgendaRow({
               </AppText>
             ) : null}
             {!compact ? <SubtaskProgressBadge nodes={a.subtasks} /> : null}
-            <ItemBadges a={a} showDate={showDate} hideFolder={compact} compact={compact} />
+            <ItemBadges a={a} showDate={showDate} hideFolder={hideFolder || compact} compact={compact} asCompleted={completedTone} />
           </Pressable>
-          {hasSubtasks && collapseSubtasksByDefault ? (
+          {hasSubtasks ? (
             <Pressable
               testID={testID ? `${testID}-subs-toggle` : undefined}
               accessibilityRole="button"
@@ -204,8 +222,6 @@ export function AgendaRow({
             style={[
               styles.subtaskRail,
               {
-                borderLeftColor: accent,
-                backgroundColor: p.surfaceVariant,
                 marginLeft: checkW,
                 marginRight: compact ? spacing.sm : spacing.md,
                 overflow: 'hidden',
@@ -230,7 +246,7 @@ const styles = StyleSheet.create({
     marginRight: spacing.md,
     marginBottom: spacing.sm,
     paddingTop: spacing.xs,
-    borderLeftWidth: 2,
     borderRadius: radius.sm,
+    gap: 4,
   },
 });

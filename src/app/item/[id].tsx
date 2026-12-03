@@ -37,7 +37,7 @@ type DetailAction = 'toggle' | 'edit' | 'reschedule' | 'move-today' | 'delete' |
 function InfoRow({ icon, label, value }: { icon: IconName; label: string; value: string }) {
   const p = useTheme();
   return (
-    <View style={{ flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start', paddingVertical: 6 }}>
+    <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start', paddingVertical: 1 }}>
       <Icon name={icon} size={18} color={p.textSecondary} />
       <AppText muted style={{ width: 96 }}>
         {label}

@@ -36,11 +36,15 @@ export function weekFilterToListFilter(state: WeekFilterState): ListFilter {
 }
 
 export function useWeekFilterState(initial?: Partial<WeekFilterState>) {
+  const status0 = initial?.status ?? 'all';
+  const priority0 = initial?.priority ?? null;
+  const category0 = initial?.categoryId ?? null;
+  const folder0 = initial?.folder ?? null;
   const [text, setText] = useState(initial?.text ?? '');
-  const [status, setStatus] = useState<StatusFilter>(initial?.status ?? 'all');
-  const [priority, setPriority] = useState<Priority | null>(initial?.priority ?? null);
-  const [categoryId, setCategoryId] = useState<string | null>(initial?.categoryId ?? null);
-  const [folder, setFolder] = useState<WeekFolderFilter>(initial?.folder ?? null);
+  const [status, setStatus] = useState<StatusFilter>(status0);
+  const [priority, setPriority] = useState<Priority | null>(priority0);
+  const [categoryId, setCategoryId] = useState<string | null>(category0);
+  const [folder, setFolder] = useState<WeekFolderFilter>(folder0);
   const state = { text, status, priority, categoryId, folder } satisfies WeekFilterState;
   return {
     state,
@@ -52,6 +56,13 @@ export function useWeekFilterState(initial?: Partial<WeekFilterState>) {
     filter: weekFilterToListFilter(state),
     hasPriority: !!priority,
     hasCategory: !!categoryId,
+    filtersDirty: status !== status0 || priority !== priority0 || categoryId !== category0 || folder !== folder0,
+    resetFilters() {
+      setStatus(status0);
+      setPriority(priority0);
+      setCategoryId(category0);
+      setFolder(folder0);
+    },
   };
 }
 
@@ -62,7 +73,10 @@ type Props = {
   onPriority: (v: Priority | null) => void;
   onCategoryId: (v: string | null) => void;
   onFolder: (v: WeekFolderFilter) => void;
-  matchCount?: number;
+  /** Listed items while a search query is active. Omitted when search is closed. */
+  searchCount?: number;
+  /** Listed items shown inside the filter sheet. */
+  filterResultCount?: number;
   testID?: string;
   /** Hide the search field (legacy; search is always a popup now). */
   hideSearch?: boolean;
@@ -83,7 +97,8 @@ export function WeekFilterBar({
   onPriority,
   onCategoryId,
   onFolder,
-  matchCount,
+  searchCount,
+  filterResultCount,
   testID = 'week-filter',
   layout,
   onLayoutChange,
@@ -129,6 +144,13 @@ export function WeekFilterBar({
         onLayoutChange={onLayoutChange}
         leading={leading}
         beforeSearch={beforeSearch}
+        filterResultCount={filterResultCount}
+        onClearFilters={() => {
+          onStatus('all');
+          onPriority(null);
+          onCategoryId(null);
+          onFolder(null);
+        }}
         filterRows={[
           { testID: `${testID}-status`, icon: 'filter-outline', label: 'Status', value: statusLabel, onPress: () => openPicker('status') },
           {
@@ -154,9 +176,9 @@ export function WeekFilterBar({
           },
         ]}
       />
-      {typeof matchCount === 'number' ? (
-        <AppText variant="caption" muted>
-          {matchCount} match{matchCount === 1 ? '' : 'es'}
+      {state.text.trim() && typeof searchCount === 'number' ? (
+        <AppText variant="caption" muted testID={`${testID}-search-results`}>
+          {`Search results: ${searchCount}`}
         </AppText>
       ) : null}
       <OptionsModal<StatusFilter>

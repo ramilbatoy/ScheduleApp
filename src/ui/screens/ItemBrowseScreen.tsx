@@ -10,7 +10,7 @@ import { AgendaRow, PRIORITY_LABEL } from '@/ui/components/AgendaRow';
 import { FolderTaskCard } from '@/ui/components/FolderTaskCard';
 import { OptionsModal, Sheet } from '@/ui/components/Pickers';
 import { ViewLayoutToggle } from '@/ui/components/ViewLayoutToggle';
-import { AppText, EmptyState, ErrorState, IconButton, ListRow, LoadingState, SwitchRow } from '@/ui/components/primitives';
+import { AppText, Button, EmptyState, ErrorState, IconButton, ListRow, LoadingState, SwitchRow } from '@/ui/components/primitives';
 import { QuickAddButton } from '@/ui/components/QuickAddButton';
 import { SearchFieldPopup } from '@/ui/components/SearchFieldPopup';
 import { useFolderGridColumns } from '@/ui/hooks/useFolderGridColumns';
@@ -115,6 +115,22 @@ export function ItemBrowseScreen({ kind, title }: { kind: ItemKind; title: strin
   }, [list.data, folders.data, showEmpty, text, status, priority, categoryId, folderId, folderAssignment, kind, today, groupByFolder]);
   const folderRows = rows.filter((row) => row.kind === 'folder').length;
   const itemRows = rows.length - folderRows;
+  const filtersDirty =
+    status !== 'pending' ||
+    priority != null ||
+    categoryId != null ||
+    folderId != null ||
+    folderAssignment !== 'any' ||
+    sort !== 'date';
+  function clearFilters() {
+    setStatus('pending');
+    setPriority(null);
+    setCategoryId(null);
+    setFolderId(null);
+    setFolderAssignment('any');
+    setSort('date');
+    setGroupByFolder(false);
+  }
 
   function openPicker(next: Picker) {
     setOptionsOpen(false);
@@ -140,7 +156,11 @@ export function ItemBrowseScreen({ kind, title }: { kind: ItemKind; title: strin
           {gridAllowed ? <ViewLayoutToggle testID={`${kind}-layout`} layout={layout} onChange={setLayout} /> : null}
         </View>
       </View>
-      {list.data ? (
+      {text.trim() && list.data ? (
+        <AppText variant="caption" muted testID={`${kind}-search-results`}>
+          {`Search results: ${rows.length}`}
+        </AppText>
+      ) : list.data ? (
         <AppText variant="caption" muted>
           {groupByFolder
             ? folderRows
@@ -173,13 +193,9 @@ export function ItemBrowseScreen({ kind, title }: { kind: ItemKind; title: strin
           <ErrorState message={list.error} onRetry={list.reload} />
         ) : !list.data ? (
           <LoadingState />
-        ) : rows.length === 0 ? (
-          <EmptyState
-            icon={text ? 'search' : 'checkmark-done-outline'}
-            title={text ? 'No matches' : 'Nothing here'}
-            message={text ? `Nothing matches "${text}" with these filters.` : 'Try another filter or add something new.'}
-          />
-        ) : (
+        ) : rows.length === 0 && !text.trim() && !filtersDirty ? (
+          <EmptyState icon="checkmark-done-outline" title="Nothing here" message="Try another filter or add something new." />
+        ) : rows.length === 0 ? null : (
           <View style={showGrid ? folderGridWrapStyle() : folderGridListStyle()} testID={`${kind}-list`}>
             {rows.map((item, index) => (
               <View
@@ -198,7 +214,7 @@ export function ItemBrowseScreen({ kind, title }: { kind: ItemKind; title: strin
                     a={item.agenda}
                     showDate
                     compact={compact}
-                    collapseSubtasksByDefault={kind === 'task'}
+                    completedTone
                     testID={`list-${index}`}
                   />
                 )}
@@ -230,6 +246,10 @@ export function ItemBrowseScreen({ kind, title }: { kind: ItemKind; title: strin
         <ListRow testID="filter-folder" icon="folder-outline" label="Folder" value={folderLabel} onPress={() => openPicker('folder')} />
         <ListRow testID="filter-sort" icon="swap-vertical" label="Sort" value={SORTS.find((s) => s.value === sort)!.label} onPress={() => openPicker('sort')} />
         <SwitchRow testID="group-by-folder" label="Group by" description="Group matching items under their folder." value={groupByFolder} onChange={setGroupByFolder} />
+        <AppText variant="label" testID={`${kind}-filter-result`} style={{ paddingTop: spacing.sm }}>
+          {`Filter result: ${list.data ? rows.length : 0}`}
+        </AppText>
+        <Button testID={`${kind}-clear-filter`} label="Clear Filter" tone="secondary" onPress={clearFilters} />
       </Sheet>
       <OptionsModal<StatusFilter> visible={picker === 'status'} title="Status" value={status} options={STATUSES} onChange={setStatus} onClose={closePicker} />
       <OptionsModal<SortKey> visible={picker === 'sort'} title="Sort" value={sort} options={SORTS} onChange={setSort} onClose={closePicker} />

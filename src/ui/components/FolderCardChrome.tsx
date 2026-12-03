@@ -87,20 +87,38 @@ export function FolderCardChrome({
   const rowGap = compact ? spacing.sm : spacing.md;
 
   const showPriority = priorityLabel.trim().length > 0 && priorityLabel.toLowerCase() !== 'none';
-  const metaParts: { text: string; color: string }[] = [];
-  if (!metaInline && showPriority) metaParts.push({ text: priorityLabel, color: priorityColor });
+  const advance = detail === 'advance';
+  const metaParts: { text: string; color: string; pill?: boolean }[] = [];
+  if (!metaInline && showPriority) metaParts.push({ text: priorityLabel, color: priorityColor, pill: advance });
   // Omit target when unset — never show a "No target" label in folder listings.
   if (!metaInline && targetText && targetText.length && !/no target/i.test(targetText)) {
     metaParts.push({ text: targetText, color: targetUrgent ? p.overdue : chrome.muted });
   }
   if (!metaInline && statusLabel) metaParts.push({ text: statusLabel, color: chrome.muted });
-  const inlineParts: { text: string; color: string }[] = [];
+  const inlineParts: { text: string; color: string; pill?: boolean }[] = [];
   if (metaInline) {
     if (dateRangeText) inlineParts.push({ text: dateRangeText, color: chrome.muted });
-    if (showPriority) inlineParts.push({ text: priorityLabel, color: priorityColor });
+    if (showPriority) inlineParts.push({ text: priorityLabel, color: priorityColor, pill: advance });
     if (overdueText) inlineParts.push({ text: overdueText, color: targetUrgent ? p.overdue : chrome.muted });
     if (statusLabel) inlineParts.push({ text: statusLabel, color: chrome.muted });
   }
+  const lavenderBg = p.scheme === 'dark' ? 'rgba(165, 166, 255, 0.2)' : '#E4E2FF';
+  const lavenderFg = p.scheme === 'dark' ? '#C9CAFF' : '#5B56C4';
+  const metaLine = (m: { text: string; color: string; pill?: boolean }, key: string) =>
+    m.pill ? (
+      <View
+        key={key}
+        testID={testID && m.text === priorityLabel ? `${testID}-priority` : undefined}
+        style={{ backgroundColor: lavenderBg, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, maxWidth: '100%', flexShrink: 1 }}>
+        <AppText variant="caption" color={lavenderFg} numberOfLines={3}>
+          {m.text}
+        </AppText>
+      </View>
+    ) : (
+      <AppText key={key} variant="caption" color={m.color} numberOfLines={3} style={{ flexShrink: 1, maxWidth: '100%' }}>
+        {m.text}
+      </AppText>
+    );
   const textColor = chrome.title;
   const mutedColor = chrome.muted;
 
@@ -141,7 +159,7 @@ export function FolderCardChrome({
             {todoCount} To-do
           </AppText>
           {showPriority ? (
-            <AppText variant="caption" color={priorityColor} numberOfLines={1} style={{ flexShrink: 0 }} testID={testID ? `${testID}-priority` : undefined}>
+            <AppText variant="caption" color={priorityColor} numberOfLines={3} style={{ flexShrink: 1, maxWidth: '46%' }} testID={testID ? `${testID}-priority` : undefined}>
               {priorityLabel}
             </AppText>
           ) : null}
@@ -153,19 +171,11 @@ export function FolderCardChrome({
           </AppText>
           {metaInline ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, minWidth: 0 }} testID={testID ? `${testID}-meta` : undefined}>
-              {inlineParts.map((m) => (
-                <AppText key={`${m.text}-${m.color}`} variant="caption" color={m.color} numberOfLines={1}>
-                  {m.text}
-                </AppText>
-              ))}
+              {inlineParts.map((m) => metaLine(m, `${m.text}-${m.color}`))}
             </View>
           ) : (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, minWidth: 0 }}>
-              {metaParts.map((m) => (
-                <AppText key={`${m.text}-${m.color}`} variant="caption" color={m.color} numberOfLines={1}>
-                  {m.text}
-                </AppText>
-              ))}
+              {metaParts.map((m) => metaLine(m, `${m.text}-${m.color}`))}
             </View>
           )}
         </>

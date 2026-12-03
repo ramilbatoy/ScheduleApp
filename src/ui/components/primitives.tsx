@@ -262,9 +262,11 @@ export function Chip({
 
 export function Badge({ label, color, background, icon }: { label: string; color: string; background: string; icon?: IconName }) {
   return (
-    <View style={[styles.badge, { backgroundColor: background }]}>
+    <View style={[styles.badge, { backgroundColor: background, maxWidth: '100%', flexShrink: 1 }]}>
       {icon ? <Ionicons name={icon} size={11} color={color} /> : null}
-      <Text style={[type.caption, { color, fontWeight: '600' }]}>{label}</Text>
+      <Text style={[type.caption, { color, fontWeight: '600', flexShrink: 1 }]} numberOfLines={3}>
+        {label}
+      </Text>
     </View>
   );
 }
@@ -469,7 +471,7 @@ const styles = StyleSheet.create({
   },
   chipLabel: { flexShrink: 0 },
   dot: { width: 8, height: 8, borderRadius: 4 },
-  badge: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 6, paddingVertical: 2, borderRadius: radius.sm },
+  badge: { flexDirection: 'row', alignItems: 'flex-start', gap: 3, paddingHorizontal: 6, paddingVertical: 2, borderRadius: radius.sm },
   empty: { alignItems: 'center', justifyContent: 'center', padding: spacing.xl, gap: spacing.sm, width: '100%' },
   emptyAction: { alignSelf: 'center', maxWidth: '100%' },
   input: { minHeight: TOUCH, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.md, fontSize: 15 },

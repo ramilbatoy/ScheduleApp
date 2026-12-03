@@ -25,6 +25,8 @@ const EMPTY: FolderInput = {
 export function FolderForm(props: {
   visible: boolean;
   folder?: Folder | null;
+  /** Quick keeps name, color, and icon. Full includes description, priority, and target date. */
+  mode?: 'quick' | 'full';
   onClose: () => void;
   onSaved: (folder: Folder) => void;
 }) {
@@ -34,11 +36,13 @@ export function FolderForm(props: {
 function FolderFormBody({
   visible,
   folder,
+  mode = 'full',
   onClose,
   onSaved,
 }: {
   visible: boolean;
   folder?: Folder | null;
+  mode?: 'quick' | 'full';
   onClose: () => void;
   onSaved: (folder: Folder) => void;
 }) {
@@ -116,7 +120,7 @@ function FolderFormBody({
               maxHeight: keyboardInset > 0 ? '100%' : '92%',
             },
           ]}>
-          <AppText variant="title">{folder ? 'Edit folder' : 'New folder'}</AppText>
+          <AppText variant="title">{folder ? (mode === 'quick' ? 'Quick edit' : 'Full edit') : 'New folder'}</AppText>
           <ScrollView
             ref={scrollRef as never}
             keyboardShouldPersistTaps="handled"
@@ -124,6 +128,7 @@ function FolderFormBody({
             <Field label="Name">
               <Input testID="folder-name" value={value.name} onChangeText={(name) => setValue((v) => ({ ...v, name }))} placeholder="e.g. Website launch" maxLength={60} />
             </Field>
+            {mode === 'full' ? (
             <View
               onLayout={(e) => {
                 descriptionY.current = e.nativeEvent.layout.y;
@@ -150,6 +155,7 @@ function FolderFormBody({
                 />
               </Field>
             </View>
+            ) : null}
             <View style={styles.options} testID="folder-options-row">
               <Pressable
                 testID="folder-color"
@@ -169,7 +175,7 @@ function FolderFormBody({
                 <Icon name="image-outline" color={p.textSecondary} />
                 <AppText numberOfLines={1}>Icon</AppText>
               </Pressable>
-              {showPriority ? (
+              {mode === 'full' && showPriority ? (
                 <Pressable
                   testID="folder-priority"
                   accessibilityRole="button"
@@ -179,7 +185,7 @@ function FolderFormBody({
                   <Icon name={priorityNamed ? 'flag' : 'flag-outline'} color={priorityNamed ? p.priority[value.priority as Priority] : p.textSecondary} />
                 </Pressable>
               ) : null}
-              {showTarget ? (
+              {mode === 'full' && showTarget ? (
                 <Chip
                   testID="folder-target"
                   icon="flag-outline"
@@ -189,7 +195,7 @@ function FolderFormBody({
                   flexible
                 />
               ) : null}
-              {showTarget && value.targetDate ? <Chip label="Clear" onPress={() => setValue((v) => ({ ...v, targetDate: null }))} /> : null}
+              {mode === 'full' && showTarget && value.targetDate ? <Chip label="Clear" onPress={() => setValue((v) => ({ ...v, targetDate: null }))} /> : null}
             </View>
             {error ? <AppText color={p.error}>{error}</AppText> : null}
           </ScrollView>

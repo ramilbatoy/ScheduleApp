@@ -157,8 +157,13 @@ function ProjectsScreenReady() {
         </View>
         {shown.error ? <ErrorState message={shown.error} onRetry={shown.reload} /> : null}
         {!shown.data && !shown.error ? <LoadingState /> : null}
-        {shown.data && shown.data.length === 0 ? (
-          <EmptyState icon="folder-open-outline" title={text ? 'No matches' : 'No folders yet'} message="Folders group tasks into projects. Tap + to add one. Categories stay separate." />
+        {text.trim() && shown.data ? (
+          <AppText variant="caption" muted testID="projects-search-results">
+            {`Search results: ${shown.data.length}`}
+          </AppText>
+        ) : null}
+        {shown.data && shown.data.length === 0 && !text.trim() ? (
+          <EmptyState icon="folder-open-outline" title="No folders yet" message="Folders group tasks into projects. Tap + to add one. Categories stay separate." />
         ) : null}
         <View
           onLayout={onGridLayout}

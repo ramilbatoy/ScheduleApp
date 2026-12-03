@@ -114,6 +114,10 @@ export function DashboardWeekView({
     ...folderCtx,
   });
   const title = formatWeekTitle(start, end);
+  const weekLoose = grouped.unassignedByDay.reduce((n, d) => n + d.tasks.length, 0);
+  const weekListed = grouped.folders.length > 0 || weekLoose > 0;
+  const weekQuery = filterCtl.state.text.trim().length > 0;
+  const weekFiltered = filterCtl.filtersDirty;
 
   return (
     <View style={{ gap: spacing.sm }} testID="dashboard-week">
@@ -148,7 +152,8 @@ export function DashboardWeekView({
         onPriority={filterCtl.setPriority}
         onCategoryId={filterCtl.setCategoryId}
         onFolder={filterCtl.setFolder}
-        matchCount={items.data ? filtered.length + earlier.length : undefined}
+        searchCount={filterCtl.state.text.trim() && items.data ? filtered.length + earlier.length : undefined}
+        filterResultCount={items.data ? filtered.length + earlier.length : undefined}
         layout={gridAllowed ? layout : undefined}
         onLayoutChange={gridAllowed ? setLayout : undefined}
         leading={
@@ -176,8 +181,16 @@ export function DashboardWeekView({
           today={today}
           layout={listingLayout}
           testID="dash-week-groups"
+          emptyText=""
           effectiveOf={(folder) => folderCtx.effective.get(folder.id) ?? folder.priority}
         />
+      ) : null}
+      {items.data && !weekListed && !weekQuery && !weekFiltered ? (
+        <View style={{ minHeight: 280, alignItems: 'center', justifyContent: 'center', paddingTop: 36 }}>
+          <AppText muted testID="week-empty-copy" style={{ textAlign: 'center' }}>
+            Nothing is currently listed here.
+          </AppText>
+        </View>
       ) : null}
     </View>
   );
@@ -272,7 +285,8 @@ export function DashboardMonthView({
         onPriority={filterCtl.setPriority}
         onCategoryId={filterCtl.setCategoryId}
         onSort={filterCtl.setSort}
-        matchCount={range.data ? filteredRange.length : undefined}
+        searchCount={filterCtl.state.text.trim() && range.data ? filteredRange.length : undefined}
+        filterResultCount={range.data ? filteredDay.length : undefined}
         layout={gridAllowed ? layout : undefined}
         onLayoutChange={gridAllowed ? setLayout : undefined}
       />
@@ -285,7 +299,13 @@ export function DashboardMonthView({
           today={today}
           rangeLabel="This day"
           testID="dash-month-groups"
-          emptyText={day.data.length ? 'No matches for this day.' : 'Nothing scheduled.'}
+          emptyText={
+            filterCtl.state.text.trim() || filterCtl.filtersDirty
+              ? ''
+              : day.data.length
+                ? 'No matches for this day.'
+                : 'Nothing scheduled.'
+          }
           showTaskDate={(a) => a.occurrence.date !== anchor}
           hideUnassignedHeader
           layout={listingLayout}

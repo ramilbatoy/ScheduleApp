@@ -1,11 +1,12 @@
-import type { ComponentProps, ReactNode } from 'react';
-import { View } from 'react-native';
+import { useRef, useState, type ComponentProps, type ComponentRef, type ReactNode } from 'react';
+import { View, type LayoutRectangle } from 'react-native';
 
+import { SearchFieldPopup } from '@/ui/components/SearchFieldPopup';
 import { Sheet } from '@/ui/components/Pickers';
 import { ViewLayoutToggle, type ListLayout } from '@/ui/components/ViewLayoutToggle';
-import { IconButton, Input, ListRow } from '@/ui/components/primitives';
+import { AppText, Button, IconButton, ListRow } from '@/ui/components/primitives';
 import { useTheme } from '@/ui/hooks';
-import { radius, spacing } from '@/ui/theme';
+import { spacing } from '@/ui/theme';
 
 export type FilterRow = {
   testID?: string;
@@ -17,7 +18,7 @@ export type FilterRow = {
 
 /**
  * Optional leading title + today icon, then search → filter → listing.
- * Search expands inline under the icon row at full width.
+ * Search opens as a field under the icon. A tap outside that field closes it.
  */
 export function CompactFilterToolbar({
   testID,
@@ -34,6 +35,8 @@ export function CompactFilterToolbar({
   leading,
   beforeSearch,
   trailing,
+  filterResultCount,
+  onClearFilters,
 }: {
   testID: string;
   searchValue: string;
@@ -52,11 +55,29 @@ export function CompactFilterToolbar({
   beforeSearch?: ReactNode;
   /** Extra controls after the filter/search icons (before layout). */
   trailing?: ReactNode;
+  /** Shown inside the filter sheet as `Filter result: N`. */
+  filterResultCount?: number;
+  /** Restores the screen's default filters. Search text is left as-is. */
+  onClearFilters?: () => void;
 }) {
   const p = useTheme();
+  const searchRef = useRef<ComponentRef<typeof View>>(null);
+  const [anchor, setAnchor] = useState<LayoutRectangle | null>(null);
 
   function toggleSearch() {
-    onSearchOpenChange(!searchOpen);
+    if (searchOpen) {
+      onSearchOpenChange(false);
+      return;
+    }
+    const node = searchRef.current as ({ measureInWindow?: (cb: (x: number, y: number, width: number, height: number) => void) => void } | null);
+    if (node?.measureInWindow) {
+      node.measureInWindow((x, y, width, height) => {
+        setAnchor({ x, y, width, height });
+        onSearchOpenChange(true);
+      });
+      return;
+    }
+    onSearchOpenChange(true);
   }
 
   return (
@@ -65,52 +86,29 @@ export function CompactFilterToolbar({
         {leading ? <View style={{ flexGrow: 1, flexShrink: 1, minWidth: 168, maxWidth: '100%' }}>{leading}</View> : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginLeft: leading ? undefined : 'auto' }}>
           {beforeSearch}
-          <IconButton
-            testID={`${testID}-search-open`}
-            icon="search"
-            label={searchOpen ? 'Hide search' : 'Search'}
-            onPress={toggleSearch}
-            color={searchOpen ? p.primary : undefined}
-          />
+          <View ref={searchRef} collapsable={false}>
+            <IconButton
+              testID={`${testID}-search-open`}
+              icon="search"
+              label={searchOpen ? 'Hide search' : 'Search'}
+              onPress={toggleSearch}
+              color={searchOpen ? p.primary : undefined}
+            />
+          </View>
           <IconButton testID={`${testID}-filters`} icon="filter-outline" label="Filters" onPress={() => onFiltersOpenChange(true)} />
           {trailing}
           {layout && onLayoutChange ? <ViewLayoutToggle testID={`${testID}-layout`} layout={layout} onChange={onLayoutChange} /> : null}
         </View>
       </View>
-      {searchOpen ? (
-        <View
-          testID={`${testID}-search-inline`}
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: spacing.sm,
-            width: '100%',
-            borderWidth: 1,
-            borderColor: p.border,
-            borderRadius: radius.lg,
-            backgroundColor: p.surface,
-            paddingHorizontal: spacing.sm,
-            paddingVertical: spacing.xs,
-          }}>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Input
-              testID={`${testID}-search`}
-              value={searchValue}
-              onChangeText={onSearchChange}
-              placeholder={searchPlaceholder}
-              autoFocus
-              clearButtonMode="never"
-            />
-          </View>
-          <IconButton
-            icon="close-circle-outline"
-            label="Clear search"
-            onPress={() => onSearchChange('')}
-            testID={`${testID}-search-clear`}
-            color={searchValue ? p.textSecondary : p.border}
-          />
-        </View>
-      ) : null}
+      <SearchFieldPopup
+        visible={searchOpen}
+        value={searchValue}
+        onChangeText={onSearchChange}
+        onClose={() => onSearchOpenChange(false)}
+        placeholder={searchPlaceholder}
+        testID={`${testID}-search`}
+        anchor={anchor}
+      />
       <Sheet visible={filtersOpen} title="Filters" onClose={() => onFiltersOpenChange(false)}>
         {filterRows.map((row) => (
           <ListRow
@@ -125,6 +123,19 @@ export function CompactFilterToolbar({
             }}
           />
         ))}
+        {typeof filterResultCount === 'number' ? (
+          <AppText variant="label" testID={`${testID}-filter-result`} style={{ paddingTop: spacing.sm }}>
+            {`Filter result: ${filterResultCount}`}
+          </AppText>
+        ) : null}
+        {onClearFilters ? (
+          <Button
+            testID={`${testID}-clear-filter`}
+            label="Clear Filter"
+            tone="secondary"
+            onPress={onClearFilters}
+          />
+        ) : null}
       </Sheet>
     </View>
   );

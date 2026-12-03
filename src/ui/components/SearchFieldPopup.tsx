@@ -10,7 +10,7 @@ import { IconButton, Input } from './primitives';
 /**
  * Full-width search field anchored under the search icon.
  * The trailing clear control clears typed text; tap outside dismisses.
- * Day/Week/Month toolbars use an inline field in CompactFilterToolbar instead.
+ * Day, Week, Month, Folder, Tasks, and Events all open this popup.
  */
 export function SearchFieldPopup({
   visible,
@@ -94,7 +94,7 @@ export function SearchFieldPopup({
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'transparent' },
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.01)' },
   anchor: {
     position: 'absolute',
     zIndex: 1,

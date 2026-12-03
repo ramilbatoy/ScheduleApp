@@ -44,9 +44,10 @@ describe('dateStripWindow', () => {
 });
 
 describe('formatDayTitle', () => {
-  it('uses the full month, day number, and weekday', () => {
-    expect(formatDayTitle('2026-11-26')).toBe('November 26 - Thursday');
-    expect(formatDayTitle('2026-11-29')).toBe('November 29 - Sunday');
+  it('uses a short month, day number, and abbreviated weekday', () => {
+    expect(formatDayTitle('2026-11-26')).toBe('Nov 26 - Thurs');
+    expect(formatDayTitle('2026-11-29')).toBe('Nov 29 - Sun');
+    expect(formatDayTitle('2026-12-03')).toBe('Dec 3 - Thurs');
   });
 });
 

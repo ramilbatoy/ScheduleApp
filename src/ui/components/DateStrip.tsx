@@ -165,23 +165,23 @@ export function DateStrip({ selected, today, summaries, onSelect, testID = 'date
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, width: '100%', minWidth: 0 },
-  arrow: { minWidth: 36, minHeight: 36, flexShrink: 0 },
-  days: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'stretch', gap: 2 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 0, width: '100%', minWidth: 0 },
+  arrow: { minWidth: 28, minHeight: 32, paddingHorizontal: 0, flexShrink: 0 },
+  days: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'stretch', gap: 4 },
   cell: {
     flex: 1,
     minWidth: 0,
-    minHeight: 56,
+    minHeight: 64,
     borderRadius: radius.md,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: spacing.xs,
-    paddingHorizontal: 0,
-    gap: 1,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: 1,
+    gap: 2,
   },
-  weekday: { fontSize: 10, lineHeight: 12, textAlign: 'center', width: '100%' },
-  dayNum: { fontSize: 13, lineHeight: 16, textAlign: 'center' },
+  weekday: { fontSize: 12, lineHeight: 15, textAlign: 'center', width: '100%' },
+  dayNum: { fontSize: 16, lineHeight: 20, textAlign: 'center' },
   dotSlot: { height: 6, justifyContent: 'center', alignItems: 'center' },
   dot: { width: 5, height: 5, borderRadius: 2.5 },
 });

@@ -113,12 +113,14 @@ function TaskList({
   showDate,
   compact,
   layout = 'list',
+  hideFolder = false,
 }: {
   items: Agenda[];
   testPrefix: string;
   showDate?: (a: Agenda) => boolean;
   compact?: boolean;
   layout?: 'grid' | 'list';
+  hideFolder?: boolean;
 }) {
   const { columns, onGridLayout, compact: gridCompact, showGrid } = useFolderGridColumns(layout);
   const rowCompact = compact ?? gridCompact;
@@ -136,7 +138,7 @@ function TaskList({
       testID={showGrid ? `${testPrefix}-grid` : undefined}>
       {items.map((a, i) => (
         <View key={a.occurrence.id} style={showGrid ? folderGridCellStyle(columns) : { minWidth: 0 }}>
-          <AgendaRow a={a} showDate={showDate?.(a)} compact={rowCompact} testID={`${testPrefix}-${i}`} />
+          <AgendaRow a={a} showDate={showDate?.(a)} compact={rowCompact} hideFolder={hideFolder} testID={`${testPrefix}-${i}`} />
         </View>
       ))}
     </View>
@@ -166,7 +168,10 @@ export function PlannerDayGroups({
   effectiveOf?: (folder: Folder) => FolderPriority;
 }) {
   const { columns, onGridLayout, compact, showGrid } = useFolderGridColumns(layout);
-  if (!groups.folders.length && !groups.unassigned.length) return <AppText muted>{emptyText}</AppText>;
+  if (!groups.folders.length && !groups.unassigned.length) {
+    if (!emptyText) return null;
+    return <AppText muted>{emptyText}</AppText>;
+  }
   return (
     <View style={{ gap: spacing.md }} testID={testID}>
       <View
@@ -184,7 +189,7 @@ export function PlannerDayGroups({
               effectivePriority={effectiveOf?.(group.folder) ?? group.folder.priority}
               testID={`${testID}-folder-${group.folder.id}`}>
               {group.tasks.length ? (
-                <TaskList items={group.tasks} testPrefix={`${testID}-task-${group.folder.id}`} showDate={showTaskDate} compact={compact} />
+                <TaskList items={group.tasks} testPrefix={`${testID}-task-${group.folder.id}`} showDate={showTaskDate} compact={compact} hideFolder />
               ) : (
                 <AppText muted>No matching tasks.</AppText>
               )}
@@ -232,6 +237,7 @@ function WeekFolderBody({
             testPrefix={`${testID}-${day.date}`}
             showDate={(a) => a.occurrence.date !== day.date}
             compact={compact}
+            hideFolder
           />
         </View>
       ))}
@@ -247,6 +253,7 @@ export function PlannerWeekGroups({
   /** Match Day: hide Unassigned label / empty copy / count; still list loose tasks. */
   hideUnassignedHeader = true,
   effectiveOf,
+  emptyText = 'Nothing is currently listed here.',
 }: {
   groups: WeekFolderGroups;
   today: DateKey;
@@ -254,12 +261,14 @@ export function PlannerWeekGroups({
   layout?: 'grid' | 'list';
   hideUnassignedHeader?: boolean;
   effectiveOf?: (folder: Folder) => FolderPriority;
+  /** Empty string hides the sentence (search or filter already explains the blank list). */
+  emptyText?: string;
 }) {
   const p = useTheme();
   const { columns, onGridLayout, compact, showGrid } = useFolderGridColumns(layout);
   const grid = showGrid;
   const looseCount = groups.unassignedByDay.reduce((n, d) => n + d.tasks.length, 0);
-  if (!groups.folders.length && !looseCount) return <AppText muted>Nothing is currently listed here.</AppText>;
+  if (!groups.folders.length && !looseCount) return emptyText ? <AppText muted>{emptyText}</AppText> : null;
   const showUnassignedBlock = looseCount > 0 || !hideUnassignedHeader;
   return (
     <View style={{ gap: spacing.md }} testID={testID}>

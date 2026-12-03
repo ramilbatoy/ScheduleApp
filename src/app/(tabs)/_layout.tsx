@@ -1,3 +1,4 @@
+import { usePathname } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
 
 import { AppHeader } from '@/ui/components/AppHeader';
@@ -12,6 +13,11 @@ const HIDDEN_TABS: { name: string; title: string }[] = [
   { name: 'folder/[id]', title: 'Folder' },
 ];
 
+function TabsHeader() {
+  const path = usePathname();
+  return <AppHeader showBack={path.includes('/folder/')} />;
+}
+
 export default function TabLayout() {
   const p = useTheme();
   return (
@@ -19,7 +25,7 @@ export default function TabLayout() {
       tabBar={() => <FooterTabBar />}
       screenOptions={{
         headerShown: true,
-        header: () => <AppHeader />,
+        header: () => <TabsHeader />,
         tabBarActiveTintColor: p.primary,
         tabBarInactiveTintColor: p.textSecondary,
       }}>

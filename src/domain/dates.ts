@@ -108,9 +108,12 @@ export function formatDateKey(key: DateKey, pattern = 'EEE, MMM d'): string {
   return format(fromDateKey(key), pattern);
 }
 
-/** Day heading: "November 26 - Thursday". */
+const WEEKDAY_ABBR = ['Sun', 'Mon', 'Tues', 'Wed', 'Thurs', 'Fri', 'Sat'] as const;
+
+/** Day heading: "Dec 3 - Thurs". */
 export function formatDayTitle(date: DateKey): string {
-  return `${formatDateKey(date, 'MMMM d')} - ${formatDateKey(date, 'EEEE')}`;
+  const d = fromDateKey(date);
+  return `${format(d, 'MMM d')} - ${WEEKDAY_ABBR[d.getDay()]}`;
 }
 
 /** Week heading with a full month name (December, not Dec). */

@@ -66,7 +66,7 @@ function ItemGrid({
               if (!highlighted) return;
               scrollRef.current?.scrollTo({ y: Math.max(0, listTop.current + e.nativeEvent.layout.y - spacing.md), animated: false });
             }}>
-            <AgendaRow a={a} showDate compact={compact} collapseSubtasksByDefault testID={`${testPrefix}-${i}`} />
+            <AgendaRow a={a} showDate compact={compact} hideFolder testID={`${testPrefix}-${i}`} />
           </View>
         );
       })}
@@ -87,7 +87,7 @@ export default function FolderDetailScreen() {
   const run = useAction();
   useSafeAndroidBack();
   const today = todayKey(services.clock);
-  const [editing, setEditing] = useState(false);
+  const [editMode, setEditMode] = useState<null | 'quick' | 'full'>(null);
   const [title, setTitle] = useState('');
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -230,7 +230,6 @@ export default function FolderDetailScreen() {
               ) : null}
             </View>
             <IconButton testID="folder-options" icon="ellipsis-horizontal" label="Folder options" onPress={() => setOptionsOpen(true)} />
-            <IconButton testID="folder-back" icon="arrow-back" label="Back" onPress={goBackOrDashboard} />
           </View>
           <AppText variant="caption" muted>
             {folder.progress.completed} completed · {folder.progress.pending} pending · {folder.progress.overdue} overdue · {folder.progress.percent}%
@@ -240,11 +239,30 @@ export default function FolderDetailScreen() {
             <View style={{ width: `${folder.progress.percent}%`, height: 8, backgroundColor: folder.color }} />
           </View>
           {due ? <AppText color={folder.target.overdue && folder.progress.percent < 100 ? p.overdue : p.textSecondary}>{due}</AppText> : null}
-          {isNamedPriority(shownPriority) || folder.status !== 'active' ? (
+          {isNamedPriority(shownPriority) ? (
+            settings.folderDetailView === 'advance' ? (
+              <View
+                testID="folder-priority-pill"
+                style={{
+                  alignSelf: 'flex-start',
+                  backgroundColor: p.scheme === 'dark' ? 'rgba(165, 166, 255, 0.2)' : '#E4E2FF',
+                  borderRadius: 999,
+                  paddingHorizontal: 8,
+                  paddingVertical: 2,
+                }}>
+                <AppText variant="caption" color={p.scheme === 'dark' ? '#C9CAFF' : '#5B56C4'}>
+                  {`Priority ${PRIORITY_LABEL[shownPriority]}`}
+                </AppText>
+              </View>
+            ) : (
+              <AppText variant="caption" muted>
+                {`Priority ${PRIORITY_LABEL[shownPriority]}`}
+              </AppText>
+            )
+          ) : null}
+          {folder.status !== 'active' ? (
             <AppText variant="caption" muted>
-              {isNamedPriority(shownPriority) ? `Priority ${PRIORITY_LABEL[shownPriority]}` : ''}
-              {isNamedPriority(shownPriority) && folder.status !== 'active' ? ' · ' : ''}
-              {folder.status !== 'active' ? folder.status : ''}
+              {folder.status}
             </AppText>
           ) : null}
         </Card>
@@ -277,6 +295,8 @@ export default function FolderDetailScreen() {
           onFiltersOpenChange={setFiltersOpen}
           layout={gridAllowed ? layout : undefined}
           onLayoutChange={gridAllowed ? setLayout : undefined}
+          filterResultCount={tasks.data ? tasks.data.length : undefined}
+          onClearFilters={filterCtl.resetFilters}
           filterRows={[
             {
               testID: 'folder-filter-status',
@@ -311,7 +331,14 @@ export default function FolderDetailScreen() {
 
         {tasks.error ? <ErrorState message={tasks.error} onRetry={tasks.reload} /> : null}
         {!tasks.data && !tasks.error ? <LoadingState /> : null}
-        {tasks.data && tasks.data.length === 0 ? <AppText muted>No tasks in this folder for these filters.</AppText> : null}
+        {filterCtl.state.text.trim() && tasks.data ? (
+          <AppText variant="caption" muted testID="folder-search-results">
+            {`Search results: ${tasks.data.length}`}
+          </AppText>
+        ) : null}
+        {tasks.data && tasks.data.length === 0 && !filterCtl.state.text.trim() && !filterCtl.filtersDirty ? (
+          <AppText muted>No tasks in this folder yet.</AppText>
+        ) : null}
         {taskItems.length > 0 ? (
           <View style={{ gap: spacing.sm }} testID="folder-tasks-section">
             <AppText variant="heading">Tasks</AppText>
@@ -361,13 +388,23 @@ export default function FolderDetailScreen() {
       <Sheet visible={optionsOpen} title="Options" onClose={() => setOptionsOpen(false)}>
         <View style={{ gap: spacing.sm }}>
           <Button
-            testID="folder-edit"
-            label="Edit"
+            testID="folder-quick-edit"
+            label="Quick edit"
             icon="create-outline"
             tone="secondary"
             onPress={() => {
               setOptionsOpen(false);
-              setEditing(true);
+              setEditMode('quick');
+            }}
+          />
+          <Button
+            testID="folder-full-edit"
+            label="Full edit"
+            icon="options-outline"
+            tone="secondary"
+            onPress={() => {
+              setOptionsOpen(false);
+              setEditMode('full');
             }}
           />
           {folder.status === 'archived' ? (
@@ -429,7 +466,13 @@ export default function FolderDetailScreen() {
         </View>
       </Sheet>
 
-      <FolderForm visible={editing} folder={folder} onClose={() => setEditing(false)} onSaved={() => card.reload()} />
+      <FolderForm
+        visible={editMode != null}
+        mode={editMode ?? 'full'}
+        folder={folder}
+        onClose={() => setEditMode(null)}
+        onSaved={() => card.reload()}
+      />
 
       <OptionsModal<StatusFilter>
         visible={picker === 'status'}

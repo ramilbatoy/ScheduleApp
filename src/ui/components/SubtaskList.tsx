@@ -38,8 +38,9 @@ export function AgendaSubtasks({ nodes, testID }: { nodes: SubtaskNode[]; testID
           style={[
             styles.agendaRow,
             {
-              paddingLeft: spacing.sm + n.depth * INDENT,
-              borderLeftColor: n.depth === 0 ? p.primary : p.border,
+              marginLeft: n.depth * INDENT,
+              borderColor: p.border,
+              backgroundColor: n.completed ? (p.scheme === 'dark' ? '#3A4158' : '#E6E8EE') : p.surface,
             },
           ]}>
           <Pressable
@@ -118,6 +119,7 @@ export function SubtaskEditor({
   const { total, completed } = countSubtasks(nodes);
   const composerRef = useRef<ComponentRef<typeof View>>(null);
   const composerFocused = useRef(false);
+  const [listOpen, setListOpen] = useState(false);
   const revealComposer = useCallback(() => {
     const scroll = scrollRef?.current;
     const anchor = composerRef.current;
@@ -176,17 +178,27 @@ export function SubtaskEditor({
 
   return (
     <View
-      style={[styles.editor, { borderColor: p.border, backgroundColor: p.surface, borderLeftColor: p.primary }]}
+      style={[styles.editor, { borderColor: p.border, backgroundColor: p.surface }]}
       testID={testID}
       accessibilityLabel="Subtask checklist under main task">
-      <View style={styles.editorHeader}>
-        <AppText variant="label" muted>
-          SUBTASKS{total ? ` · ${completed}/${total}` : ''}
-        </AppText>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: listOpen }}
+        accessibilityLabel={listOpen ? 'Collapse subtasks' : 'Expand subtasks'}
+        onPress={() => setListOpen((v) => !v)}
+        style={styles.editorHeader}
+        testID={`${testID}-toggle`}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <AppText variant="label" muted>
+            SUBTASKS{total ? ` · ${completed}/${total}` : ''}
+          </AppText>
+          <Icon name={listOpen ? 'chevron-up' : 'chevron-down'} size={18} color={p.textSecondary} />
+        </View>
         <AppText variant="caption" muted>
           Nested under this main task
         </AppText>
-      </View>
+      </Pressable>
+      {listOpen ? (<>
 
       {flat.length === 0 ? (
         <AppText muted style={{ paddingHorizontal: spacing.md, paddingBottom: spacing.sm }}>
@@ -200,11 +212,13 @@ export function SubtaskEditor({
           style={[
             styles.editRow,
             {
-              borderTopColor: p.border,
-              paddingLeft: spacing.md + n.depth * INDENT,
-              borderLeftColor: n.depth === 0 ? p.primary : p.border,
-              borderLeftWidth: 2,
-              backgroundColor: n.depth === 0 ? p.surfaceVariant : undefined,
+              borderColor: p.border,
+              marginLeft: spacing.md + n.depth * INDENT,
+              marginRight: spacing.md,
+              marginBottom: spacing.xs,
+              borderWidth: 1,
+              borderRadius: radius.md,
+              backgroundColor: n.completed ? (p.scheme === 'dark' ? '#3A4158' : '#E6E8EE') : p.surface,
             },
           ]}>
           {editingId === n.id ? (
@@ -382,6 +396,7 @@ export function SubtaskEditor({
           </View>
         </View>
       ) : null}
+      </>) : null}
 
       <DatePickerModal
         visible={picker === 'draftDate'}
@@ -423,15 +438,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    paddingRight: spacing.sm,
-    paddingVertical: 2,
-    borderLeftWidth: 2,
-    marginVertical: 1,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+    marginVertical: 2,
+    borderWidth: 1,
+    borderRadius: radius.md,
   },
   miniCheck: { width: TOUCH * 0.7, height: TOUCH * 0.7, alignItems: 'center', justifyContent: 'center' },
-  editor: { borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderLeftWidth: 3, overflow: 'hidden' },
+  editor: { borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   editorHeader: { paddingHorizontal: spacing.md, paddingTop: spacing.md, paddingBottom: spacing.sm, gap: 2 },
-  editRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, paddingRight: spacing.sm },
+  editRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, paddingRight: spacing.sm, paddingLeft: spacing.sm },
   rowActions: { flexDirection: 'row', alignItems: 'center', paddingTop: spacing.sm },
   iconHit: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   addBlock: { borderTopWidth: StyleSheet.hairlineWidth, padding: spacing.md, gap: spacing.sm },

@@ -188,6 +188,8 @@ function TodayDashboard({
         layout={gridAllowed ? layout : undefined}
         onLayoutChange={gridAllowed ? setLayout : undefined}
         searchPlaceholder="Search: task, events, or folder"
+        searchCount={filterCtl.state.text.trim() && dayQ.data ? filtered.length + pastOverdue.length : undefined}
+        filterResultCount={dayQ.data ? filtered.length + pastOverdue.length : undefined}
         leading={
           <AppText variant="title" testID="today-heading" numberOfLines={2}>
             {formatDayTitle(selectedDate)}
@@ -201,7 +203,13 @@ function TodayDashboard({
       {dayQ.error ? <ErrorState message={dayQ.error} onRetry={dayQ.reload} /> : null}
       {!dayQ.data && !dayQ.error ? <LoadingState /> : null}
 
-      {dayQ.data && !hasListed ? <AppText muted testID="today-empty-copy">{EMPTY_DAY_COPY}</AppText> : null}
+      {dayQ.data && !hasListed && !filterCtl.state.text.trim() && !filterCtl.filtersDirty ? (
+        <View style={{ minHeight: 280, alignItems: 'center', justifyContent: 'center', paddingTop: 36 }}>
+          <AppText muted testID="today-empty-copy" style={{ textAlign: 'center' }}>
+            {EMPTY_DAY_COPY}
+          </AppText>
+        </View>
+      ) : null}
 
       {dayQ.data && hasListed ? (
         <View style={{ gap: spacing.sm }} testID="today-listing">
