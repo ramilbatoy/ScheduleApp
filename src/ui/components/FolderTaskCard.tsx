@@ -3,6 +3,7 @@ import { Pressable } from 'react-native';
 
 import { isNamedPriority, type DateKey, type FolderPriority } from '@/domain/models';
 import { folderTargetStatus } from '@/domain/folderProgress';
+import { agendasAllAppearCompleted } from '@/domain/services/subtaskService';
 import { folderFocusId, type TaskFolderGroup } from '@/domain/taskListFolders';
 import { PRIORITY_LABEL } from '@/ui/components/AgendaRow';
 import { FolderCardChrome } from '@/ui/components/FolderCardChrome';
@@ -54,7 +55,8 @@ export function FolderTaskCard({
   const summary = `${group.completed} completed · ${group.pending} pending · ${group.total} total`;
   const shown = effectivePriority ?? group.folder.priority;
   const named = isNamedPriority(shown);
-  const paint = folderCardPaint(group.folder.status === 'completed');
+  const allDone = agendasAllAppearCompleted(group.tasks);
+  const paint = folderCardPaint(group.folder.status === 'completed' || allDone);
   return (
     <FolderShell testID={testID}>
       <FolderCardChrome
@@ -70,14 +72,17 @@ export function FolderTaskCard({
         ink={paint.ink}
         targetText={due?.text}
         targetUrgent={!!due?.urgent}
+        showCompleted={allDone || group.folder.status === 'completed'}
         compact={compact}
         titleLines={2}
         testID={testID}
         onOpen={() => openFolder(group.folder.id, focus)}
         trailing={
-          <AppText variant="label" color={folderChrome(p.scheme).muted} style={{ flexShrink: 0 }}>
-            {group.percent}%
-          </AppText>
+          allDone || group.folder.status === 'completed' ? null : (
+            <AppText variant="label" color={folderChrome(p.scheme).muted} style={{ flexShrink: 0 }}>
+              {group.percent}%
+            </AppText>
+          )
         }
       />
       {group.matches.length > 0

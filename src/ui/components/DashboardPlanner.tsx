@@ -290,7 +290,7 @@ export function DashboardMonthView({
         layout={gridAllowed ? layout : undefined}
         onLayoutChange={gridAllowed ? setLayout : undefined}
       />
-      <AppText variant="heading">{formatDateKey(anchor, 'EEEE, MMMM d')}</AppText>
+      <AppText variant="heading">{formatDateKey(anchor, 'EEE, MMM d')}</AppText>
       {day.error ? <ErrorState message={day.error} onRetry={day.reload} /> : null}
       {!day.data && !day.error ? <LoadingState /> : null}
       {day.data ? (

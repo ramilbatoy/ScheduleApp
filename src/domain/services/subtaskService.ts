@@ -1,7 +1,7 @@
 import type { Database } from '../../db/types';
 import { nowIso, type Clock } from '../dates';
 import { newId } from '../ids';
-import { NotFoundError, ValidationError, type Subtask, type SubtaskNode } from '../models';
+import { NotFoundError, ValidationError, type Agenda, type Subtask, type SubtaskNode } from '../models';
 import { createRepos, type Repos } from '../repos/repositories';
 
 /** Soft cap so indent stays usable; deeper nesting is rejected. */
@@ -69,6 +69,25 @@ export function countSubtasks(nodes: SubtaskNode[]): { total: number; completed:
     if (n.completed) completed++;
   }
   return { total, completed };
+}
+
+/**
+ * Row "Completed" appearance: with subtasks, every subtask must be done
+ * (parent status is ignored). Without subtasks, follow occurrence status.
+ * Adding an incomplete subtask clears the completed look.
+ */
+export function agendaAppearsCompleted(a: Agenda): boolean {
+  if (a.occurrence.status === 'cancelled') return false;
+  const { total, completed } = countSubtasks(a.subtasks);
+  if (total > 0) return completed === total;
+  return a.occurrence.status === 'completed';
+}
+
+/** True when the list has work and every non-cancelled item appears completed. */
+export function agendasAllAppearCompleted(items: readonly Agenda[]): boolean {
+  const actionable = items.filter((a) => a.occurrence.status !== 'cancelled');
+  if (!actionable.length) return false;
+  return actionable.every(agendaAppearsCompleted);
 }
 
 function validateTitle(raw: string): string {

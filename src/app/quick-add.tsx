@@ -3,18 +3,52 @@ import { useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { formatDateKey, formatTime, todayKey } from '@/domain/dates';
+import { formatDateKey, formatTime, fromDateKey, isoWeekday, todayKey } from '@/domain/dates';
 import { isNamedPriority, type DateKey, type ItemKind, type Priority, type TimeOfDay } from '@/domain/models';
 import { parseQuickAdd } from '@/domain/quickParse';
+import { presetFor, WEEKDAYS, WEEKEND, type RecurrencePreset } from '@/domain/recurrence';
+import type { RecurrenceInput } from '@/domain/services/taskService';
 import { useAppStore, useServices, useSettings } from '@/state/appStore';
 import { FolderForm } from '@/ui/components/FolderForm';
-import { DatePickerModal, TimePickerModal } from '@/ui/components/Pickers';
+import { DatePickerModal, OptionsModal, TimePickerModal } from '@/ui/components/Pickers';
 import { FolderSelectDropdown } from '@/ui/components/FolderSelectDropdown';
 import { PrioritySelectDropdown } from '@/ui/components/PrioritySelectDropdown';
-import { AppText, Badge, Button, Chip, Input, Segmented } from '@/ui/components/primitives';
+import { AppText, Badge, Button, Chip, Icon, Input, Segmented } from '@/ui/components/primitives';
 import { errorMessage, useQuery, useTheme, useToast } from '@/ui/hooks';
 import { goBackOrDashboard, useSafeAndroidBack } from '@/ui/navigation';
 import { radius, spacing } from '@/ui/theme';
+
+const REPEAT_PRESETS: { value: RecurrencePreset | 'none'; label: string }[] = [
+  { value: 'none', label: 'Never' },
+  { value: 'daily', label: 'Daily' },
+  { value: 'weekdays', label: 'Weekdays' },
+  { value: 'weekends', label: 'Weekends' },
+  { value: 'weekly', label: 'Weekly' },
+  { value: 'monthly', label: 'Monthly' },
+  { value: 'yearly', label: 'Yearly' },
+];
+
+function recurrenceFromPreset(next: RecurrencePreset | 'none', startDate: DateKey, endDate: string | null): RecurrenceInput | null {
+  const base = { interval: 1, byMonthday: null as number | null, endDate };
+  switch (next) {
+    case 'none':
+      return null;
+    case 'daily':
+      return { ...base, frequency: 'daily', byWeekday: null };
+    case 'weekdays':
+      return { ...base, frequency: 'weekly', byWeekday: WEEKDAYS };
+    case 'weekends':
+      return { ...base, frequency: 'weekly', byWeekday: WEEKEND };
+    case 'weekly':
+      return { ...base, frequency: 'weekly', byWeekday: [isoWeekday(startDate)] };
+    case 'monthly':
+      return { ...base, frequency: 'monthly', byWeekday: null, byMonthday: fromDateKey(startDate).getDate() };
+    case 'yearly':
+      return { ...base, frequency: 'yearly', byWeekday: null };
+    case 'custom':
+      return { ...base, frequency: 'daily', interval: 2, byWeekday: null };
+  }
+}
 
 export default function QuickAddScreen() {
   const params = useLocalSearchParams<{ date?: DateKey; kind?: ItemKind; folderId?: string }>();
@@ -39,7 +73,8 @@ export default function QuickAddScreen() {
   /** Explicit priority from the dropdown; null means inherit folder (or default medium). */
   const [priority, setPriority] = useState<Priority | null>(null);
   const [folderId, setFolderId] = useState<string | null>(typeof params.folderId === 'string' ? params.folderId : null);
-  const [picker, setPicker] = useState<null | 'date' | 'time'>(null);
+  const [recurrence, setRecurrence] = useState<RecurrenceInput | null>(null);
+  const [picker, setPicker] = useState<null | 'date' | 'time' | 'repeat'>(null);
   const [makingFolder, setMakingFolder] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -57,6 +92,8 @@ export default function QuickAddScreen() {
     ? (categories.data?.find((c) => c.name.toLowerCase() === parsed.categoryName!.toLowerCase()) ?? null)
     : null;
   const title = parsed.title || text.trim();
+  const repeatPreset: RecurrencePreset | 'none' = recurrence ? presetFor(recurrence) : 'none';
+  const repeatLabel = REPEAT_PRESETS.find((o) => o.value === repeatPreset)?.label ?? 'Never';
 
   const whenLabel = (() => {
     const parts: string[] = [];
@@ -96,7 +133,7 @@ export default function QuickAddScreen() {
         // Timed items (task or event) get the Settings default reminder offset so alarms schedule immediately.
         reminderOffsetMinutes,
         deadlineReminderOffsetMinutes: null,
-        recurrence: null,
+        recurrence,
       });
       invalidate();
       toast(`${kind === 'event' ? 'Event' : 'Task'} added for ${effectiveDate === today ? 'today' : formatDateKey(effectiveDate, 'EEE, MMM d')}`, 'success');
@@ -164,29 +201,35 @@ export default function QuickAddScreen() {
           {category ? <Chip label={category.name} color={category.color} selected /> : null}
         </View>
 
-        <View style={styles.folderPriorityRow} testID="quick-folder-priority">
-          <View style={styles.folderPriorityCell}>
-            <FolderSelectDropdown
-              testID="quick-folder"
-              folders={folders.data ?? []}
-              value={folderId}
-              onChange={onFolderChange}
-              onAddNewFolder={() => setMakingFolder(true)}
-            />
-          </View>
+        <View style={styles.iconRow} testID="quick-folder-priority">
+          <FolderSelectDropdown
+            testID="quick-folder"
+            iconOnly
+            folders={folders.data ?? []}
+            value={folderId}
+            onChange={onFolderChange}
+            onAddNewFolder={() => setMakingFolder(true)}
+          />
           {kind === 'task' ? (
-            <View style={styles.folderPriorityCell}>
-              <PrioritySelectDropdown
-                testID="quick-priority"
-                compact
-                value={effectivePriority}
-                priorityExplicit={!inheriting}
-                folderId={folderId}
-                folderPriority={namedFolderPriority}
-                onChange={({ priority: next }) => setPriority(next)}
-              />
-            </View>
+            <PrioritySelectDropdown
+              testID="quick-priority"
+              iconOnly
+              compact
+              value={effectivePriority}
+              priorityExplicit={!inheriting}
+              folderId={folderId}
+              folderPriority={namedFolderPriority}
+              onChange={({ priority: next }) => setPriority(next)}
+            />
           ) : null}
+          <Pressable
+            testID="quick-repeat"
+            accessibilityRole="button"
+            accessibilityLabel={recurrence ? `Repeat: ${repeatLabel}` : 'Repeat: Never'}
+            onPress={() => setPicker('repeat')}
+            style={[styles.iconBtn, { backgroundColor: p.surface, borderColor: p.border }]}>
+            <Icon name="repeat" size={18} color={recurrence ? p.primary : p.textSecondary} />
+          </Pressable>
         </View>
 
         {error ? <AppText color={p.error}>{error}</AppText> : null}
@@ -226,6 +269,14 @@ export default function QuickAddScreen() {
         }}
         onClose={() => setPicker('date')}
       />
+      <OptionsModal<RecurrencePreset | 'none'>
+        visible={picker === 'repeat'}
+        title="Repeat"
+        value={repeatPreset === 'custom' ? 'daily' : repeatPreset}
+        options={REPEAT_PRESETS}
+        onChange={(next) => setRecurrence(recurrenceFromPreset(next, effectiveDate, recurrence?.endDate ?? null))}
+        onClose={() => setPicker(null)}
+      />
     </KeyboardAvoidingView>
   );
 }
@@ -235,6 +286,13 @@ const styles = StyleSheet.create({
   sheet: { borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: spacing.lg, gap: spacing.md, width: '100%', maxWidth: 640, alignSelf: 'center' },
   grabber: { width: 40, height: 4, borderRadius: 2, alignSelf: 'center' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  folderPriorityRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  folderPriorityCell: { flexGrow: 1, flexBasis: 160, minWidth: 140 },
+  iconRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
+  iconBtn: {
+    width: 48,
+    height: 48,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

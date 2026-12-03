@@ -58,6 +58,15 @@ export type FolderDeletePlan = { mode: 'unassign' } | { mode: 'move'; folderId: 
 
 export { CATEGORY_PALETTE as FOLDER_COLORS };
 
+function incompleteSubtaskOccIds(subtasks: { occurrenceId: string; completed: boolean; deletedAt?: string | null }[]): Set<string> {
+  const out = new Set<string>();
+  for (const s of subtasks) {
+    if (s.deletedAt) continue;
+    if (!s.completed) out.add(s.occurrenceId);
+  }
+  return out;
+}
+
 /**
  * Rejects assignment into an archived folder unless the task is already there.
  * Returns null when the task should be unassigned.
@@ -94,7 +103,9 @@ export class FolderService {
     const folders = await repos.folders.list();
     const tasks = await repos.tasks.list({ deleted_at: null });
     const occs = await repos.occurrences.list();
-    const cards = folders.map((folder) => this.toCard(folder, tasks, occs, today));
+    const subtasks = await repos.subtasks.list({ deleted_at: null });
+    const incompleteByOcc = incompleteSubtaskOccIds(subtasks);
+    const cards = folders.map((folder) => this.toCard(folder, tasks, occs, today, incompleteByOcc));
     return presentFolders(cards, opts);
   }
 
@@ -106,16 +117,29 @@ export class FolderService {
     const tasks = await repos.tasks.list({ folder_id: id, deleted_at: null });
     const occs = [];
     for (const task of tasks) occs.push(...(await repos.occurrences.list({ task_id: task.id })));
-    return this.toCard(folder, tasks, occs, today);
+    const subtasks = await repos.subtasks.listActiveForOccurrences(occs.map((o) => o.id));
+    return this.toCard(folder, tasks, occs, today, incompleteSubtaskOccIds(subtasks));
   }
 
-  private toCard(folder: Folder, tasks: Task[], occs: { taskId: string; status: ProgressSource['status']; date: DateKey }[], today: DateKey): FolderCard {
+  private toCard(
+    folder: Folder,
+    tasks: Task[],
+    occs: { id?: string; taskId: string; status: ProgressSource['status']; date: DateKey }[],
+    today: DateKey,
+    incompleteSubtaskOccs: ReadonlySet<string> = new Set(),
+  ): FolderCard {
     const mine = tasks.filter((t) => t.folderId === folder.id && !t.deletedAt);
     const sources: ProgressSource[] = [];
+    const countedOccIds: string[] = [];
     for (const task of mine) {
       for (const o of occs) {
         if (o.taskId !== task.id) continue;
         sources.push({ taskId: task.id, kind: task.kind, recurring: !!task.recurringRuleId, status: o.status, date: o.date });
+        if (task.kind === 'task' && o.id && o.status !== 'cancelled') {
+          if (task.recurringRuleId && o.date > today) continue;
+          if (!task.recurringRuleId && o.status !== 'pending' && o.status !== 'completed') continue;
+          countedOccIds.push(o.id);
+        }
       }
     }
     const openTaskIds = new Set<string>();
@@ -127,12 +151,16 @@ export class FolderService {
       if (task.kind !== 'task' || task.priorityExplicit === false || !openTaskIds.has(task.id)) continue;
       explicitIncomplete.push(task.priority);
     }
+    const progress = computeFolderProgress(sources, today);
+    const subsClear = countedOccIds.every((id) => !incompleteSubtaskOccs.has(id));
+    const allWorkComplete = progress.total > 0 && progress.percent === 100 && progress.pending === 0 && progress.overdue === 0 && subsClear;
     return {
       ...folder,
-      progress: computeFolderProgress(sources, today),
+      progress,
       target: folderTargetStatus(folder.targetDate, today),
       taskCount: mine.length,
       effectivePriority: effectiveFolderPriority(folder.priority, explicitIncomplete),
+      allWorkComplete,
     };
   }
 

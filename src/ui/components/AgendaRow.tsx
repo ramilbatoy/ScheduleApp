@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { formatDateKey, formatDeadline, formatTime, todayKey } from '@/domain/dates';
 import type { Agenda } from '@/domain/models';
 import { agendaPriority, displayTitle, formatOverdueLabels, isOverdue, overdueTimeline } from '@/domain/services/agendaService';
+import { agendaAppearsCompleted } from '@/domain/services/subtaskService';
 import { useAppStore } from '@/state/appStore';
 
 import { useAction, useTheme } from '../hooks';
@@ -21,7 +22,7 @@ export function ItemBadges({
   hideFolder,
   /** Compact nested rows: keep urgency/priority; drop lower-priority chrome. */
   compact = false,
-  /** Tasks and Events lists: a completed row shows Completed instead of priority. */
+  /** Completed look: badge instead of Overdue/Past deadline (parent done or all subtasks done). */
   asCompleted = false,
 }: {
   a: Agenda;
@@ -42,7 +43,7 @@ export function ItemBadges({
   const timeline = overdue ? overdueTimeline(a, today, now) : null;
   const overdueLabels = timeline ? formatOverdueLabels(timeline, today) : null;
   const deadlinePassed = !!a.task.deadlineAt && new Date(a.task.deadlineAt) < now && o.status === 'pending';
-  if (asCompleted && o.status === 'completed') {
+  if (asCompleted) {
     const grey = p.scheme === 'dark' ? '#C5C8D6' : '#5C6378';
     const greyBg = p.scheme === 'dark' ? '#3A4158' : '#E4E6EE';
     return (
@@ -110,7 +111,10 @@ export function AgendaRow({
   compact = false,
   /** Inside a folder card or folder detail — do not repeat the folder name. */
   hideFolder = false,
-  /** Tasks / Events pages: grey card and a Completed badge. */
+  /**
+   * Prefer grey Completed styling when the occurrence is done.
+   * All-subtasks-complete also forces Completed (and clears Overdue) everywhere.
+   */
   completedTone = false,
 }: {
   a: Agenda;
@@ -125,6 +129,7 @@ export function AgendaRow({
   const run = useAction();
   const o = a.occurrence;
   const done = o.status === 'completed';
+  const appearCompleted = agendaAppearsCompleted(a);
   const title = displayTitle(a);
   const time = o.startTime ? `${formatTime(o.startTime)}${o.endTime ? ` – ${formatTime(o.endTime)}` : ''}` : a.task.allDay ? 'All day' : null;
   const accent = a.task.kind === 'event' ? (a.category?.color ?? p.primary) : p.priority[agendaPriority(a)];
@@ -139,7 +144,7 @@ export function AgendaRow({
         styles.row,
         styles.mainTask,
         {
-          backgroundColor: done && completedTone ? completedGrey : p.surface,
+          backgroundColor: appearCompleted ? completedGrey : p.surface,
           borderColor: hasSubtasks ? accent : p.border,
           borderLeftColor: accent,
           minWidth: 0,
@@ -153,15 +158,15 @@ export function AgendaRow({
           <Pressable
             testID={testID ? `${testID}-toggle` : undefined}
             accessibilityRole="checkbox"
-            accessibilityState={{ checked: done }}
-            accessibilityLabel={done ? `Mark ${title} not completed` : `Mark ${title} completed`}
+            accessibilityState={{ checked: appearCompleted }}
+            accessibilityLabel={appearCompleted ? `Mark ${title} not completed` : `Mark ${title} completed`}
             hitSlop={8}
             onPress={() => run((s) => s.tasks.toggleComplete(o.id), done ? 'Marked as not completed' : 'Completed')}
             style={{ width: checkW, alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons
-              name={done ? 'checkmark-circle' : a.task.kind === 'event' ? 'ellipse-outline' : 'radio-button-off'}
+              name={appearCompleted ? 'checkmark-circle' : a.task.kind === 'event' ? 'ellipse-outline' : 'radio-button-off'}
               size={compact ? 22 : 26}
-              color={done ? p.success : p.textSecondary}
+              color={appearCompleted ? p.success : p.textSecondary}
             />
           </Pressable>
           <Pressable
@@ -170,7 +175,7 @@ export function AgendaRow({
             // A folder chip inside this row is its own <button>. Omit the button role then so
             // RN-web renders a <div> (still pressable) instead of nesting buttons.
             accessibilityRole={a.folder && !compact ? undefined : 'button'}
-            accessibilityLabel={`${title}${done ? ', completed' : ''}`}
+            accessibilityLabel={`${title}${appearCompleted ? ', completed' : ''}`}
             style={({ pressed }) => [
               {
                 flex: 1,
@@ -186,8 +191,8 @@ export function AgendaRow({
               <AppText
                 variant={compact ? 'label' : 'heading'}
                 numberOfLines={2}
-                style={[{ flex: 1, minWidth: 0 }, done && { textDecorationLine: 'line-through' }]}
-                color={done ? p.textSecondary : p.text}>
+                style={[{ flex: 1, minWidth: 0 }, appearCompleted && { textDecorationLine: 'line-through' }]}
+                color={appearCompleted ? p.textSecondary : p.text}>
                 {title}
               </AppText>
             </View>
@@ -197,7 +202,7 @@ export function AgendaRow({
               </AppText>
             ) : null}
             {!compact ? <SubtaskProgressBadge nodes={a.subtasks} /> : null}
-            <ItemBadges a={a} showDate={showDate} hideFolder={hideFolder || compact} compact={compact} asCompleted={completedTone} />
+            <ItemBadges a={a} showDate={showDate} hideFolder={hideFolder || compact} compact={compact} asCompleted={appearCompleted} />
           </Pressable>
           {hasSubtasks ? (
             <Pressable

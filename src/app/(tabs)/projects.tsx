@@ -173,7 +173,7 @@ function ProjectsScreenReady() {
           {shown.data?.map((card, index) => {
             const due = targetLabel(card);
             const open = () => router.push({ pathname: '/folder/[id]', params: { id: card.id } });
-            const completed = card.status === 'completed';
+            const completed = card.status === 'completed' || !!card.allWorkComplete;
             const summary = `${card.progress.completed}/${card.progress.total || 0} completed · ${card.progress.percent}%${
               card.progress.pending ? ` · ${card.progress.pending} to-do` : ''
             }${card.progress.overdue ? ` · ${card.progress.overdue} overdue` : ''}`;
@@ -209,7 +209,8 @@ function ProjectsScreenReady() {
                         priorityColor={isNamedPriority(card.effectivePriority) ? p.priority[card.effectivePriority] : p.textSecondary}
                         targetText={showGrid ? due : null}
                         targetUrgent={!!(card.target.overdue && card.progress.percent < 100)}
-                        statusLabel={card.status !== 'active' ? FOLDER_STATUS_LABEL[card.status] : null}
+                        statusLabel={card.status === 'archived' ? FOLDER_STATUS_LABEL.archived : null}
+                        showCompleted={completed}
                         compact={compact}
                         titleLines={2}
                         ink={paint.ink}

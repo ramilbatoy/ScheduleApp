@@ -15,15 +15,17 @@ type Props = {
   includeArchivedId?: string | null;
   /** Shown after “None” — opens create-folder flow in the parent. */
   onAddNewFolder?: () => void;
+  /** Icon-only trigger (Quick Add). Accessibility label still names the folder. */
+  iconOnly?: boolean;
   testID?: string;
 };
 
 /**
  * Searchable folder picker for task/event forms.
- * Trigger looks like "Folder: Name ▼". Selecting an option closes the sheet and
- * does not submit the surrounding form (Pressable, not a submit control).
+ * Trigger looks like "Folder: Name ▼" unless `iconOnly`. Selecting an option closes
+ * the sheet and does not submit the surrounding form (Pressable, not a submit control).
  */
-export function FolderSelectDropdown({ folders, value, onChange, includeArchivedId, onAddNewFolder, testID = 'folder-select' }: Props) {
+export function FolderSelectDropdown({ folders, value, onChange, includeArchivedId, onAddNewFolder, iconOnly, testID = 'folder-select' }: Props) {
   const p = useTheme();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -55,7 +57,10 @@ export function FolderSelectDropdown({ folders, value, onChange, includeArchived
         accessibilityLabel={selected ? `Folder: ${selected.name}` : 'Folder: None'}
         accessibilityState={{ expanded: open }}
         onPress={() => setOpen(true)}
-        style={[styles.trigger, { backgroundColor: p.surface, borderColor: p.border }]}>
+        style={[
+          iconOnly ? styles.iconTrigger : styles.trigger,
+          { backgroundColor: p.surface, borderColor: p.border },
+        ]}>
         {selected ? (
           <View style={[styles.swatch, { backgroundColor: `${selected.color}22` }]}>
             <Icon name={selected.icon as IconName} size={16} color={selected.color} />
@@ -63,10 +68,14 @@ export function FolderSelectDropdown({ folders, value, onChange, includeArchived
         ) : (
           <Icon name="folder-outline" size={18} color={p.textSecondary} />
         )}
-        <AppText style={{ flex: 1 }} numberOfLines={1} color={selected ? p.text : p.textSecondary}>
-          Folder: {selected ? (selected.status === 'archived' ? `${selected.name} (archived)` : selected.name) : 'None'}
-        </AppText>
-        <Icon name="chevron-down" size={18} color={p.textSecondary} />
+        {iconOnly ? null : (
+          <>
+            <AppText style={{ flex: 1 }} numberOfLines={1} color={selected ? p.text : p.textSecondary}>
+              Folder: {selected ? (selected.status === 'archived' ? `${selected.name} (archived)` : selected.name) : 'None'}
+            </AppText>
+            <Icon name="chevron-down" size={18} color={p.textSecondary} />
+          </>
+        )}
       </Pressable>
 
       <Modal transparent visible={open} animationType="fade" onRequestClose={() => setOpen(false)}>
@@ -200,6 +209,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
+  },
+  iconTrigger: {
+    width: 48,
+    height: 48,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   searchWrap: { justifyContent: 'center' },
   searchIcon: { position: 'absolute', left: 12, zIndex: 1 },

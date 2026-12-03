@@ -17,6 +17,8 @@ type Props = {
   onChange: (next: { priority: Priority; priorityExplicit: boolean }) => void;
   /** Hide the helper caption under the trigger (Quick Add compact row). */
   compact?: boolean;
+  /** Icon-only trigger (Quick Add). Accessibility label still names the priority. */
+  iconOnly?: boolean;
   testID?: string;
 };
 
@@ -31,6 +33,7 @@ export function PrioritySelectDropdown({
   folderPriority,
   onChange,
   compact,
+  iconOnly,
   testID = 'priority-select',
 }: Props) {
   const p = useTheme();
@@ -54,12 +57,19 @@ export function PrioritySelectDropdown({
         accessibilityLabel={inheriting ? `Priority: ${PRIORITY_LABEL[effective]} Auto` : `Priority: ${PRIORITY_LABEL[effective]}`}
         accessibilityState={{ expanded: open }}
         onPress={() => setOpen(true)}
-        style={[styles.trigger, { backgroundColor: p.surface, borderColor: p.border }]}>
+        style={[
+          iconOnly ? styles.iconTrigger : styles.trigger,
+          { backgroundColor: p.surface, borderColor: p.border },
+        ]}>
         <Icon name="flag" size={18} color={p.priority[effective]} />
-        <AppText style={{ flex: 1 }} numberOfLines={1} color={p.text}>
-          {triggerLabel}
-        </AppText>
-        <Icon name="chevron-down" size={18} color={p.textSecondary} />
+        {iconOnly ? null : (
+          <>
+            <AppText style={{ flex: 1 }} numberOfLines={1} color={p.text}>
+              {triggerLabel}
+            </AppText>
+            <Icon name="chevron-down" size={18} color={p.textSecondary} />
+          </>
+        )}
       </Pressable>
       {!compact ? (
         inheriting ? (
@@ -129,6 +139,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
+  },
+  iconTrigger: {
+    width: 48,
+    height: 48,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   option: {
     minHeight: 48,

@@ -46,6 +46,8 @@ export type FolderCardChromeProps = {
   headerAccessibilityLabel?: string;
   headerExpanded?: boolean;
   trailing?: ReactNode;
+  /** Upper-right Completed label when every task and subtask in the folder is done. */
+  showCompleted?: boolean;
   children?: ReactNode;
 };
 
@@ -77,10 +79,20 @@ export function FolderCardChrome({
   headerAccessibilityLabel,
   headerExpanded,
   trailing,
+  showCompleted = false,
   children,
 }: FolderCardChromeProps) {
   const p = useTheme();
   const chrome = folderChrome(p.scheme);
+  const completedBadge = showCompleted ? (
+    <AppText
+      variant="caption"
+      color={p.success}
+      testID={testID ? `${testID}-completed` : undefined}
+      style={{ flexShrink: 0, fontWeight: '600' }}>
+      Completed
+    </AppText>
+  ) : null;
   const iconBox = compact ? 32 : 40;
   const barH = compact ? 4 : 6;
   const gap = compact ? spacing.xs : spacing.sm;
@@ -226,27 +238,37 @@ export function FolderCardChrome({
             testID={testID ? `${testID}-toggle` : undefined}
             style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
             {titleBlock}
+            {completedBadge}
             {trailing}
           </Pressable>
         ) : (
           <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
             {titleBlock}
+            {!splitOpenAndExpand ? completedBadge : null}
             {!splitOpenAndExpand ? trailing : null}
           </View>
         )}
-        {splitOpenAndExpand && trailing ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={expandState}
-            accessibilityLabel={headerAccessibilityLabel ?? `${name} expand`}
-            onPress={onPressHeader}
-            testID={testID ? `${testID}-toggle` : undefined}
-            hitSlop={4}
-            style={{ flexShrink: 0 }}>
+        {splitOpenAndExpand && (completedBadge || trailing) ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flexShrink: 0 }}>
+            {completedBadge}
+            {trailing ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={expandState}
+                accessibilityLabel={headerAccessibilityLabel ?? `${name} expand`}
+                onPress={onPressHeader}
+                testID={testID ? `${testID}-toggle` : undefined}
+                hitSlop={4}
+                style={{ flexShrink: 0 }}>
+                {trailing}
+              </Pressable>
+            ) : null}
+          </View>
+        ) : titleOpens && (completedBadge || trailing) ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flexShrink: 0 }}>
+            {completedBadge}
             {trailing}
-          </Pressable>
-        ) : titleOpens && trailing ? (
-          <View style={{ flexShrink: 0 }}>{trailing}</View>
+          </View>
         ) : null}
       </View>
       {/* Row 2: progress + meta — expand when split; open-only leaves summary static */}

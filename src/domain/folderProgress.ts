@@ -118,6 +118,11 @@ export interface FolderCard extends Folder {
   taskCount: number;
   /** Derived for display and priority sort. `priority` stays the saved value. */
   effectivePriority: FolderPriority;
+  /**
+   * True when there is counted work and every task occurrence (plus every active
+   * subtask on those occurrences) is completed. Used for the upper-right Completed badge.
+   */
+  allWorkComplete?: boolean;
 }
 
 export type FolderListFilter = 'all' | 'active' | 'overdue' | 'completed' | 'archived';

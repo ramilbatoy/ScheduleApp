@@ -52,9 +52,9 @@ describe('formatDayTitle', () => {
 });
 
 describe('formatWeekTitle', () => {
-  it('uses the full month name', () => {
-    expect(formatWeekTitle('2026-12-01', '2026-12-07')).toBe('December 1 – 7');
-    expect(formatWeekTitle('2026-11-30', '2026-12-06')).toBe('November 30 – December 6');
+  it('uses short month names and a hyphen', () => {
+    expect(formatWeekTitle('2026-12-01', '2026-12-07')).toBe('Dec 1 - 7');
+    expect(formatWeekTitle('2026-11-30', '2026-12-06')).toBe('Nov 30 - Dec 6');
   });
 });
 

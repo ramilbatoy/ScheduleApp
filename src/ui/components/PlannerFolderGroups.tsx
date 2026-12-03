@@ -6,6 +6,7 @@ import { formatDateKey } from '@/domain/dates';
 import { folderTargetStatus } from '@/domain/folderProgress';
 import { isNamedPriority, type Agenda, type DateKey, type Folder, type FolderPriority } from '@/domain/models';
 import type { DayFolderGroups, PlannerFolderGroup, RangeSummary, WeekFolderGroup, WeekFolderGroups } from '@/domain/plannerGroups';
+import { agendasAllAppearCompleted } from '@/domain/services/subtaskService';
 import { useSettings } from '@/state/appStore';
 import { folderCardPaint } from '@/ui/folderCardPaint';
 import { useFolderGridColumns } from '@/ui/hooks/useFolderGridColumns';
@@ -39,6 +40,7 @@ function FolderGroupCard({
   rangeLabel,
   range,
   overall,
+  tasks,
   testID,
   stretch = false,
   compact = false,
@@ -50,6 +52,7 @@ function FolderGroupCard({
   rangeLabel: string;
   range: RangeSummary;
   overall: PlannerFolderGroup['overall'];
+  tasks: Agenda[];
   testID: string;
   stretch?: boolean;
   compact?: boolean;
@@ -63,14 +66,15 @@ function FolderGroupCard({
   const target = targetPhrase(folder, today);
   const pct = range.scheduled > 0 ? Math.round((range.completed / range.scheduled) * 100) : (overall?.percent ?? 0);
   const toggle = () => setOpen((v) => !v);
-  const statusLabel = folder.status === 'completed' ? 'Completed' : folder.status === 'archived' ? 'Archived' : null;
+  const allDone = agendasAllAppearCompleted(tasks);
+  const statusLabel = folder.status === 'archived' ? 'Archived' : null;
   const pending = range.pending ? ` · ${range.pending} pending` : '';
   const overdue = range.overdue ? ` · ${range.overdue} overdue` : '';
   const overallBit = overall ? ` · Overall ${overall.completed}/${overall.total}` : '';
   const summary = `${rangeLabel} ${range.completed}/${range.scheduled} completed · ${pct}%${pending}${overdue}${overallBit}`;
   const shown = effectivePriority ?? folder.priority;
   const named = isNamedPriority(shown);
-  const paint = folderCardPaint(folder.status === 'completed');
+  const paint = folderCardPaint(folder.status === 'completed' || allDone);
 
   return (
     <FolderShell testID={testID} stretch={stretch}>
@@ -88,6 +92,7 @@ function FolderGroupCard({
         targetText={target}
         targetUrgent={!!target?.includes('overdue')}
         statusLabel={statusLabel}
+        showCompleted={allDone || folder.status === 'completed'}
         compact={compact}
         titleLines={2}
         testID={testID}
@@ -185,6 +190,7 @@ export function PlannerDayGroups({
               rangeLabel={rangeLabel}
               range={group.range}
               overall={group.overall}
+              tasks={group.tasks}
               compact={compact}
               effectivePriority={effectiveOf?.(group.folder) ?? group.folder.priority}
               testID={`${testID}-folder-${group.folder.id}`}>
@@ -295,6 +301,7 @@ export function PlannerWeekGroups({
               rangeLabel="This week"
               range={group.range}
               overall={group.overall}
+              tasks={group.days.flatMap((d) => d.tasks)}
               stretch={grid && columns > 1}
               compact={compact}
               effectivePriority={effectiveOf?.(group.folder) ?? group.folder.priority}

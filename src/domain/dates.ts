@@ -116,10 +116,10 @@ export function formatDayTitle(date: DateKey): string {
   return `${format(d, 'MMM d')} - ${WEEKDAY_ABBR[d.getDay()]}`;
 }
 
-/** Week heading with a full month name (December, not Dec). */
+/** Week heading with short months: "Dec 1 - 7" / "Nov 30 - Dec 6". */
 export function formatWeekTitle(start: DateKey, end: DateKey): string {
-  if (start.slice(0, 7) === end.slice(0, 7)) return `${formatDateKey(start, 'MMMM d')} – ${formatDateKey(end, 'd')}`;
-  return `${formatDateKey(start, 'MMMM d')} – ${formatDateKey(end, 'MMMM d')}`;
+  if (start.slice(0, 7) === end.slice(0, 7)) return `${formatDateKey(start, 'MMM d')} - ${formatDateKey(end, 'd')}`;
+  return `${formatDateKey(start, 'MMM d')} - ${formatDateKey(end, 'MMM d')}`;
 }
 
 /**
