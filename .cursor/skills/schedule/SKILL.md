@@ -92,11 +92,11 @@ Use this skill for **any** work on `ramilbatoy/ScheduleApp` (display name NeoPla
 - Subtask optional `deadline_at` (schema v4); rides with carry-forward on the occurrence
 - Android button/chip/segment labels: `includeFontPadding: false` + vertical padding; EmptyState labels use `flexShrink: 0` + `textBreakStrategy: simple` (Phase 5 clipping fix)
 - Web: never nest `<button>` (Pressable / Paper `accessibilityRole="button"`). Outer cards that wrap chips use non-button parents
-- Sideload APKs: same `com.dayplanner.app` + debug keystore for upgrade path; versioned `Finalinstall/<ver>/NeoPlanner-<ver>-release.apk` from **1.3.1** (earlier builds keep `NeoOrganizer-` filenames). Latest built: **1.4.1** (versionCode 9) at `Finalinstall/1.4.1/NeoPlanner-1.4.1-release.apk`
+- Sideload APKs: same `com.dayplanner.app` + debug keystore for upgrade path; versioned `Finalinstall/<ver>/NeoPlanner-<ver>-release.apk` from **1.3.1** (earlier builds keep `NeoOrganizer-` filenames). Latest built: **1.4.2** (versionCode 10) at `Finalinstall/1.4.2/NeoPlanner-1.4.2-release.apk`
 
 ## Accomplishments (keep current)
 
-**Last skill refresh:** 2026-12-04 Asia/Manila — `main` through merged **#47** (folder/Day/search/filter polish). Completed states + title abbreviate is **open** as https://github.com/ramilbatoy/ScheduleApp/pull/48 (`cursor/completed-states-title-abbrev-b0a5`). Week `Nov 30 - Dec 6`; Month day `Fri, Dec 4`; folder/task Completed when all work (incl. subtasks) is done; quick-add Folder/Priority/Repeat icon-only. APK stays **1.4.1** / versionCode 9. Schema stays v5. Always read this skill before any future ScheduleApp prompt.  
+**Last skill refresh:** 2026-12-04 Asia/Manila — `main` through merged **#48** (Completed states + title abbreviate). NeoPlanner **1.4.2** / versionCode **10** sideload APK at `Finalinstall/1.4.2/NeoPlanner-1.4.2-release.apk` (same package `com.dayplanner.app` + debug keystore SHA-1 as 1.4.1). Schema stays v5; `schedule.db` migrates forward only. Always read this skill before any future ScheduleApp prompt.  
 Update this section whenever a phase finishes, a PR merges, or acceptance status changes. Date entries in Asia/Manila.
 
 ### Done
@@ -149,13 +149,14 @@ Update this section whenever a phase finishes, a PR merges, or acceptance status
 | Classic folder shell | Merged (2026-11-30 Asia/Manila) | https://github.com/ramilbatoy/ScheduleApp/pull/44 — from `origin/main`. Folder chrome follows Settings light/dark (light card `#EEF0FF`, tab `#DAD9FF`, icon `#4F46E5`, title `#171B2D`; dark card `#222A44`, tab `#3A4274`, icon `#A5A6FF`, title `#EEF0FF`). No accordion. Priority and carried-over colors stay independent. **258** tests. Report: `/cursor/stores/self/docs/folder-search-day-week.md` |
 | NeoPlanner 1.4.1 upgrade APK | Merged (2026-12-01 Asia/Manila) | https://github.com/ramilbatoy/ScheduleApp/pull/45 — `versionName` 1.4.1 / `versionCode` 9; same package `com.dayplanner.app` + debug keystore SHA-1 `5E:8F:16:06:…:F6:25` (matches 1.4 and 1.3.3). Android APK: `~/Desktop/git/ScheduleApp/Finalinstall/1.4.1/NeoPlanner-1.4.1-release.apk`. Schema stays v5; `schedule.db` is only opened. Report: `/cursor/stores/self/docs/neoplanner-1.4.1-build-report.md` |
 | Folder, Day, search, and filter polish | Merged to main (2026-12-03 Asia/Manila) | https://github.com/ramilbatoy/ScheduleApp/pull/47 — branch `cursor/folder-day-search-filter-1093`. Subtasks start collapsed in their own bordered boxes (completed ones grey only). Folder **Quick edit** is the short sheet; **Full edit** opens `/item/edit?…` with Repeat (folder pre-filled). Back is the header `<` upper right. Advance priority is a lavender pill; folder rows hide the folder chip. Overdue/task/folder meta wraps 2–3 lines (no clip at 320). Day title `Dec 3 - Thurs`. Day/Week drop match counts; empty copy sits lower mid-center. Search caption `Search results: N` and outside click closes. Filter sheet shows `Filter result: N` plus Clear Filter. Statistics tile **Carries Over**. Item-detail info rows are 14px caption rows. Tasks/Events completed rows are grey and say Completed. APK stays 1.4.1 / versionCode 9. **258** tests. Report: `/cursor/stores/self/docs/folder-day-search-filter-polish.md` |
-| Completed states + title abbreviate | Open (2026-12-04 Asia/Manila) | https://github.com/ramilbatoy/ScheduleApp/pull/48 — branch `cursor/completed-states-title-abbrev-b0a5`. Week `Nov 30 - Dec 6`; Month selected day `Fri, Dec 4`. Folder cards show upper-right **Completed** when every task and subtask is done (`allWorkComplete` / `agendasAllAppearCompleted`). Agenda rows show Completed (not Overdue/Past deadline), grey background, and check when all subtasks are done; a new incomplete subtask clears that look. Quick-add Folder, Priority, and Repeat are icon-only (Repeat opens Never/Daily/…). No APK bump (stays 1.4.1 / versionCode 9). **262** tests. Report: `/cursor/stores/self/docs/completed-states-title-abbreviate.md` |
+| Completed states + title abbreviate | Merged to main (2026-12-04 Asia/Manila) | https://github.com/ramilbatoy/ScheduleApp/pull/48 — branch `cursor/completed-states-title-abbrev-b0a5`. Week `Nov 30 - Dec 6`; Month selected day `Fri, Dec 4`. Folder cards show upper-right **Completed** when every task and subtask is done (`allWorkComplete` / `agendasAllAppearCompleted`). Agenda rows show Completed (not Overdue/Past deadline), grey background, and check when all subtasks are done; a new incomplete subtask clears that look. Quick-add Folder, Priority, and Repeat are icon-only (Repeat opens Never/Daily/…). No APK bump in that PR (stayed 1.4.1 / versionCode 9 until 1.4.2). **262** tests. Report: `/cursor/stores/self/docs/completed-states-title-abbreviate.md` |
+| NeoPlanner 1.4.2 upgrade APK | Open (2026-12-04 Asia/Manila) | Branch `cursor/neoplanner-1.4.2-d244` from `origin/main` (includes #48). `versionName` 1.4.2 / `versionCode` 10; same package `com.dayplanner.app` + debug keystore SHA-1 `5E:8F:16:06:…:F6:25` (matches 1.4.1). Android APK: `~/Desktop/git/ScheduleApp/Finalinstall/1.4.2/NeoPlanner-1.4.2-release.apk`. Schema stays v5; `schedule.db` is only opened and migrated forward. Report: `/cursor/stores/self/docs/neoplanner-1.4.2-build-report.md` |
 
 ### In progress / remaining
 
 | Item | Status | Notes |
 | --- | --- | --- |
-| Device re-verify | Optional | Physical phone smoke: install-over Finalinstall 1.4.1 APK (data keep from 1.0–1.4), alarms, clipping |
+| Device re-verify | Optional | Physical phone smoke: install-over Finalinstall 1.4.2 APK (data keep from 1.0–1.4.1), alarms, clipping |
 | iOS signed IPA | Blocked | Needs Apple Developer team / certificates; see `Finalinstall/1.2.0/ios/README.md` |
 | Production signing | Optional | Replace debug-keystore release with Play/EAS credentials when publishing |
 | Project templates | Optional | Spec mentioned Website Launch / etc.; not required for core folders |
@@ -198,7 +199,7 @@ Update this section whenever a phase finishes, a PR merges, or acceptance status
 ## How to work
 
 0. **Always** open this skill (and any other relevant Project skills) before planning or coding a change; treat skill rules as binding for this thread.
-1. Branch from updated `main` (through **#47**; NeoPlanner **1.4.1**; #43 not continued; #29 superseded). Prefer the Mac local checkout for all new work.
+1. Branch from updated `main` (through **#48**; NeoPlanner **1.4.2**; #43 not continued; #29 superseded). Prefer the Mac local checkout for all new work.
 2. Keep domain services pure of UI; add tests on **both** SQLite and IndexedDB drivers for storage-touching logic.
 3. Run `npm test` and `npm run typecheck` before declaring a slice done. Avoid nested web buttons.
 4. After each completed phase or merged PR: **update Accomplishments above** and `project-context.md`.
@@ -219,7 +220,8 @@ cd android && ./gradlew assembleDebug assembleRelease
 
 APK / iOS artifacts:  
 - Sideload Android (preferred, versioned): `~/Desktop/git/ScheduleApp/Finalinstall/<version>/NeoPlanner-<version>-release.apk` (from 1.3.1)  
-  - `…/Finalinstall/1.4.1/NeoPlanner-1.4.1-release.apk` (current; versionName 1.4.1, versionCode 9)  
+  - `…/Finalinstall/1.4.2/NeoPlanner-1.4.2-release.apk` (current; versionName 1.4.2, versionCode 10)  
+  - `…/Finalinstall/1.4.1/NeoPlanner-1.4.1-release.apk` (versionName 1.4.1, versionCode 9)  
   - `…/Finalinstall/1.4/NeoPlanner-1.4-release.apk` (versionName 1.4.0, versionCode 8)  
   - `…/Finalinstall/1.3.3/NeoPlanner-1.3.3-release.apk` (versionCode 7)  
   - `…/Finalinstall/1.3.2/NeoPlanner-1.3.2-release.apk`  

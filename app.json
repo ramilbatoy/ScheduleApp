@@ -2,14 +2,14 @@
   "expo": {
     "name": "NeoPlanner",
     "slug": "dayplanner",
-    "version": "1.4.1",
+    "version": "1.4.2",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "dayplanner",
     "userInterfaceStyle": "automatic",
     "android": {
       "package": "com.dayplanner.app",
-      "versionCode": 9,
+      "versionCode": 10,
       "adaptiveIcon": {
         "backgroundColor": "#CFD6E1",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -26,7 +26,7 @@
     },
     "ios": {
       "bundleIdentifier": "com.dayplanner.app",
-      "buildNumber": "9",
+      "buildNumber": "10",
       "supportsTablet": true
     },
     "web": {
