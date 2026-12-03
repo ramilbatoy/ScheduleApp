@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { folderChrome } from '@/ui/folderCardPaint';
 import { radius, spacing } from '@/ui/theme';
@@ -104,21 +104,23 @@ export function FolderCardChrome({
   }
   const lavenderBg = p.scheme === 'dark' ? 'rgba(165, 166, 255, 0.2)' : '#E4E2FF';
   const lavenderFg = p.scheme === 'dark' ? '#C9CAFF' : '#5B56C4';
-  const metaLine = (m: { text: string; color: string; pill?: boolean }, key: string) =>
-    m.pill ? (
+  const metaLine = (m: { text: string; color: string; pill?: boolean }, key: string) => {
+    const long = m.text.length > 18 || /overdue|target/i.test(m.text);
+    return m.pill ? (
       <View
         key={key}
         testID={testID && m.text === priorityLabel ? `${testID}-priority` : undefined}
-        style={{ backgroundColor: lavenderBg, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, maxWidth: '100%', flexShrink: 1 }}>
-        <AppText variant="caption" color={lavenderFg} numberOfLines={3}>
+        style={[styles.metaPill, { backgroundColor: lavenderBg }, long ? styles.metaBlock : null]}>
+        <AppText variant="caption" color={lavenderFg} numberOfLines={3} style={styles.metaText}>
           {m.text}
         </AppText>
       </View>
     ) : (
-      <AppText key={key} variant="caption" color={m.color} numberOfLines={3} style={{ flexShrink: 1, maxWidth: '100%' }}>
+      <AppText key={key} variant="caption" color={m.color} numberOfLines={3} style={[styles.metaText, long ? styles.metaBlock : null]}>
         {m.text}
       </AppText>
     );
+  };
   const textColor = chrome.title;
   const mutedColor = chrome.muted;
 
@@ -151,30 +153,30 @@ export function FolderCardChrome({
     </View>
   );
   const summaryBlock = (
-    <View style={{ gap: spacing.xs, minWidth: 0 }} testID={testID ? `${testID}-summary` : undefined}>
+    <View style={{ gap: spacing.xs, minWidth: 0, width: '100%' }} testID={testID ? `${testID}-summary` : undefined}>
       {bar}
       {detail === 'simple' ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, minWidth: 0 }}>
-          <AppText variant="caption" numberOfLines={1} color={mutedColor} style={{ flex: 1, minWidth: 0 }} testID={testID ? `${testID}-todo` : undefined}>
+        <View style={styles.metaRow}>
+          <AppText variant="caption" numberOfLines={3} color={mutedColor} style={styles.metaText} testID={testID ? `${testID}-todo` : undefined}>
             {todoCount} To-do
           </AppText>
           {showPriority ? (
-            <AppText variant="caption" color={priorityColor} numberOfLines={3} style={{ flexShrink: 1, maxWidth: '46%' }} testID={testID ? `${testID}-priority` : undefined}>
+            <AppText variant="caption" color={priorityColor} numberOfLines={3} style={styles.metaText} testID={testID ? `${testID}-priority` : undefined}>
               {priorityLabel}
             </AppText>
           ) : null}
         </View>
       ) : (
         <>
-          <AppText variant="caption" numberOfLines={3} color={mutedColor} testID={testID ? `${testID}-range` : undefined}>
+          <AppText variant="caption" numberOfLines={3} color={mutedColor} style={styles.metaText} testID={testID ? `${testID}-range` : undefined}>
             {summary}
           </AppText>
           {metaInline ? (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm, minWidth: 0 }} testID={testID ? `${testID}-meta` : undefined}>
+            <View style={styles.metaRow} testID={testID ? `${testID}-meta` : undefined}>
               {inlineParts.map((m) => metaLine(m, `${m.text}-${m.color}`))}
             </View>
           ) : (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, minWidth: 0 }}>
+            <View style={styles.metaRow}>
               {metaParts.map((m) => metaLine(m, `${m.text}-${m.color}`))}
             </View>
           )}
@@ -254,7 +256,8 @@ export function FolderCardChrome({
           accessibilityState={expandState}
           accessibilityLabel={headerAccessibilityLabel ?? `${name} summary`}
           onPress={onPressHeader}
-          testID={testID ? `${testID}-summary-press` : undefined}>
+          testID={testID ? `${testID}-summary-press` : undefined}
+          style={styles.summaryPress}>
           {summaryBlock}
         </Pressable>
       ) : (
@@ -264,3 +267,11 @@ export function FolderCardChrome({
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  summaryPress: { minWidth: 0, width: '100%' },
+  metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: spacing.xs, width: '100%', minWidth: 0 },
+  metaText: { flexShrink: 1, maxWidth: '100%', minWidth: 0 },
+  metaBlock: { flexBasis: '100%', width: '100%', maxWidth: '100%' },
+  metaPill: { alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, maxWidth: '100%', minWidth: 0, flexShrink: 1 },
+});

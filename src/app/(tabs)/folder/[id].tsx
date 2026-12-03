@@ -87,7 +87,7 @@ export default function FolderDetailScreen() {
   const run = useAction();
   useSafeAndroidBack();
   const today = todayKey(services.clock);
-  const [editMode, setEditMode] = useState<null | 'quick' | 'full'>(null);
+  const [quickEditOpen, setQuickEditOpen] = useState(false);
   const [title, setTitle] = useState('');
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -231,14 +231,18 @@ export default function FolderDetailScreen() {
             </View>
             <IconButton testID="folder-options" icon="ellipsis-horizontal" label="Folder options" onPress={() => setOptionsOpen(true)} />
           </View>
-          <AppText variant="caption" muted>
+          <AppText variant="caption" muted numberOfLines={3} style={{ minWidth: 0 }}>
             {folder.progress.completed} completed · {folder.progress.pending} pending · {folder.progress.overdue} overdue · {folder.progress.percent}%
             {folder.progress.events ? ` · ${folder.progress.events} events` : ''}
           </AppText>
           <View style={{ height: 8, borderRadius: radius.sm, backgroundColor: p.surfaceVariant, overflow: 'hidden' }}>
             <View style={{ width: `${folder.progress.percent}%`, height: 8, backgroundColor: folder.color }} />
           </View>
-          {due ? <AppText color={folder.target.overdue && folder.progress.percent < 100 ? p.overdue : p.textSecondary}>{due}</AppText> : null}
+          {due ? (
+            <AppText numberOfLines={3} color={folder.target.overdue && folder.progress.percent < 100 ? p.overdue : p.textSecondary} style={{ minWidth: 0 }}>
+              {due}
+            </AppText>
+          ) : null}
           {isNamedPriority(shownPriority) ? (
             settings.folderDetailView === 'advance' ? (
               <View
@@ -394,7 +398,7 @@ export default function FolderDetailScreen() {
             tone="secondary"
             onPress={() => {
               setOptionsOpen(false);
-              setEditMode('quick');
+              setQuickEditOpen(true);
             }}
           />
           <Button
@@ -404,7 +408,7 @@ export default function FolderDetailScreen() {
             tone="secondary"
             onPress={() => {
               setOptionsOpen(false);
-              setEditMode('full');
+              router.push({ pathname: '/item/edit', params: { kind: 'task', date: today, folderId: folder.id } });
             }}
           />
           {folder.status === 'archived' ? (
@@ -467,10 +471,10 @@ export default function FolderDetailScreen() {
       </Sheet>
 
       <FolderForm
-        visible={editMode != null}
-        mode={editMode ?? 'full'}
+        visible={quickEditOpen}
+        mode="quick"
         folder={folder}
-        onClose={() => setEditMode(null)}
+        onClose={() => setQuickEditOpen(false)}
         onSaved={() => card.reload()}
       />
 

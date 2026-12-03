@@ -164,13 +164,13 @@ export function MonthTaskGrid({
                         style={[styles.taskChip, { backgroundColor: `${accent}22`, borderLeftColor: accent }]}>
                         <AppText
                           variant="caption"
-                          numberOfLines={1}
+                          numberOfLines={3}
                           color={done ? p.textSecondary : overdue ? p.overdue : p.text}
                           style={done ? { textDecorationLine: 'line-through', fontSize: 10, lineHeight: 13 } : { fontSize: 10, lineHeight: 13 }}>
                           {overdue && !done ? `Overdue · ${title}` : title}
                         </AppText>
                         {overdueLabels ? (
-                          <AppText variant="caption" numberOfLines={2} color={p.error} testID={`month-cell-overdue-${a.occurrence.id}`} style={{ fontSize: 9, lineHeight: 11 }}>
+                          <AppText variant="caption" numberOfLines={3} color={p.error} testID={`month-cell-overdue-${a.occurrence.id}`} style={{ fontSize: 9, lineHeight: 11 }}>
                             {overdueLabels.started}
                             {'\n'}
                             {overdueLabels.overdue}
@@ -199,6 +199,7 @@ const styles = StyleSheet.create({
   headCell: { flex: 1, alignItems: 'center', paddingVertical: 4 },
   cell: {
     flex: 1,
+    minWidth: 0,
     minHeight: 96,
     borderRadius: radius.sm,
     padding: 4,
@@ -211,6 +212,8 @@ const styles = StyleSheet.create({
     borderRadius: 3,
     paddingHorizontal: 3,
     paddingVertical: 1,
+    minWidth: 0,
+    maxWidth: '100%',
   },
   marker: {
     borderLeftWidth: 3,

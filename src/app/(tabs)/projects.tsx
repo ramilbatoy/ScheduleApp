@@ -150,7 +150,7 @@ function ProjectsScreenReady() {
           </View>
         </View>
         <View style={styles.overviewRow}>
-          <AppText variant="caption" muted style={{ flex: 1 }} testID="projects-overview">
+          <AppText variant="caption" muted numberOfLines={3} style={{ flex: 1, minWidth: 0 }} testID="projects-overview">
             {counts.active} active · {counts.overdue} overdue · {counts.completed} completed
           </AppText>
           {gridAllowed ? <ViewLayoutToggle testID="projects-layout" layout={layout} onChange={setLayout} /> : null}

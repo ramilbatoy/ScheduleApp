@@ -86,7 +86,7 @@ export function ItemBadges({
         />
       ) : null}
       {overdueLabels ? (
-        <View testID={`overdue-timeline-${o.id}`} style={styles.badges}>
+        <View testID={`overdue-timeline-${o.id}`} style={styles.overdueStack}>
           {!compact ? <Badge label={overdueLabels.started} color={p.textSecondary} background={p.surfaceVariant} icon="play-outline" /> : null}
           <Badge label={overdueLabels.overdue} color={p.overdue} background={p.errorSoft} icon="alert-circle" />
         </View>
@@ -192,7 +192,7 @@ export function AgendaRow({
               </AppText>
             </View>
             {time ? (
-              <AppText variant="caption" muted numberOfLines={1}>
+              <AppText variant="caption" muted numberOfLines={3}>
                 {time}
               </AppText>
             ) : null}
@@ -240,7 +240,9 @@ const styles = StyleSheet.create({
   /** Main tasks: thicker left edge so hierarchy reads before nested subtasks. */
   mainTask: { borderLeftWidth: 3 },
   accent: { width: 4 },
-  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 4, width: '100%', minWidth: 0 },
+  /** Full-width basis so overdue lines wrap below other chips instead of clipping beside them. */
+  overdueStack: { flexBasis: '100%', width: '100%', maxWidth: '100%', minWidth: 0, gap: 4, alignItems: 'stretch' },
   subtaskRail: {
     marginLeft: TOUCH,
     marginRight: spacing.md,

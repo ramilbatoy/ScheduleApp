@@ -62,7 +62,7 @@ export function AgendaSubtasks({ nodes, testID }: { nodes: SubtaskNode[]; testID
               {n.title}
             </AppText>
             {n.deadlineAt ? (
-              <AppText variant="caption" muted numberOfLines={1}>
+              <AppText variant="caption" muted numberOfLines={3}>
                 Due {formatDeadline(n.deadlineAt)}
               </AppText>
             ) : null}

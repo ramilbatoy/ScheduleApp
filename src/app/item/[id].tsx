@@ -37,12 +37,14 @@ type DetailAction = 'toggle' | 'edit' | 'reschedule' | 'move-today' | 'delete' |
 function InfoRow({ icon, label, value }: { icon: IconName; label: string; value: string }) {
   const p = useTheme();
   return (
-    <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start', paddingVertical: 1 }}>
-      <Icon name={icon} size={18} color={p.textSecondary} />
-      <AppText muted style={{ width: 96 }}>
+    <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center', paddingVertical: 0, minHeight: 14 }}>
+      <Icon name={icon} size={12} color={p.textSecondary} />
+      <AppText variant="caption" muted style={{ width: 64, lineHeight: 14 }} numberOfLines={1}>
         {label}
       </AppText>
-      <AppText style={{ flex: 1 }}>{value}</AppText>
+      <AppText variant="caption" style={{ flex: 1, lineHeight: 14, minWidth: 0 }} numberOfLines={2}>
+        {value}
+      </AppText>
     </View>
   );
 }
@@ -184,7 +186,7 @@ function ItemDetailBody() {
             />
           </View>
 
-          <Card>
+          <Card style={{ gap: 0, paddingVertical: 4, paddingHorizontal: spacing.md }}>
             <InfoRow
               icon="calendar-outline"
               label={d.task.kind === 'event' ? 'Date' : 'Assigned'}
