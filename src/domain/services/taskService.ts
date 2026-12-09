@@ -49,6 +49,10 @@ export interface ItemInput {
   reminderOffsetMinutes: number | null;
   deadlineReminderOffsetMinutes: number | null;
   recurrence: RecurrenceInput | null;
+  /** Optional place or meeting link. */
+  location?: string | null;
+  /** Optional attendees (emails / names). */
+  attendees?: string | null;
 }
 
 /** `occurrence`: only this instance. `future`: this and following. `series`: every instance. */
@@ -115,6 +119,8 @@ export function validateItemInput(input: ItemInput): ItemInput {
     endTime,
     folderId: input.folderId || null,
     priorityExplicit: input.priorityExplicit !== false,
+    location: (input.location ?? '').trim() || null,
+    attendees: (input.attendees ?? '').trim() || null,
   };
 }
 
@@ -174,6 +180,8 @@ export class TaskService {
         seriesId: null,
         reminderOffsetMinutes: input.reminderOffsetMinutes,
         deadlineReminderOffsetMinutes: input.deadlineReminderOffsetMinutes,
+        location: input.location ?? null,
+        attendees: input.attendees ?? null,
         createdAt: now,
         updatedAt: now,
         deletedAt: null,
@@ -225,10 +233,22 @@ export class TaskService {
       deadlineAt: task.deadlineAt,
       reminderOffsetMinutes: task.reminderOffsetMinutes,
       deadlineReminderOffsetMinutes: task.deadlineReminderOffsetMinutes,
+      location: task.location,
+      attendees: task.attendees,
       recurrence: rule
         ? { frequency: rule.frequency, interval: rule.interval, byWeekday: rule.byWeekday, byMonthday: rule.byMonthday, endDate: rule.endDate }
         : null,
     };
+  }
+
+  /** Clone this occurrence as a new independent item (no series link). */
+  async duplicate(occurrenceId: string): Promise<Occurrence> {
+    const values = await this.formValues(occurrenceId, 'occurrence');
+    return this.create({
+      ...values,
+      title: `${values.title} (copy)`,
+      recurrence: null,
+    });
   }
 
   /**
@@ -284,6 +304,8 @@ export class TaskService {
         deadlineAt: input.deadlineAt,
         reminderOffsetMinutes: input.reminderOffsetMinutes,
         deadlineReminderOffsetMinutes: input.deadlineReminderOffsetMinutes,
+        location: input.location ?? null,
+        attendees: input.attendees ?? null,
         updatedAt: now,
       };
 
@@ -384,6 +406,8 @@ export class TaskService {
       deadlineAt: input.deadlineAt,
       reminderOffsetMinutes: input.reminderOffsetMinutes,
       deadlineReminderOffsetMinutes: input.deadlineReminderOffsetMinutes,
+      location: input.location ?? null,
+      attendees: input.attendees ?? null,
       recurringRuleId: newRule.id,
       seriesId: task.seriesId ?? task.id,
       createdAt: now,

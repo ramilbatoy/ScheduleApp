@@ -133,6 +133,8 @@ export default function QuickAddScreen() {
         // Timed items (task or event) get the Settings default reminder offset so alarms schedule immediately.
         reminderOffsetMinutes,
         deadlineReminderOffsetMinutes: null,
+        location: null,
+        attendees: null,
         recurrence,
       });
       invalidate();

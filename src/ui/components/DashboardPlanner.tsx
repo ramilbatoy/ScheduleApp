@@ -11,13 +11,14 @@ import {
   projectOverdueOntoToday,
   type ListFilter,
 } from '@/domain/services/agendaService';
-import { groupDayByFolder, groupWeekByFolder } from '@/domain/plannerGroups';
+import { groupWeekByFolder } from '@/domain/plannerGroups';
 import { selectEmptyFoldersForTasks } from '@/domain/taskListFolders';
 import { AgendaFilterBar, useAgendaFilterState } from '@/ui/components/AgendaFilterBar';
 import { WeekDayStrip } from '@/ui/components/DateStrip';
 import { DatePickerModal } from '@/ui/components/Pickers';
 import { MonthTaskGrid } from '@/ui/components/MonthTaskGrid';
-import { PlannerDayGroups, PlannerWeekGroups } from '@/ui/components/PlannerFolderGroups';
+import { DayAgendaSections } from '@/ui/components/DayAgendaSections';
+import { PlannerWeekGroups } from '@/ui/components/PlannerFolderGroups';
 import { useWeekFilterState, WeekFilterBar } from '@/ui/components/WeekFilterBar';
 import { type ListLayout } from '@/ui/components/ViewLayoutToggle';
 import { AppText, Button, Card, ErrorState, IconButton, LoadingState } from '@/ui/components/primitives';
@@ -222,18 +223,11 @@ export function DashboardMonthView({
   const overdue = useQuery((s) => s.agenda.pendingOverdueBeforeToday(), []);
   const day = useQuery((s) => s.agenda.day(anchor), [anchor]);
   const filterCtl = useAgendaFilterState({ sort: 'date', status: 'all' });
-  const folderCtx = usePlannerFolderContext(today, {
-    text: filterCtl.state.text,
-    status: filterCtl.state.status,
-    hasPriority: !!filterCtl.state.priority,
-    hasCategory: !!filterCtl.state.categoryId,
-  });
   const now = services.clock.now();
   const filteredRange = range.data ? applyPlannerFilter(range.data, filterCtl.filter, today, now) : [];
   const overdueFiltered = applyPlannerFilter(overdue.data ?? [], filterCtl.filter, today, now);
   const itemsByDate = projectOverdueOntoToday(groupAgendaByDate(filteredRange), overdueFiltered, today);
   const filteredDay = day.data ? applyPlannerFilter(day.data, filterCtl.filter, today, now) : [];
-  const dayGroups = groupDayByFolder(filteredDay, { today, now, ...folderCtx });
 
   return (
     <View style={{ gap: spacing.md }} testID="dashboard-month">
@@ -293,23 +287,17 @@ export function DashboardMonthView({
       <AppText variant="heading">{formatDateKey(anchor, 'EEE, MMM d')}</AppText>
       {day.error ? <ErrorState message={day.error} onRetry={day.reload} /> : null}
       {!day.data && !day.error ? <LoadingState /> : null}
-      {day.data ? (
-        <PlannerDayGroups
-          groups={dayGroups}
-          today={today}
-          rangeLabel="This day"
-          testID="dash-month-groups"
-          emptyText={
-            filterCtl.state.text.trim() || filterCtl.filtersDirty
-              ? ''
-              : day.data.length
-                ? 'No matches for this day.'
-                : 'Nothing scheduled.'
-          }
-          showTaskDate={(a) => a.occurrence.date !== anchor}
-          hideUnassignedHeader
+      {day.data && filteredDay.length === 0 && !filterCtl.state.text.trim() && !filterCtl.filtersDirty ? (
+        <AppText muted testID="dash-month-empty">
+          {day.data.length ? 'No matches for this day.' : 'Nothing scheduled.'}
+        </AppText>
+      ) : null}
+      {day.data && filteredDay.length > 0 ? (
+        <DayAgendaSections
+          items={filteredDay}
           layout={listingLayout}
-          effectiveOf={(folder) => folderCtx.effective.get(folder.id) ?? folder.priority}
+          showDate={(a) => a.occurrence.date !== anchor}
+          testID="dash-month-sections"
         />
       ) : null}
       <DatePickerModal

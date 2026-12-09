@@ -70,6 +70,10 @@ export const SCHEMA: Record<string, TableDef> = {
       folder_id: t(true),
       /** 1 = user chose this priority; 0 = inherit the folder priority. Existing rows default to explicit. */
       priority_explicit: { type: 'integer', defaultValue: 1 },
+      /** Optional place or meeting link (events primarily). */
+      location: { type: 'text', nullable: true, defaultValue: null },
+      /** Optional attendees as a free-form string (emails / names). */
+      attendees: { type: 'text', nullable: true, defaultValue: null },
       created_at: t(),
       updated_at: t(),
       deleted_at: t(true),

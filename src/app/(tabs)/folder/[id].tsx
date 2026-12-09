@@ -136,6 +136,8 @@ export default function FolderDetailScreen() {
           deadlineAt: null,
           reminderOffsetMinutes: null,
           deadlineReminderOffsetMinutes: null,
+          location: null,
+          attendees: null,
           recurrence: null,
         }),
       'Task added',

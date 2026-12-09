@@ -102,6 +102,20 @@ describe.each(DRIVERS)('nested subtasks (%s)', (_name, open) => {
     expect(day.map((a) => a.task.title)).toEqual(['Pack']);
   });
 
+  it('does not auto-complete subtasks when the parent occurrence is completed', async () => {
+    const occ = await app.tasks.create(item({ title: 'Parent with checklist' }));
+    const a = await app.subtasks.add(occ.id, { title: 'Step A' });
+    const b = await app.subtasks.add(occ.id, { title: 'Step B' });
+    await app.subtasks.toggleComplete(a.id);
+
+    await app.tasks.complete(occ.id);
+    const detail = await app.tasks.getDetail(occ.id);
+    expect(detail.occurrence.status).toBe('completed');
+    const flat = flattenSubtaskTree(detail.subtasks);
+    expect(flat.find((n) => n.id === a.id)?.completed).toBe(true);
+    expect(flat.find((n) => n.id === b.id)?.completed).toBe(false);
+  });
+
   it('keeps subtasks on one recurring instance without copying them to the next', async () => {
     const first = await app.tasks.create(
       item({

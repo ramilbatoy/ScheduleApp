@@ -149,6 +149,10 @@ export interface Task {
   seriesId: string | null;
   reminderOffsetMinutes: number | null;
   deadlineReminderOffsetMinutes: number | null;
+  /** Place or meeting link (optional; used heavily by events). */
+  location: string | null;
+  /** Free-form attendees list (optional). */
+  attendees: string | null;
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;

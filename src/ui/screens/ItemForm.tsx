@@ -84,6 +84,8 @@ function ItemFormReady({
           deadlineAt: null,
           reminderOffsetMinutes: params.kind === 'event' ? settings.defaultReminderOffsetMinutes : null,
           deadlineReminderOffsetMinutes: null,
+          location: null,
+          attendees: null,
           recurrence: null,
         },
       };
@@ -241,6 +243,27 @@ function Form({
         <Field label="Notes">
           <Input testID="input-notes" value={v.notes} onChangeText={(notes) => set({ notes })} placeholder="Details, links, checklist…" multiline />
         </Field>
+
+        {isEvent ? (
+          <>
+            <Field label="Location (optional)">
+              <Input
+                testID="input-location"
+                value={v.location ?? ''}
+                onChangeText={(location) => set({ location })}
+                placeholder="Add location or meeting link…"
+              />
+            </Field>
+            <Field label="Attendees (optional)">
+              <Input
+                testID="input-attendees"
+                value={v.attendees ?? ''}
+                onChangeText={(attendees) => set({ attendees })}
+                placeholder="Add attendees or email…"
+              />
+            </Field>
+          </>
+        ) : null}
 
         {editing && occurrenceId && !isEvent ? (
           <SubtaskEditor occurrenceId={occurrenceId} nodes={subtasks.data ?? []} testID="edit-subtasks" scrollRef={scrollRef} />

@@ -1,35 +1,56 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 
 import type { DateKey } from '@/domain/models';
+import { CreateChoiceModal } from '@/ui/components/CreateChoiceModal';
 
 import { useTheme } from '../hooks';
 
-/** Floating quick-add; opens the quick-add sheet pre-set to `date` / `kind` / `folderId`. */
+/** Floating quick-add; opens Create New (Task/Event) unless `kind` is locked. */
 export function QuickAddButton({ date, kind, folderId }: { date?: DateKey; kind?: 'task' | 'event'; folderId?: string }) {
   const p = useTheme();
+  const [choiceOpen, setChoiceOpen] = useState(false);
+
+  function openQuickAdd(nextKind: 'task' | 'event') {
+    setChoiceOpen(false);
+    router.push({
+      pathname: '/quick-add',
+      params: {
+        ...(date ? { date } : {}),
+        kind: nextKind,
+        ...(folderId ? { folderId } : {}),
+      },
+    });
+  }
+
   return (
-    <Pressable
-      testID="quick-add-fab"
-      accessibilityRole="button"
-      accessibilityLabel="Quick add"
-      onPress={() =>
-        router.push({
-          pathname: '/quick-add',
-          params: { ...(date ? { date } : {}), ...(kind ? { kind } : {}), ...(folderId ? { folderId } : {}) },
-        })
-      }
-      style={({ pressed }) => [
-        styles.fab,
-        {
-          backgroundColor: p.primary,
-          opacity: pressed ? 0.85 : 1,
-          shadowColor: p.scheme === 'dark' ? '#000000' : p.text,
-        },
-      ]}>
-      <Ionicons name="add" size={30} color={p.onPrimary} />
-    </Pressable>
+    <>
+      <Pressable
+        testID="quick-add-fab"
+        accessibilityRole="button"
+        accessibilityLabel="Create new"
+        onPress={() => {
+          if (kind === 'task' || kind === 'event') openQuickAdd(kind);
+          else setChoiceOpen(true);
+        }}
+        style={({ pressed }) => [
+          styles.fab,
+          {
+            backgroundColor: p.primary,
+            opacity: pressed ? 0.85 : 1,
+            shadowColor: p.scheme === 'dark' ? '#000000' : p.text,
+          },
+        ]}>
+        <Ionicons name="add" size={30} color={p.onPrimary} />
+      </Pressable>
+      <CreateChoiceModal
+        visible={choiceOpen}
+        onClose={() => setChoiceOpen(false)}
+        onChoose={openQuickAdd}
+      />
+    </>
   );
 }
 

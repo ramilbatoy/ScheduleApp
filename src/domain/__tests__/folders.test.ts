@@ -36,6 +36,8 @@ describe.each(DRIVERS)('folders (%s)', (_name, open) => {
       series_id: null,
       reminder_offset_minutes: null,
       deadline_reminder_offset_minutes: null,
+      location: null,
+      attendees: null,
       created_at: '2026-01-01T00:00:00.000Z',
       updated_at: '2026-01-01T00:00:00.000Z',
       deleted_at: null,

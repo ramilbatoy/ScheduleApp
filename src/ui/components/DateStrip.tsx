@@ -1,11 +1,11 @@
-import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { PanResponder, Pressable, StyleSheet, View } from 'react-native';
 import { startOfWeek } from 'date-fns';
 
 import { addDaysKey, dateRange, formatDateKey, fromDateKey, toDateKey } from '@/domain/dates';
 import type { Agenda, DateKey } from '@/domain/models';
 import type { DaySummary } from '@/domain/services/agendaService';
-import { AppText, IconButton } from '@/ui/components/primitives';
+import { AppText } from '@/ui/components/primitives';
 import { useTheme } from '@/ui/hooks';
 import { radius, spacing } from '@/ui/theme';
 
@@ -14,6 +14,9 @@ export const DATE_STRIP_RADIUS = 10;
 
 /** Monday-start week, matching the Week dashboard. */
 export const STRIP_WEEK_STARTS_ON = 1 as const;
+
+/** Horizontal swipe threshold (px) to step the strip without side arrows. */
+const SWIPE_THRESHOLD = 48;
 
 /** Civil-date window centered on `selected` (inclusive). */
 export function dateStripWindow(selected: DateKey, radius = DATE_STRIP_RADIUS): DateKey[] {
@@ -58,8 +61,8 @@ type StripProps = {
 };
 
 /**
- * One week between side arrows. Cells flex so the row fits from 320px up.
- * Day and Week dashboards share this layout; only the arrow step differs.
+ * One week of day cells. NeoPlanner 2.0 removes side arrows; swipe left/right
+ * (or tap a cell) navigates. Day and Week dashboards share this layout.
  */
 export function WeekDayStrip({
   days,
@@ -73,22 +76,44 @@ export function WeekDayStrip({
   prevLabel,
   nextLabel,
   testID = 'week-day-strip',
-  prevTestID,
-  nextTestID,
   dayTestID,
   dotTestID,
 }: StripProps) {
   const p = useTheme();
   const [narrow, setNarrow] = useState(false);
+  const swipeLock = useRef(false);
+  const pan = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.2,
+      onPanResponderRelease: (_e, g) => {
+        if (swipeLock.current) return;
+        if (g.dx <= -SWIPE_THRESHOLD) {
+          swipeLock.current = true;
+          onNext();
+          setTimeout(() => {
+            swipeLock.current = false;
+          }, 250);
+        } else if (g.dx >= SWIPE_THRESHOLD) {
+          swipeLock.current = true;
+          onPrev();
+          setTimeout(() => {
+            swipeLock.current = false;
+          }, 250);
+        }
+      },
+    }),
+  ).current;
+
   return (
     <View
       style={styles.row}
       testID={testID}
+      accessibilityLabel={`${prevLabel}. ${nextLabel}. Swipe to change.`}
       onLayout={(e) => {
         const w = e.nativeEvent.layout.width;
         if (w > 0) setNarrow(w < 420);
-      }}>
-      <IconButton icon="chevron-back" label={prevLabel} testID={prevTestID ?? `${testID}-prev`} onPress={onPrev} style={styles.arrow} />
+      }}
+      {...pan.panHandlers}>
       <View style={styles.days}>
         {days.map((d) => {
           const isSelected = d === selected;
@@ -128,7 +153,6 @@ export function WeekDayStrip({
           );
         })}
       </View>
-      <IconButton icon="chevron-forward" label={nextLabel} testID={nextTestID ?? `${testID}-next`} onPress={onNext} style={styles.arrow} />
     </View>
   );
 }
@@ -143,8 +167,8 @@ type Props = {
 };
 
 /**
- * Day strip: the week containing the selected day, arrows on the sides.
- * Arrows move one civil day.
+ * Day strip: the week containing the selected day.
+ * Swipe (or tap another day) moves selection; no side arrows.
  */
 export function DateStrip({ selected, today, summaries, onSelect, testID = 'date-strip' }: Props) {
   const days = visibleWeekDays(selected);
@@ -166,7 +190,6 @@ export function DateStrip({ selected, today, summaries, onSelect, testID = 'date
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 0, width: '100%', minWidth: 0 },
-  arrow: { minWidth: 28, minHeight: 32, paddingHorizontal: 0, flexShrink: 0 },
   days: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'stretch', gap: 4 },
   cell: {
     flex: 1,

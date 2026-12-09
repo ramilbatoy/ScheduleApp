@@ -1,13 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
-import { formatDateKey, formatDayTitle, todayKey } from '@/domain/dates';
-import type { Agenda, DateKey } from '@/domain/models';
+import { formatDayTitle, todayKey } from '@/domain/dates';
+import type { DateKey } from '@/domain/models';
 import { filterAgendaItems } from '@/domain/services/agendaService';
-import { groupDayByFolder, partitionDayListing } from '@/domain/plannerGroups';
-import { selectEmptyFoldersForTasks } from '@/domain/taskListFolders';
-import { useAppStore, useServices, useSettings, type DashMode } from '@/state/appStore';
-import { AgendaRow } from '@/ui/components/AgendaRow';
+import { useAppStore, useServices, type DashMode } from '@/state/appStore';
+import { DayAgendaSections } from '@/ui/components/DayAgendaSections';
 import { DateStrip, dayProgressFromAgenda, visibleWeekDays } from '@/ui/components/DateStrip';
 import {
   DashboardMonthView,
@@ -16,15 +14,14 @@ import {
   shiftMonthAnchor,
   shiftWeekAnchor,
 } from '@/ui/components/DashboardPlanner';
-import { PlannerDayGroups } from '@/ui/components/PlannerFolderGroups';
 import { ReadyScreen } from '@/ui/components/ReadyScreen';
 import { useWeekFilterState, WeekFilterBar } from '@/ui/components/WeekFilterBar';
 import { type ListLayout } from '@/ui/components/ViewLayoutToggle';
 import { useFolderGridColumns } from '@/ui/hooks/useFolderGridColumns';
-import { FOLDER_GRID_GUTTER, folderGridCellStyle, folderGridListStyle, folderGridWrapStyle } from '@/ui/layout/folderGrid';
-import { AppText, Button, Card, ErrorState, Icon, IconButton, LoadingState, SectionHeader, Segmented } from '@/ui/components/primitives';
+import { FOLDER_GRID_GUTTER } from '@/ui/layout/folderGrid';
+import { AppText, Card, ErrorState, Icon, IconButton, LoadingState, Segmented } from '@/ui/components/primitives';
 import { QuickAddButton } from '@/ui/components/QuickAddButton';
-import { useAction, useQuery, useTheme } from '@/ui/hooks';
+import { useQuery, useTheme } from '@/ui/hooks';
 import { radius, spacing } from '@/ui/theme';
 
 const EMPTY_DAY_COPY = 'Nothing is currently listed here.';
@@ -83,22 +80,6 @@ function ProgressCard({ completed, total, carried }: { completed: number; total:
   );
 }
 
-function List({ items, testPrefix, layout = 'list' }: { items: Agenda[]; testPrefix: string; layout?: ListLayout }) {
-  const { columns, onGridLayout, compact, showGrid } = useFolderGridColumns(layout);
-  return (
-    <View
-      style={showGrid ? folderGridWrapStyle() : folderGridListStyle()}
-      onLayout={onGridLayout}
-      testID={showGrid ? `${testPrefix}-grid` : undefined}>
-      {items.map((a, i) => (
-        <View key={a.occurrence.id} style={showGrid ? folderGridCellStyle(columns) : { minWidth: 0 }}>
-          <AgendaRow a={a} compact={compact} testID={`${testPrefix}-${i}`} />
-        </View>
-      ))}
-    </View>
-  );
-}
-
 function TodayDashboard({
   selectedDate,
   onSelectDate,
@@ -106,13 +87,10 @@ function TodayDashboard({
   selectedDate: DateKey;
   onSelectDate: (d: DateKey) => void;
 }) {
-  const settings = useSettings();
-  const run = useAction();
   const services = useServices();
   const systemToday = todayKey(services.clock);
   const dayQ = useQuery((s) => s.agenda.day(selectedDate), [selectedDate]);
   const overdueQ = useQuery((s) => s.agenda.pendingOverdueBeforeToday(), []);
-  const cards = useQuery((s) => s.folders.cards(), []);
   const stripDays = useMemo(() => visibleWeekDays(selectedDate), [selectedDate]);
   const stripStart = stripDays[0]!;
   const stripEnd = stripDays[stripDays.length - 1]!;
@@ -123,42 +101,15 @@ function TodayDashboard({
   const listingLayout: ListLayout = showGrid ? 'grid' : 'list';
   const now = services.clock.now();
   const items = dayQ.data ?? [];
-  const overall = new Map((cards.data ?? []).map((c) => [c.id, c.progress]));
-  const effective = new Map((cards.data ?? []).map((c) => [c.id, c.effectivePriority]));
-  const emptyFolders = selectEmptyFoldersForTasks(cards.data ?? [], {
-    enabled: settings.showEmptyFoldersOnTasks,
-    search: filterCtl.state.text,
-    status: filterCtl.state.status,
-    hasPriority: filterCtl.hasPriority,
-    hasCategory: filterCtl.hasCategory,
-    includeOnThisKind: true,
-    today: systemToday,
-  });
   const filtered = filterAgendaItems(items, filterCtl.filter, systemToday, now);
   const pastOverdueRaw =
     selectedDate === systemToday ? (overdueQ.data ?? []).filter((a) => a.occurrence.date < systemToday) : [];
   const pastOverdue = filterAgendaItems(pastOverdueRaw, filterCtl.filter, systemToday, now);
-  const filteredEvents = filtered.filter((a) => a.task.kind === 'event');
-  const filteredTasks = filtered.filter((a) => a.task.kind === 'task');
-  const dayGroups = groupDayByFolder(filteredTasks, { today: systemToday, now, overall, emptyFolders });
-  const parts = partitionDayListing({
-    folders: dayGroups.folders,
-    unassigned: dayGroups.unassigned,
-    events: filteredEvents,
-    overdue: pastOverdue,
-    effectiveOf: (folder) => effective.get(folder.id) ?? folder.priority,
-  });
-  const effectiveOf = (folder: { id: string; priority: (typeof dayGroups.folders)[number]['folder']['priority'] }) =>
-    effective.get(folder.id) ?? folder.priority;
+  /** Dedupe overdue already on the selected day (carry / same occurrence). */
+  const listedIds = new Set(filtered.map((a) => a.occurrence.id));
+  const daySlice = [...filtered, ...pastOverdue.filter((a) => !listedIds.has(a.occurrence.id))];
   const progress = dayProgressFromAgenda(filtered);
-  const hasListed =
-    parts.urgentFolders.length > 0 ||
-    parts.urgentTasks.length > 0 ||
-    parts.urgentEvents.length > 0 ||
-    parts.restOverdue.length > 0 ||
-    parts.restEvents.length > 0 ||
-    parts.restFolders.length > 0 ||
-    parts.restUnassigned.length > 0;
+  const hasListed = daySlice.length > 0;
 
   return (
     <View style={{ gap: spacing.sm }} testID="dashboard-today">
@@ -188,8 +139,8 @@ function TodayDashboard({
         layout={gridAllowed ? layout : undefined}
         onLayoutChange={gridAllowed ? setLayout : undefined}
         searchPlaceholder="Search: task, events, or folder"
-        searchCount={filterCtl.state.text.trim() && dayQ.data ? filtered.length + pastOverdue.length : undefined}
-        filterResultCount={dayQ.data ? filtered.length + pastOverdue.length : undefined}
+        searchCount={filterCtl.state.text.trim() && dayQ.data ? daySlice.length : undefined}
+        filterResultCount={dayQ.data ? daySlice.length : undefined}
         leading={
           <AppText variant="title" testID="today-heading" numberOfLines={2}>
             {formatDayTitle(selectedDate)}
@@ -213,70 +164,12 @@ function TodayDashboard({
 
       {dayQ.data && hasListed ? (
         <View style={{ gap: spacing.sm }} testID="today-listing">
-          {parts.urgentFolders.length > 0 ? (
-            <PlannerDayGroups
-              groups={{ folders: parts.urgentFolders, unassigned: [] }}
-              today={systemToday}
-              rangeLabel={selectedDate === systemToday ? 'Today' : formatDateKey(selectedDate, 'MMM d')}
-              testID="dash-today-urgent-folders"
-              emptyText={EMPTY_DAY_COPY}
-              showTaskDate={(a) => a.occurrence.date < systemToday}
-              hideUnassignedHeader
-              layout={listingLayout}
-              effectiveOf={effectiveOf}
-            />
-          ) : null}
-          {parts.urgentTasks.length > 0 ? <List items={parts.urgentTasks} testPrefix="urgent-task" layout={listingLayout} /> : null}
-          {parts.urgentEvents.length > 0 ? <List items={parts.urgentEvents} testPrefix="urgent-event" layout={listingLayout} /> : null}
-
-          {parts.restOverdue.length > 0 ? (
-            <SectionHeader
-              title="Overdue on today"
-              count={parts.restOverdue.length}
-              right={
-                !settings.autoCarryForward ? (
-                  <Button
-                    testID="move-all-today"
-                    label="Move all to today"
-                    compact
-                    tone="secondary"
-                    onPress={() => run((s) => s.tasks.moveToToday(parts.restOverdue.map((a) => a.occurrence.id)), 'Moved to today')}
-                  />
-                ) : undefined
-              }
-            />
-          ) : null}
-          {parts.restOverdue.length > 0 && !settings.autoCarryForward ? (
-            <AppText variant="caption" muted>
-              Unfinished tasks from earlier days stay visible here until completed. Turn on automatic carry-forward in Settings, or move them.
-            </AppText>
-          ) : null}
-          {parts.restOverdue.length > 0 ? <List items={parts.restOverdue} testPrefix="overdue" layout={listingLayout} /> : null}
-
-          {parts.restEvents.length > 0 ? (
-            <>
-              <SectionHeader title="Events" count={parts.restEvents.length} />
-              <List items={parts.restEvents} testPrefix="event" layout={listingLayout} />
-            </>
-          ) : null}
-
-          {parts.restFolders.length > 0 || parts.restUnassigned.length > 0 ? (
-            <>
-              <SectionHeader title="Tasks" count={parts.restFolders.reduce((n, g) => n + g.tasks.length, 0) + parts.restUnassigned.length} />
-              <PlannerDayGroups
-                groups={{ folders: parts.restFolders, unassigned: parts.restUnassigned }}
-                today={systemToday}
-                rangeLabel={selectedDate === systemToday ? 'Today' : formatDateKey(selectedDate, 'MMM d')}
-                testID="dash-today-groups"
-                emptyText={EMPTY_DAY_COPY}
-                showTaskDate={(a) => a.occurrence.date < systemToday}
-                hideUnassignedHeader
-                layout={listingLayout}
-                effectiveOf={effectiveOf}
-              />
-            </>
-          ) : null}
-
+          <DayAgendaSections
+            items={daySlice}
+            layout={listingLayout}
+            showDate={(a) => a.occurrence.date < systemToday}
+            testID="dash-today-sections"
+          />
           {progress.total > 0 ? <ProgressCard completed={progress.completed} total={progress.total} carried={progress.carried} /> : null}
         </View>
       ) : null}

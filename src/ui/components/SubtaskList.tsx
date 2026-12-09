@@ -17,10 +17,19 @@ export function SubtaskProgressBadge({ nodes }: { nodes: SubtaskNode[] }) {
   const p = useTheme();
   const { total, completed } = countSubtasks(nodes);
   if (!total) return null;
+  const done = completed === total;
+  const color = done ? p.success : p.primary;
+  const bg = done ? `${p.success}22` : `${p.primary}18`;
   return (
-    <AppText variant="caption" color={completed === total ? p.success : p.textSecondary}>
-      {completed}/{total} subtasks
-    </AppText>
+    <View
+      testID="subtask-progress-pill"
+      accessibilityLabel={`${completed} of ${total} subtasks`}
+      style={[styles.progressPill, { backgroundColor: bg, borderColor: `${color}44` }]}>
+      <Icon name="list-outline" size={12} color={color} />
+      <AppText variant="caption" color={color} style={{ fontWeight: '600' }}>
+        {completed}/{total}
+      </AppText>
+    </View>
   );
 }
 
@@ -433,6 +442,16 @@ export function SubtaskEditor({
 }
 
 const styles = StyleSheet.create({
+  progressPill: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
   agendaNest: { paddingBottom: spacing.xs, gap: 2 },
   agendaRow: {
     flexDirection: 'row',

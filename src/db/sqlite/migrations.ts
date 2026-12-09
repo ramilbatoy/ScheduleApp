@@ -199,6 +199,15 @@ export const SQLITE_MIGRATIONS: SqlMigration[] = [
       `CREATE INDEX ix_folders_status ON folders(status, sort_order)`,
     ],
   },
+  {
+    version: 6,
+    name: '006_event_location_attendees',
+    statements: [
+      // Additive only — upgrade preserves existing rows (NeoPlanner 2.0 event forms).
+      `ALTER TABLE tasks ADD COLUMN location TEXT`,
+      `ALTER TABLE tasks ADD COLUMN attendees TEXT`,
+    ],
+  },
 ];
 
 export const LATEST_SCHEMA_VERSION = SQLITE_MIGRATIONS[SQLITE_MIGRATIONS.length - 1].version;
