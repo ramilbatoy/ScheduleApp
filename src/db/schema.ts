@@ -113,6 +113,8 @@ export const SCHEMA: Record<string, TableDef> = {
       occurrence_date: t(),
       start_time: t(true),
       end_time: t(true),
+      /** Civil end date for events; null means same as occurrence_date. */
+      end_date: t(true),
       status: t(),
       completed_at: t(true),
       is_carried_forward: i(),

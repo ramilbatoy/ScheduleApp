@@ -45,6 +45,7 @@ function occ(id: string, taskId: string, date: string, status = 'pending', key: 
     occurrence_date: date,
     start_time: null,
     end_time: null,
+    end_date: null,
     status,
     completed_at: null,
     is_carried_forward: 0,

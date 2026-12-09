@@ -33,6 +33,7 @@ function stubAgenda(id: string, date: string, title: string): Agenda {
       date,
       startTime: null,
       endTime: null,
+      endDate: null,
       status: 'pending',
       source: 'manual',
       titleOverride: null,

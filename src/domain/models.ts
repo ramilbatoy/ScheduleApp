@@ -174,6 +174,8 @@ export interface Occurrence {
   date: DateKey;
   startTime: TimeOfDay | null;
   endTime: TimeOfDay | null;
+  /** Civil end date; null means same day as `date` (Starts). */
+  endDate: DateKey | null;
   status: OccurrenceStatus;
   completedAt: string | null;
   isCarriedForward: boolean;

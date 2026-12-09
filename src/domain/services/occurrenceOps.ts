@@ -51,6 +51,7 @@ export function newOccurrence(task: Task, date: DateKey, now: string, source: Oc
     date,
     startTime: task.allDay ? null : task.defaultStartTime,
     endTime: task.allDay ? null : task.defaultEndTime,
+    endDate: null,
     status: 'pending',
     completedAt: null,
     isCarriedForward: false,

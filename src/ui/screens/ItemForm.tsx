@@ -86,6 +86,7 @@ function ItemFormReady({
           allDay: false,
           startTime: null,
           endTime: null,
+          endDate: null,
           deadlineAt: null,
           reminderOffsetMinutes: kind === 'event' ? settings.defaultReminderOffsetMinutes : null,
           deadlineReminderOffsetMinutes: null,
@@ -157,7 +158,7 @@ function Form({
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [picker, setPicker] = useState<
-    null | 'date' | 'start' | 'end' | 'deadlineDate' | 'deadlineTime' | 'category' | 'reminder' | 'deadlineReminder' | 'draftSubDate' | 'draftSubTime'
+    null | 'date' | 'start' | 'end' | 'endDate' | 'deadlineDate' | 'deadlineTime' | 'category' | 'reminder' | 'deadlineReminder' | 'draftSubDate' | 'draftSubTime'
   >(null);
   const [makingFolder, setMakingFolder] = useState(false);
   const [makingCategory, setMakingCategory] = useState(false);
@@ -354,8 +355,12 @@ function Form({
                 Ends
               </AppText>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.xs }}>
-                {/* Same-day events only for now — date is display-only so Ends cannot rewrite Starts. */}
-                <Chip testID="input-end-date" label={formatDateKey(v.date, 'EEE, MMM d')} selected />
+                <Chip
+                  testID="input-end-date"
+                  label={formatDateKey(v.endDate ?? v.date, 'EEE, MMM d')}
+                  selected
+                  onPress={() => setPicker('endDate')}
+                />
                 {!v.allDay ? (
                   <Chip
                     testID="input-end"
@@ -612,7 +617,24 @@ function Form({
         </View>
       </ScrollView>
 
-      <DatePickerModal visible={picker === 'date'} value={v.date} today={today} onChange={(date) => set({ date })} onClose={() => setPicker(null)} />
+      <DatePickerModal
+        visible={picker === 'date'}
+        value={v.date}
+        today={today}
+        onChange={(date) => {
+          const endDate = v.endDate && v.endDate < date ? date : v.endDate;
+          set({ date, ...(endDate !== v.endDate ? { endDate } : {}) });
+        }}
+        onClose={() => setPicker(null)}
+      />
+      <DatePickerModal
+        visible={picker === 'endDate'}
+        value={v.endDate ?? v.date}
+        today={today}
+        title="Ends"
+        onChange={(endDate) => set({ endDate: endDate === v.date ? null : endDate })}
+        onClose={() => setPicker(null)}
+      />
       <TimePickerModal
         visible={picker === 'start'}
         value={v.startTime}

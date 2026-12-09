@@ -58,6 +58,7 @@ function agenda(opts: {
       date: opts.date,
       startTime: null,
       endTime: null,
+      endDate: null,
       status: opts.status ?? 'pending',
       completedAt: null,
       isCarriedForward: opts.carried ?? false,

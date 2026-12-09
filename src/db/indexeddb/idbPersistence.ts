@@ -72,6 +72,15 @@ const IDB_UPGRADES: { version: number; apply: (db: IDBPDatabase) => void }[] = [
       }
     },
   },
+  {
+    // task_occurrences.end_date on row documents.
+    version: 8,
+    apply: (db) => {
+      for (const table of TABLES) {
+        if (!db.objectStoreNames.contains(table)) db.createObjectStore(table, { keyPath: 'id' });
+      }
+    },
+  },
 ];
 
 export const IDB_VERSION = IDB_UPGRADES[IDB_UPGRADES.length - 1].version;

@@ -15,10 +15,12 @@ import { AgendaFilterBar, useAgendaFilterState } from '@/ui/components/AgendaFil
 import { WeekDayStrip } from '@/ui/components/DateStrip';
 import { DatePickerModal } from '@/ui/components/Pickers';
 import { MonthTaskGrid } from '@/ui/components/MonthTaskGrid';
+import { MonthWeekSections } from '@/ui/components/MonthWeekSections';
 import { DayAgendaSections } from '@/ui/components/DayAgendaSections';
 import { useWeekFilterState, WeekFilterBar } from '@/ui/components/WeekFilterBar';
 import { type ListLayout } from '@/ui/components/ViewLayoutToggle';
-import { AppText, Button, Card, ErrorState, IconButton, LoadingState } from '@/ui/components/primitives';
+import { AppText, Button, Card, ErrorState, LoadingState } from '@/ui/components/primitives';
+import { agendaAppearsCompleted } from '@/domain/services/subtaskService';
 import { useFolderGridColumns } from '@/ui/hooks/useFolderGridColumns';
 import { FOLDER_GRID_GUTTER } from '@/ui/layout/folderGrid';
 import { useQuery, useTheme } from '@/ui/hooks';
@@ -69,7 +71,7 @@ export function DashboardWeekView({
   const p = useTheme();
   const services = useServices();
   const openDayItems = useAppStore((s) => s.openDayItemsPopup);
-  const [layout, setLayout] = useState<ListLayout>('grid');
+  const [layout, setLayout] = useState<ListLayout>('list');
   const { onGridLayout, gridAllowed, showGrid, windowWidth } = useFolderGridColumns(layout);
   const listingLayout: ListLayout = showGrid ? 'grid' : 'list';
   const [start, end] = mondayWeekRange(anchor);
@@ -132,16 +134,10 @@ export function DashboardWeekView({
             <AppText variant="title" style={{ flex: 1, minWidth: 0 }} numberOfLines={2} testID="dash-week-title">
               {title}
             </AppText>
+            {start !== thisWeekStart ? (
+              <Button label="This week" compact tone="ghost" onPress={onJumpThisWeek} testID="dash-week-this" />
+            ) : null}
           </View>
-        }
-        beforeSearch={
-          <IconButton
-            testID="dash-week-this"
-            icon="today-outline"
-            label="This week"
-            onPress={onJumpThisWeek}
-            color={start === thisWeekStart ? p.primary : undefined}
-          />
         }
       />
       {items.error ? <ErrorState message={items.error} onRetry={items.reload} /> : null}
@@ -184,22 +180,30 @@ export function DashboardMonthView({
   const openDayItems = useAppStore((s) => s.openDayItemsPopup);
   const openEventSheet = useAppStore((s) => s.openEventSheet);
   const [goToOpen, setGoToOpen] = useState(false);
-  const [layout, setLayout] = useState<ListLayout>('grid');
+  const [layout, setLayout] = useState<ListLayout>('list');
   const { onGridLayout, gridAllowed, showGrid, windowWidth } = useFolderGridColumns(layout);
-  const listingLayout: ListLayout = showGrid ? 'grid' : 'list';
   const monthStart = `${anchor.slice(0, 7)}-01` as DateKey;
   const monthEnd = toDateKey(addDays(addMonths(fromDateKey(monthStart), 1), -1));
   const gridFirst = toDateKey(startOfWeek(fromDateKey(monthStart), { weekStartsOn: 0 }));
   const gridLast = toDateKey(endOfWeek(fromDateKey(monthEnd), { weekStartsOn: 0 }));
   const range = useQuery((s) => s.agenda.range(gridFirst, gridLast), [gridFirst, gridLast]);
   const overdue = useQuery((s) => s.agenda.pendingOverdueBeforeToday(), []);
-  const day = useQuery((s) => s.agenda.day(anchor), [anchor]);
   const filterCtl = useAgendaFilterState({ sort: 'date', status: 'all' });
   const now = services.clock.now();
-  const filteredRange = range.data ? applyPlannerFilter(range.data, filterCtl.filter, today, now) : [];
+  const monthItems = range.data
+    ? applyPlannerFilter(
+        range.data.filter((a) => a.occurrence.date >= monthStart && a.occurrence.date <= monthEnd),
+        filterCtl.filter,
+        today,
+        now,
+      )
+    : [];
   const overdueFiltered = applyPlannerFilter(overdue.data ?? [], filterCtl.filter, today, now);
-  const itemsByDate = projectOverdueOntoToday(groupAgendaByDate(filteredRange), overdueFiltered, today);
-  const filteredDay = day.data ? applyPlannerFilter(day.data, filterCtl.filter, today, now) : [];
+  const itemsByDate = projectOverdueOntoToday(groupAgendaByDate(monthItems), overdueFiltered, today);
+  const progressTotal = monthItems.filter((a) => a.task.kind === 'task' && a.occurrence.status !== 'cancelled').length;
+  const progressDone = monthItems.filter(
+    (a) => a.task.kind === 'task' && a.occurrence.status !== 'cancelled' && (agendaAppearsCompleted(a) || a.occurrence.status === 'completed'),
+  ).length;
 
   function openAgenda(a: Agenda) {
     if (a.task.kind === 'event') openEventSheet(a.occurrence.id);
@@ -215,7 +219,7 @@ export function DashboardMonthView({
         onLayout={onGridLayout}
         style={{ height: 0, marginHorizontal: -FOLDER_GRID_GUTTER, overflow: 'hidden' }}
       />
-      {/* Month title (Go To Date) + search/filter inline — no All/Work chip row (calendarpage.jpeg). */}
+      {/* Month title → Go To Date; search + filter (monthview.jpeg / calendarpage.jpeg). */}
       <AgendaFilterBar
         testID="dash-month-filter"
         state={filterCtl.state}
@@ -224,8 +228,8 @@ export function DashboardMonthView({
         onPriority={filterCtl.setPriority}
         onCategoryId={filterCtl.setCategoryId}
         onSort={filterCtl.setSort}
-        searchCount={filterCtl.state.text.trim() && range.data ? filteredRange.length : undefined}
-        filterResultCount={range.data ? filteredDay.length : undefined}
+        searchCount={filterCtl.state.text.trim() && range.data ? monthItems.length : undefined}
+        filterResultCount={range.data ? monthItems.length : undefined}
         layout={gridAllowed ? layout : undefined}
         onLayoutChange={gridAllowed ? setLayout : undefined}
         leading={
@@ -250,38 +254,43 @@ export function DashboardMonthView({
       {range.error ? <ErrorState message={range.error} onRetry={range.reload} /> : null}
       {!range.data && !range.error ? <LoadingState /> : null}
       {range.data ? (
-        <Card style={{ padding: spacing.sm }} testID="dash-month-full-grid">
-          <MonthTaskGrid
-            month={anchor}
-            selected={anchor}
-            today={today}
-            itemsByDate={itemsByDate}
-            now={now}
-            presentation="tasks"
-            onSelectDay={onSelectDay}
-            onSelectTask={openAgenda}
-            onDoubleSelectDay={(d) => {
-              onSelectDay(d);
-              openDayItems(d);
-            }}
-          />
-        </Card>
-      ) : null}
-      <AppText variant="heading">{formatDateKey(anchor, 'EEE, MMM d')}</AppText>
-      {day.error ? <ErrorState message={day.error} onRetry={day.reload} /> : null}
-      {!day.data && !day.error ? <LoadingState /> : null}
-      {day.data && filteredDay.length === 0 && !filterCtl.state.text.trim() && !filterCtl.filtersDirty ? (
-        <AppText muted testID="dash-month-empty">
-          {day.data.length ? 'No matches for this day.' : 'Nothing scheduled.'}
-        </AppText>
-      ) : null}
-      {day.data && filteredDay.length > 0 ? (
-        <DayAgendaSections
-          items={filteredDay}
-          layout={listingLayout}
-          showDate={(a) => a.occurrence.date !== anchor}
-          testID="dash-month-sections"
-        />
+        <>
+          <View style={{ gap: spacing.xs }} testID="dash-month-progress">
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <AppText variant="label">Monthly Progress</AppText>
+              <AppText variant="caption" muted testID="dash-month-progress-count">
+                {progressDone} / {progressTotal} tasks
+              </AppText>
+            </View>
+            <View style={[styles.progressTrack, { backgroundColor: p.surfaceVariant }]}>
+              <View
+                style={{
+                  width: `${progressTotal ? Math.round((progressDone / progressTotal) * 100) : 0}%`,
+                  height: '100%',
+                  backgroundColor: p.primary,
+                  borderRadius: radius.pill,
+                }}
+              />
+            </View>
+          </View>
+          <Card style={{ padding: spacing.sm }} testID="dash-month-full-grid">
+            <MonthTaskGrid
+              month={anchor}
+              selected={anchor}
+              today={today}
+              itemsByDate={itemsByDate}
+              now={now}
+              presentation="tasks"
+              onSelectDay={onSelectDay}
+              onSelectTask={openAgenda}
+              onDoubleSelectDay={(d) => {
+                onSelectDay(d);
+                openDayItems(d);
+              }}
+            />
+          </Card>
+          <MonthWeekSections month={anchor} today={today} items={monthItems} testID="dash-month-weeks" />
+        </>
       ) : null}
       <DatePickerModal
         visible={goToOpen}
@@ -299,6 +308,7 @@ const styles = StyleSheet.create({
   nav: { flexDirection: 'row', alignItems: 'center' },
   monthTitleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minWidth: 0, flex: 1 },
   weekHeading: { flexDirection: 'row', alignItems: 'center', gap: 2, minWidth: 0 },
+  progressTrack: { height: 8, borderRadius: radius.pill, overflow: 'hidden' },
   weekStrip: { flexDirection: 'row', gap: spacing.xs },
   weekDayChip: {
     flex: 1,

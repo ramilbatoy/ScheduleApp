@@ -215,8 +215,9 @@ export function DatePickerModal({
 
 const HOURS_12 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 const MINUTES_5 = Array.from({ length: 12 }, (_, i) => i * 5);
-const WHEEL_LOOPS = 24;
-const WHEEL_ITEM = 40;
+const WHEEL_LOOPS = 40;
+const WHEEL_ITEM = 44;
+const WHEEL_VISIBLE = 5;
 
 function padLoop<T>(items: T[]): T[] {
   const out: T[] = [];
@@ -240,55 +241,87 @@ function WheelColumn<T extends string | number>({
   const p = useTheme();
   const data = useMemo(() => padLoop(items), [items]);
   const midBase = Math.floor(WHEEL_LOOPS / 2) * items.length;
-  const startIndex = midBase + Math.max(0, items.indexOf(value));
+  const valueIndex = Math.max(0, items.indexOf(value));
+  const startIndex = midBase + valueIndex;
   const ref = useRef<ComponentRef<typeof ScrollView>>(null);
+  const [centerIndex, setCenterIndex] = useState(startIndex);
+  const settling = useRef(false);
+
+  function scrollToIndex(index: number, animated: boolean) {
+    ref.current?.scrollTo({ y: index * WHEEL_ITEM, animated });
+  }
+
+  function settle(offsetY: number) {
+    if (settling.current) return;
+    const raw = Math.round(offsetY / WHEEL_ITEM);
+    const clamped = Math.max(0, Math.min(data.length - 1, raw));
+    const item = data[clamped];
+    if (item !== undefined) onChange(item);
+    setCenterIndex(clamped);
+    // Keep infinite wrap away from list edges by jumping to the middle copy.
+    const edge = items.length * 2;
+    if (clamped < edge || clamped > data.length - edge) {
+      const recentered = midBase + (items.indexOf(item as T) >= 0 ? items.indexOf(item as T) : 0);
+      settling.current = true;
+      requestAnimationFrame(() => {
+        scrollToIndex(recentered, false);
+        setCenterIndex(recentered);
+        settling.current = false;
+      });
+    }
+  }
+
   useEffect(() => {
     const t = setTimeout(() => {
-      ref.current?.scrollTo({ y: startIndex * WHEEL_ITEM, animated: false });
-    }, 16);
+      scrollToIndex(startIndex, false);
+      setCenterIndex(startIndex);
+    }, 32);
     return () => clearTimeout(t);
   }, [startIndex]);
 
   return (
-    <View style={{ flex: 1, height: WHEEL_ITEM * 5, overflow: 'hidden' }}>
+    <View style={{ flex: 1, height: WHEEL_ITEM * WHEEL_VISIBLE, overflow: 'hidden' }} testID={testID}>
       <View
         pointerEvents="none"
         style={{
           position: 'absolute',
-          left: 4,
-          right: 4,
+          left: 2,
+          right: 2,
           top: WHEEL_ITEM * 2,
           height: WHEEL_ITEM,
           borderRadius: radius.md,
           backgroundColor: p.primarySoft,
-          zIndex: 1,
+          zIndex: 0,
         }}
       />
       <ScrollView
         ref={ref}
-        testID={testID}
+        style={{ zIndex: 1 }}
         showsVerticalScrollIndicator={false}
+        nestedScrollEnabled
         snapToInterval={WHEEL_ITEM}
+        disableIntervalMomentum
         decelerationRate="fast"
         contentContainerStyle={{ paddingVertical: WHEEL_ITEM * 2 }}
-        onMomentumScrollEnd={(e) => {
-          const idx = Math.round(e.nativeEvent.contentOffset.y / WHEEL_ITEM);
-          const item = data[((idx % data.length) + data.length) % data.length];
-          if (item !== undefined) onChange(item);
+        onLayout={() => {
+          scrollToIndex(startIndex, false);
+          setCenterIndex(startIndex);
+        }}
+        onMomentumScrollEnd={(e) => settle(e.nativeEvent.contentOffset.y)}
+        onScrollEndDrag={(e) => {
+          // Web often skips momentum; settle on drag end too.
+          settle(e.nativeEvent.contentOffset.y);
         }}>
         {data.map((item, i) => {
-          const selected = item === value;
+          const selected = i === centerIndex;
           return (
-            <Pressable
-              key={`${String(item)}-${i}`}
-              onPress={() => onChange(item)}
-              style={{ height: WHEEL_ITEM, alignItems: 'center', justifyContent: 'center' }}>
+            <View key={`${String(item)}-${i}`} style={{ height: WHEEL_ITEM, alignItems: 'center', justifyContent: 'center' }}>
               <AppText
                 color={selected ? p.primary : p.textSecondary}
-                style={{ fontWeight: selected ? '700' : '400', fontSize: selected ? 20 : 16 }}>
+                style={{ fontWeight: selected ? '700' : '400', fontSize: selected ? 22 : 16, lineHeight: selected ? 28 : 22 }}>
                 {format(item)}
               </AppText>
-            </Pressable>
+            </View>
           );
         })}
       </ScrollView>
@@ -322,7 +355,7 @@ export function TimePickerModal({
     setPm(h24 >= 12);
     setHour12(((h24 + 11) % 12) + 1);
     const snapped = MINUTES_5.includes(mm) ? mm : Math.round(mm / 5) * 5 % 60;
-    setM(snapped);
+    setM(snapped === 60 ? 0 : snapped);
   }, [visible, value]);
 
   function to24(h12: number, isPm: boolean): number {
@@ -330,11 +363,20 @@ export function TimePickerModal({
     return isPm ? h12 + 12 : h12;
   }
 
+  if (!visible) return null;
+
   return (
     <Sheet visible={visible} onClose={onClose} title={title}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: spacing.sm,
+          minHeight: WHEEL_ITEM * WHEEL_VISIBLE,
+        }}>
         <WheelColumn testID="hour-wheel" items={HOURS_12} value={hour12} onChange={setHour12} />
-        <AppText variant="display" color={p.primary}>
+        <AppText variant="display" color={p.primary} style={{ marginBottom: 4 }}>
           :
         </AppText>
         <WheelColumn

@@ -19,7 +19,7 @@ import { useWeekFilterState, WeekFilterBar } from '@/ui/components/WeekFilterBar
 import { type ListLayout } from '@/ui/components/ViewLayoutToggle';
 import { useFolderGridColumns } from '@/ui/hooks/useFolderGridColumns';
 import { FOLDER_GRID_GUTTER } from '@/ui/layout/folderGrid';
-import { AppText, Card, ErrorState, Icon, IconButton, LoadingState, Segmented } from '@/ui/components/primitives';
+import { AppText, Card, ErrorState, Icon, LoadingState, Segmented } from '@/ui/components/primitives';
 import { QuickAddButton } from '@/ui/components/QuickAddButton';
 import { useQuery, useTheme } from '@/ui/hooks';
 import { radius, spacing } from '@/ui/theme';
@@ -96,7 +96,7 @@ function TodayDashboard({
   const stripEnd = stripDays[stripDays.length - 1]!;
   const summariesQ = useQuery((s) => s.agenda.summaries(stripStart, stripEnd), [stripStart, stripEnd]);
   const filterCtl = useWeekFilterState({ status: 'all' });
-  const [layout, setLayout] = useState<ListLayout>('grid');
+  const [layout, setLayout] = useState<ListLayout>('list');
   const { onGridLayout, gridAllowed, showGrid, windowWidth } = useFolderGridColumns(layout);
   const listingLayout: ListLayout = showGrid ? 'grid' : 'list';
   const now = services.clock.now();
@@ -145,9 +145,6 @@ function TodayDashboard({
           <AppText variant="title" testID="today-heading" numberOfLines={2}>
             {formatDayTitle(selectedDate)}
           </AppText>
-        }
-        beforeSearch={
-          <IconButton testID="today-jump" icon="today-outline" label="Today" onPress={() => onSelectDate(systemToday)} />
         }
       />
 

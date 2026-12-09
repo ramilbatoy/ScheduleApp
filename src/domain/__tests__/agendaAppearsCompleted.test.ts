@@ -11,6 +11,7 @@ function stub(opts: {
     date: '2026-12-04',
     startTime: null,
     endTime: null,
+    endDate: null,
     status: opts.status ?? 'pending',
     completedAt: null,
     isCarriedForward: false,

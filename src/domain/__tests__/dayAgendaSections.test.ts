@@ -15,6 +15,7 @@ function stub(opts: {
     date: '2026-12-08',
     startTime: opts.startTime !== undefined ? opts.startTime : opts.kind === 'event' ? '10:00' : null,
     endTime: opts.kind === 'event' ? '11:00' : null,
+    endDate: null,
     status: opts.status ?? 'pending',
     completedAt: opts.status === 'completed' ? '2026-12-08T12:00:00.000Z' : null,
     isCarriedForward: false,

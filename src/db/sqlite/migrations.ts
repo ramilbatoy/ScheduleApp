@@ -217,6 +217,14 @@ export const SQLITE_MIGRATIONS: SqlMigration[] = [
       `ALTER TABLE tasks ADD COLUMN reminder_offsets TEXT`,
     ],
   },
+  {
+    version: 8,
+    name: '008_occurrence_end_date',
+    statements: [
+      // Additive only — event Ends date (same-day or overnight) without rewriting Starts.
+      `ALTER TABLE task_occurrences ADD COLUMN end_date TEXT`,
+    ],
+  },
 ];
 
 export const LATEST_SCHEMA_VERSION = SQLITE_MIGRATIONS[SQLITE_MIGRATIONS.length - 1].version;

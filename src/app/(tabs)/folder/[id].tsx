@@ -93,7 +93,7 @@ export default function FolderDetailScreen() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [picker, setPicker] = useState<FolderPicker | null>(null);
-  const [layout, setLayout] = useState<ListLayout>('grid');
+  const [layout, setLayout] = useState<ListLayout>('list');
   const { columns, onGridLayout, compact, gridAllowed, showGrid, windowWidth } = useFolderGridColumns(layout);
   const filterCtl = useAgendaFilterState({ status: 'all' });
   const card = useQuery((s) => s.folders.card(id), [id]);

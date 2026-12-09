@@ -55,7 +55,7 @@ Use this skill for **any** work on `ramilbatoy/ScheduleApp` (display name NeoPla
 
 ## Layout (key paths)
 
-- `src/db/` — drivers, migrations, types (schema through **v6** event `location`/`attendees`; v5 folder priority `none`; v4 subtask deadlines)
+- `src/db/` — drivers, migrations, types (schema through **v8** occurrence `end_date`; v7 end_count/reminder_offsets; v6 location/attendees; v5 folder priority `none`; v4 subtask deadlines)
 - `src/domain/` — models, repos, services (Task, CarryForward, Recurrence, Reminder, Stats, Backup, Settings, Category, Folder, agenda, `plannerGroups`)
 - `src/app/` — Expo Router (tabs, projects/folders, theme-settings, about, item edit, quick-add, categories)
 - `src/theme/` — semantic tokens, presets, ThemeProvider, Paper bridge
@@ -96,7 +96,7 @@ Use this skill for **any** work on `ramilbatoy/ScheduleApp` (display name NeoPla
 
 ## Accomplishments (keep current)
 
-**Last skill refresh:** 2026-12-10 Asia/Manila — NeoPlanner **2.0** nested-button + fidelity pass on `cursor/neoplanner-2.0-ui-8c6a` / PR #50: sibling modal backdrops; AgendaRow/SwitchRow/Chip nesting; reminder labels/presets/Done; priority Urgent→Low; Ends date no longer mutates Starts; Repeat/Category Done; EventViewSheet starts-in + attendees. **272** tests / typecheck green. No APK. Always read this skill before any future ScheduleApp prompt.  
+**Last skill refresh:** 2026-12-10 Asia/Manila — NeoPlanner **2.0** UX fix pass on `cursor/neoplanner-2.0-ui-8c6a` / PR #50: visible time wheel + wrap; remove dead pre-search icon; Ends date picker + schema v8 `end_date`; Month week accordion + progress; FAB create as modal (stay on page); default **list** view. **272** tests / typecheck green. No APK. Always read this skill before any future ScheduleApp prompt.  
 Update this section whenever a phase finishes, a PR merges, or acceptance status changes. Date entries in Asia/Manila.
 
 ### Done
@@ -152,7 +152,7 @@ Update this section whenever a phase finishes, a PR merges, or acceptance status
 | Completed states + title abbreviate | Merged to main (2026-12-04 Asia/Manila) | https://github.com/ramilbatoy/ScheduleApp/pull/48 — branch `cursor/completed-states-title-abbrev-b0a5`. Week `Nov 30 - Dec 6`; Month selected day `Fri, Dec 4`. Folder cards show upper-right **Completed** when every task and subtask is done (`allWorkComplete` / `agendasAllAppearCompleted`). Agenda rows show Completed (not Overdue/Past deadline), grey background, and check when all subtasks are done; a new incomplete subtask clears that look. Quick-add Folder, Priority, and Repeat are icon-only (Repeat opens Never/Daily/…). No APK bump in that PR (stayed 1.4.1 / versionCode 9 until 1.4.2). **262** tests. Report: `/cursor/stores/self/docs/completed-states-title-abbreviate.md` |
 | NeoPlanner 1.4.2 upgrade APK | Open (2026-12-04 Asia/Manila) | https://github.com/ramilbatoy/ScheduleApp/pull/49 — branch `cursor/neoplanner-1.4.2-d244` from `origin/main` (includes #48). `versionName` 1.4.2 / `versionCode` 10; same package `com.dayplanner.app` + debug keystore SHA-1 `5E:8F:16:06:…:F6:25` (matches 1.4.1). Android APK: `~/Desktop/git/ScheduleApp/Finalinstall/1.4.2/NeoPlanner-1.4.2-release.apk`. Schema stays v5; `schedule.db` is only opened and migrated forward. Report: `/cursor/stores/self/docs/neoplanner-1.4.2-build-report.md` |
 | NeoPlanner 2.0 Phase 1 audit | Done (2026-12-10 Asia/Manila) | Branch `cursor/neoplanner-2.0-ui-8c6a`. Architecture + all `changes/` mockups + schema plan + risks. Doc: `/cursor/stores/self/docs/neoplanner-2.0-phase1-audit.md`. `.gitignore` adds `changes/` and `Finalinstall/` (no deletes). |
-| NeoPlanner 2.0 UI slice (Phases 2–12) | Open draft (2026-12-10 Asia/Manila) | https://github.com/ramilbatoy/ScheduleApp/pull/50 — branch `cursor/neoplanner-2.0-ui-8c6a`. Day/Week/Month sections; event sheet; day-items popup; schema v6+v7; mockup fidelity + nested `<button>` fix (sibling backdrops, AgendaRow/SwitchRow). Reminder labels/presets/Done; priority order; Ends date safe; Repeat/Category Done; EventView starts-in. **272** tests. Deliverables: `/cursor/stores/self/docs/neoplanner-2.0-deliverables.md`. No APK. |
+| NeoPlanner 2.0 UI slice (Phases 2–12) | Open draft (2026-12-10 Asia/Manila) | https://github.com/ramilbatoy/ScheduleApp/pull/50 — branch `cursor/neoplanner-2.0-ui-8c6a`. Schema v6–**v8** (`end_date`). Time wheel; FAB create modal; Month week accordion + grid ≤2; default list; Ends date picker; Day sections/checklist. Deliverables: `/cursor/stores/self/docs/neoplanner-2.0-deliverables.md`. **272** tests. No APK. |
 
 ### In progress / remaining
 

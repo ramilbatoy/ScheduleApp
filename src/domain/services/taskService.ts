@@ -47,6 +47,8 @@ export interface ItemInput {
   allDay: boolean;
   startTime: TimeOfDay | null;
   endTime: TimeOfDay | null;
+  /** Event Ends civil date; omit/null = same as `date` (Starts). Must be >= date. */
+  endDate?: DateKey | null;
   deadlineAt: string | null;
   reminderOffsetMinutes: number | null;
   deadlineReminderOffsetMinutes: number | null;
@@ -101,7 +103,14 @@ export function validateItemInput(input: ItemInput): ItemInput {
   if (startTime && !isTimeOfDay(startTime)) throw new ValidationError('Start time is invalid.');
   if (endTime && !isTimeOfDay(endTime)) throw new ValidationError('End time is invalid.');
   if (endTime && !startTime) throw new ValidationError('Set a start time before an end time.');
-  if (startTime && endTime && minutesOf(endTime) <= minutesOf(startTime)) {
+  const endDateRaw = input.endDate ?? null;
+  if (endDateRaw !== null && !isDateKey(endDateRaw)) throw new ValidationError('End date is invalid.');
+  if (endDateRaw !== null && endDateRaw < input.date) {
+    throw new ValidationError('End date cannot be before the start date.');
+  }
+  const endDate = endDateRaw && endDateRaw !== input.date ? endDateRaw : null;
+  const sameDayEnd = !endDate;
+  if (sameDayEnd && startTime && endTime && minutesOf(endTime) <= minutesOf(startTime)) {
     throw new ValidationError('End time must be after the start time.');
   }
   if (input.deadlineAt && Number.isNaN(Date.parse(input.deadlineAt))) throw new ValidationError('Deadline is invalid.');
@@ -143,6 +152,7 @@ export function validateItemInput(input: ItemInput): ItemInput {
     notes: input.notes.trim(),
     startTime,
     endTime,
+    endDate,
     folderId: input.folderId || null,
     priorityExplicit: input.priorityExplicit !== false,
     ...reminders,
@@ -235,9 +245,14 @@ export class TaskService {
         await generateInstances(repos, task, rule, input.date, this.generationEnd(today, input.date), now);
         const first = (await repos.occurrences.list({ task_id: task.id, status: 'pending' }))[0];
         if (!first) throw new ValidationError('This repeat rule produces no dates. Check the end date and weekdays.');
+        if (input.endDate) {
+          await repos.occurrences.patch(first.id, { endDate: input.endDate, updatedAt: now });
+          return { ...first, endDate: input.endDate, updatedAt: now };
+        }
         return first;
       }
       const occ = newOccurrence(task, input.date, now, 'manual', null);
+      occ.endDate = input.endDate ?? null;
       await repos.occurrences.insert(occ);
       return occ;
     });
@@ -272,6 +287,7 @@ export class TaskService {
       allDay: task.allDay,
       startTime: series ? task.defaultStartTime : occ.startTime,
       endTime: series ? task.defaultEndTime : occ.endTime,
+      endDate: occ.endDate && occ.endDate !== occ.date ? occ.endDate : null,
       deadlineAt: task.deadlineAt,
       reminderOffsetMinutes: task.reminderOffsetMinutes,
       deadlineReminderOffsetMinutes: task.deadlineReminderOffsetMinutes,
@@ -322,6 +338,7 @@ export class TaskService {
           notesOverride: input.notes !== task.notes ? input.notes : null,
           startTime: input.startTime,
           endTime: input.endTime,
+          endDate: input.endDate ?? null,
           isException: true,
           updatedAt: now,
         };
@@ -369,6 +386,7 @@ export class TaskService {
           date: input.date,
           startTime: input.startTime,
           endTime: input.endTime,
+          endDate: input.endDate ?? null,
           updatedAt: now,
         });
         if (input.recurrence) {

@@ -1,29 +1,22 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 
-import type { DateKey } from '@/domain/models';
+import type { DateKey, ItemKind } from '@/domain/models';
 import { CreateChoiceModal } from '@/ui/components/CreateChoiceModal';
+import { CreateItemModal } from '@/ui/components/CreateItemModal';
 
 import { useTheme } from '../hooks';
 
-/** Floating quick-add; opens Create New (Task/Event) unless `kind` is locked. */
+/** Floating quick-add; opens Create New as an overlay (does not navigate away). */
 export function QuickAddButton({ date, kind, folderId }: { date?: DateKey; kind?: 'task' | 'event'; folderId?: string }) {
   const p = useTheme();
   const [choiceOpen, setChoiceOpen] = useState(false);
+  const [createKind, setCreateKind] = useState<ItemKind | null>(null);
 
-  function openQuickAdd(nextKind: 'task' | 'event') {
+  function openCreate(nextKind: ItemKind) {
     setChoiceOpen(false);
-    // Full New Task / New Event sheets (mockups) — not the compact quick-add composer.
-    router.push({
-      pathname: '/item/edit',
-      params: {
-        ...(date ? { date } : {}),
-        kind: nextKind,
-        ...(folderId ? { folderId } : {}),
-      },
-    });
+    setCreateKind(nextKind);
   }
 
   return (
@@ -33,7 +26,7 @@ export function QuickAddButton({ date, kind, folderId }: { date?: DateKey; kind?
         accessibilityRole="button"
         accessibilityLabel="Create new"
         onPress={() => {
-          if (kind === 'task' || kind === 'event') openQuickAdd(kind);
+          if (kind === 'task' || kind === 'event') openCreate(kind);
           else setChoiceOpen(true);
         }}
         style={({ pressed }) => [
@@ -49,7 +42,14 @@ export function QuickAddButton({ date, kind, folderId }: { date?: DateKey; kind?
       <CreateChoiceModal
         visible={choiceOpen}
         onClose={() => setChoiceOpen(false)}
-        onChoose={openQuickAdd}
+        onChoose={openCreate}
+      />
+      <CreateItemModal
+        visible={!!createKind}
+        kind={createKind ?? 'task'}
+        date={date}
+        folderId={folderId}
+        onClose={() => setCreateKind(null)}
       />
     </>
   );

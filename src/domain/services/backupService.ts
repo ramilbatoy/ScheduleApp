@@ -82,7 +82,7 @@ const DATE_COLUMNS: Record<string, string[]> = {
 };
 const TIME_COLUMNS: Record<string, string[]> = {
   tasks: ['default_start_time', 'default_end_time'],
-  task_occurrences: ['start_time', 'end_time'],
+  task_occurrences: ['start_time', 'end_time', 'end_date'],
 };
 const INSTANT_COLUMNS: Record<string, string[]> = {
   categories: ['created_at', 'updated_at'],
