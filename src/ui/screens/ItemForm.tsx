@@ -1,28 +1,31 @@
 import { router, Stack } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { combineDateTime, deadlineHasClockTime, formatDateKey, formatTime, toDateKey, todayKey } from '@/domain/dates';
-import { isNamedPriority, type DateKey, type ItemKind, type SubtaskNode } from '@/domain/models';
-import { describeOffset } from '@/domain/services/reminderService';
-import type { EditScope, ItemInput } from '@/domain/services/taskService';
+import { isNamedPriority, type DateKey, type ItemKind, type SubtaskNode, type TimeOfDay } from '@/domain/models';
+import { describeOffset, describeOffsets, startReminderOffsets } from '@/domain/services/reminderService';
+import { normalizeStartReminders, type EditScope, type ItemInput } from '@/domain/services/taskService';
 import { useAppStore, useServices, useSettings } from '@/state/appStore';
 
+import { alert } from '../components/dialogs';
 import { FolderForm } from '../components/FolderForm';
 import { FolderSelectDropdown } from '../components/FolderSelectDropdown';
 import { DatePickerModal, OptionsModal, TimePickerModal } from '../components/Pickers';
 import { PrioritySelectDropdown } from '../components/PrioritySelectDropdown';
 import { ReminderAlertModal } from '../components/ReminderAlertModal';
-import { AppText, Button, Card, ErrorState, Field, Input, LoadingState, Segmented, SelectButton, SwitchRow } from '../components/primitives';
+import { AppText, Button, Card, Chip, ErrorState, Field, Input, LoadingState, Segmented, SelectButton, SwitchRow } from '../components/primitives';
 import { ReadyScreen } from '../components/ReadyScreen';
 import { RecurrenceEditor } from '../components/RecurrenceEditor';
 import { SubtaskEditor } from '../components/SubtaskList';
 import { errorMessage, useQuery, useTheme, useToast } from '../hooks';
 import { goBackOrDashboard, useSafeAndroidBack } from '../navigation';
-import { spacing } from '../theme';
+import { radius, spacing } from '../theme';
 
 const START_OFFSETS = [0, 5, 10, 15, 30, 60, 120, 1440];
 const DEADLINE_OFFSETS = [0, 15, 60, 180, 1440, 2880, 10080];
+
+type DraftSubtask = { key: string; title: string; date: DateKey; time: TimeOfDay | null };
 
 export interface ItemFormParams {
   id?: string;
@@ -60,6 +63,7 @@ function ItemFormReady({
   const today = todayKey(services.clock);
   const editing = !!params.id;
   const scope: EditScope = params.scope ?? 'series';
+  const kindLocked = params.kind === 'task' || params.kind === 'event';
   const initial = useQuery(
     async (s): Promise<{ input: ItemInput; recurring: boolean }> => {
       if (params.id) {
@@ -67,44 +71,59 @@ function ItemFormReady({
         return { input: await s.tasks.formValues(params.id, scope), recurring: !!detail.rule };
       }
       const settings = await s.settings.get();
+      const kind = params.kind ?? 'task';
       return {
         recurring: false,
         input: {
-          kind: params.kind ?? 'task',
+          kind,
           title: params.title ?? '',
           notes: '',
           categoryId: null,
           folderId: params.folderId ?? null,
-          priority: 'medium',
+          priority: 'low',
           priorityExplicit: params.folderId ? false : true,
           date: params.date ?? today,
           allDay: false,
           startTime: null,
           endTime: null,
+          endDate: null,
           deadlineAt: null,
-          reminderOffsetMinutes: params.kind === 'event' ? settings.defaultReminderOffsetMinutes : null,
+          reminderOffsetMinutes: kind === 'event' ? settings.defaultReminderOffsetMinutes : null,
           deadlineReminderOffsetMinutes: null,
+          reminderOffsets:
+            kind === 'event' && settings.defaultReminderOffsetMinutes !== null
+              ? [settings.defaultReminderOffsetMinutes]
+              : null,
+          location: null,
+          attendees: null,
           recurrence: null,
         },
       };
     },
-    [params.id, scope, params.folderId],
+    [params.id, scope, params.folderId, params.kind],
   );
 
   if (initial.error) return <ErrorState message={initial.error} onRetry={initial.reload} />;
   if (!initial.data) return <LoadingState />;
   return (
     <Form
-      key={params.id ?? 'new'}
+      key={params.id ?? `new-${params.kind ?? 'task'}`}
       initial={initial.data.input}
       recurring={initial.data.recurring}
       editing={editing}
       scope={scope}
       occurrenceId={params.id}
+      kindLocked={kindLocked}
       embedded={embedded}
       onDone={onDone}
     />
   );
+}
+
+function dueChipLabel(date: DateKey | null, time: TimeOfDay | null, today: DateKey): string | null {
+  if (!date) return null;
+  const day = date === today ? `Today • ${formatDateKey(date, 'MMM d')}` : formatDateKey(date, 'EEE, MMM d');
+  return time ? `${day}` : day;
 }
 
 function Form({
@@ -113,6 +132,7 @@ function Form({
   editing,
   scope,
   occurrenceId,
+  kindLocked,
   embedded,
   onDone,
 }: {
@@ -121,6 +141,7 @@ function Form({
   editing: boolean;
   scope: EditScope;
   occurrenceId?: string;
+  kindLocked: boolean;
   embedded?: boolean;
   onDone?: () => void;
 }) {
@@ -136,12 +157,24 @@ function Form({
   const [v, setV] = useState<ItemInput>(initial);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [picker, setPicker] = useState<null | 'date' | 'start' | 'end' | 'deadlineDate' | 'deadlineTime' | 'category' | 'reminder' | 'deadlineReminder'>(null);
+  const [picker, setPicker] = useState<
+    null | 'date' | 'start' | 'end' | 'endDate' | 'deadlineDate' | 'deadlineTime' | 'category' | 'reminder' | 'deadlineReminder' | 'draftSubDate' | 'draftSubTime'
+  >(null);
   const [makingFolder, setMakingFolder] = useState(false);
-  /** True once the user picks an explicit priority (or editing an already-explicit item). */
+  const [makingCategory, setMakingCategory] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [attendeeDraft, setAttendeeDraft] = useState('');
+  const [draftSubs, setDraftSubs] = useState<DraftSubtask[]>([]);
+  const [draftSubKey, setDraftSubKey] = useState<string | null>(null);
   const [priorityTouched, setPriorityTouched] = useState(editing ? initial.priorityExplicit !== false : false);
   const categories = useQuery((s) => s.categories.list(), []);
   const folders = useQuery((s) => s.folders.list(), []);
+  const folderCards = useQuery((s) => s.folders.cards(), []);
+  const folderTaskCounts = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const c of folderCards.data ?? []) map[c.id] = c.taskCount;
+    return map;
+  }, [folderCards.data]);
   const subtasks = useQuery(
     async (s): Promise<SubtaskNode[]> => (occurrenceId && v.kind === 'task' ? s.subtasks.treeForOccurrence(occurrenceId) : []),
     [occurrenceId, v.kind],
@@ -160,13 +193,17 @@ function Form({
   const category = categories.data?.find((c) => c.id === v.categoryId) ?? null;
   const folder = folders.data?.find((f) => f.id === v.folderId) ?? null;
   const inheriting = v.priorityExplicit === false && !!v.folderId;
+  const attendees = (v.attendees ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
 
   const title = useMemo(() => {
-    if (!editing) return isEvent ? 'New event' : 'New task';
+    if (!editing) return isEvent ? 'New Event' : 'New Task';
     if (occurrenceOnly) return 'Edit this occurrence';
     if (recurring && scope === 'future') return 'Edit this and following';
     if (recurring) return 'Edit series';
-    return isEvent ? 'Edit event' : 'Edit task';
+    return isEvent ? 'Edit Event' : 'Edit Task';
   }, [editing, isEvent, occurrenceOnly, recurring, scope]);
 
   async function ensureReminderPermission() {
@@ -179,18 +216,38 @@ function Form({
   }
 
   async function save() {
+    if (!isEvent && deadlineDate && !deadlineTime) {
+      await alert('Due time required', 'Pick a due time when a due date is set.');
+      return;
+    }
     setSaving(true);
     try {
       await ensureReminderPermission();
+      // Tasks: assigned day stays today/params date; no start-time UI — clear times on save.
+      const payload: ItemInput = isEvent
+        ? v
+        : {
+            ...v,
+            startTime: null,
+            endTime: null,
+            allDay: false,
+            reminderOffsetMinutes: null,
+            reminderOffsets: null,
+          };
       if (editing && occurrenceId) {
-        const updated = await services.tasks.update(occurrenceId, v, scope);
+        const updated = await services.tasks.update(occurrenceId, payload, scope);
         invalidate();
         toast('Saved', 'success');
         finish();
-        // A series edit can regenerate the instance being viewed; point the detail screen at its replacement.
         if (!embedded && updated.id !== occurrenceId) setTimeout(() => router.setParams({ id: updated.id }), 0);
       } else {
-        const created = await services.tasks.create(v);
+        const created = await services.tasks.create(payload);
+        for (const draft of draftSubs.filter((d) => d.title.trim())) {
+          const deadlineAt = draft.time
+            ? combineDateTime(draft.date, draft.time).toISOString()
+            : combineDateTime(draft.date, null).toISOString();
+          await services.subtasks.add(created.id, { title: draft.title.trim(), deadlineAt });
+        }
         invalidate();
         toast(isEvent ? 'Event added' : 'Task added', 'success');
         if (embedded) finish();
@@ -203,13 +260,45 @@ function Form({
     }
   }
 
+  function addAttendee() {
+    const next = attendeeDraft.trim();
+    if (!next) return;
+    const list = [...attendees, next];
+    set({ attendees: list.join(', ') });
+    setAttendeeDraft('');
+  }
+
+  function removeAttendee(email: string) {
+    set({ attendees: attendees.filter((a) => a !== email).join(', ') || null });
+  }
+
+  function addDraftSubtask() {
+    setDraftSubs((cur) => [
+      ...cur,
+      { key: `d-${Date.now()}-${cur.length}`, title: '', date: today, time: null },
+    ]);
+  }
+
+  const activeDraft = draftSubs.find((d) => d.key === draftSubKey) ?? null;
+
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: p.background }} behavior="padding" keyboardVerticalOffset={Platform.OS === 'ios' ? 64 : 0}>
       {embedded ? null : <Stack.Screen options={{ title }} />}
       {embedded ? (
-        <AppText variant="title" style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.md }}>
-          {title}
-        </AppText>
+        <View style={[styles.sheetHeader, { borderBottomColor: p.border }]}>
+          <Button label="Cancel" tone="ghost" compact onPress={finish} testID="cancel-item-top" />
+          <AppText variant="title" style={{ flex: 1, textAlign: 'center' }} numberOfLines={1}>
+            {title}
+          </AppText>
+          <Button
+            testID="save-item-top"
+            label={editing ? 'Save' : 'Create'}
+            compact
+            onPress={save}
+            loading={saving}
+            disabled={!v.title.trim()}
+          />
+        </View>
       ) : null}
       <ScrollView
         ref={scrollRef}
@@ -222,11 +311,11 @@ function Form({
           </Card>
         ) : null}
 
-        {!editing ? (
+        {!editing && !kindLocked ? (
           <Segmented<ItemKind>
             testID="kind-segmented"
             value={v.kind}
-            onChange={(kind) => set({ kind, ...(kind === 'task' ? { allDay: false } : {}) })}
+            onChange={(kind) => set({ kind, ...(kind === 'task' ? { allDay: false, startTime: null, endTime: null } : {}) })}
             options={[
               { value: 'task', label: 'Task' },
               { value: 'event', label: 'Event' },
@@ -235,137 +324,288 @@ function Form({
         ) : null}
 
         <Field label="Title" error={error && /title/i.test(error) ? error : null}>
-          <Input testID="input-title" value={v.title} onChangeText={(title) => set({ title })} placeholder={isEvent ? 'e.g. Team meeting' : 'e.g. Submit expense report'} autoFocus={!editing} maxLength={200} />
+          <Input
+            testID="input-title"
+            value={v.title}
+            onChangeText={(title) => set({ title })}
+            placeholder={isEvent ? 'Enter event title...' : 'Enter task title...'}
+            autoFocus={!editing}
+            maxLength={200}
+          />
         </Field>
 
-        <Field label="Notes">
-          <Input testID="input-notes" value={v.notes} onChangeText={(notes) => set({ notes })} placeholder="Details, links, checklist…" multiline />
-        </Field>
-
-        {editing && occurrenceId && !isEvent ? (
-          <SubtaskEditor occurrenceId={occurrenceId} nodes={subtasks.data ?? []} testID="edit-subtasks" scrollRef={scrollRef} />
-        ) : !editing && !isEvent ? (
-          <AppText variant="caption" muted>
-            After you save, open the task to add nested subtasks with their own checkboxes and notes.
-          </AppText>
-        ) : null}
-
-        <Field
-          label={recurring && !occurrenceOnly && scope === 'series' ? 'Series starts' : 'Start Date/Time'}
-          hint={isEvent ? undefined : 'Assigned day for this item. End Date/Time below stays independent.'}>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, alignItems: 'center' }}>
-            <View style={{ flexGrow: 1, flexBasis: 180, minWidth: 160 }}>
-              <SelectButton testID="input-date" icon="calendar-outline" placeholder="Pick a date" value={formatDateKey(v.date, 'EEE, MMM d, yyyy')} onPress={() => setPicker('date')} />
-            </View>
-            {isEvent ? (
-              <View style={{ flexGrow: 1, flexBasis: 140, minWidth: 120 }}>
-                <SwitchRow testID="toggle-all-day" label="All-day" value={v.allDay} onChange={(allDay) => set({ allDay, ...(allDay ? { startTime: null, endTime: null } : {}) })} />
-              </View>
-            ) : null}
-          </View>
-        </Field>
-
-        {!v.allDay ? (
-          <View style={{ flexDirection: 'row', gap: spacing.md }}>
-            <View style={{ flex: 1 }}>
-              <Field label={isEvent ? 'Start time' : 'Start time (optional)'}>
-                <SelectButton testID="input-start" icon="time-outline" placeholder="None" value={v.startTime ? formatTime(v.startTime) : null} onPress={() => setPicker('start')} onClear={() => set({ startTime: null, endTime: null })} />
-              </Field>
-            </View>
-            <View style={{ flex: 1 }}>
-              <Field label="End time">
-                <SelectButton testID="input-end" icon="time-outline" placeholder="None" value={v.endTime ? formatTime(v.endTime) : null} onPress={() => setPicker('end')} onClear={() => set({ endTime: null })} />
-              </Field>
-            </View>
-          </View>
-        ) : null}
-
-        <View style={{ gap: spacing.lg, opacity: occurrenceOnly ? 0.5 : 1 }} pointerEvents={occurrenceOnly ? 'none' : 'auto'}>
-          <Field label="End Date/Time" hint="Independent of the start date. Shows as overdue once passed.">
-            <View style={{ flexDirection: 'row', gap: spacing.md }}>
-              <View style={{ flex: 3 }}>
-                <SelectButton testID="input-deadline-date" icon="hourglass-outline" placeholder="No end date" value={deadlineDate ? formatDateKey(deadlineDate, 'MMM d, yyyy') : null} onPress={() => setPicker('deadlineDate')} onClear={() => set({ deadlineAt: null, deadlineReminderOffsetMinutes: null })} />
-              </View>
-              {deadlineDate ? (
-                <View style={{ flex: 2 }}>
-                  <SelectButton
-                    testID="input-deadline-time"
-                    icon="time-outline"
-                    placeholder="None"
-                    value={deadlineTime ? formatTime(deadlineTime) : null}
-                    onPress={() => setPicker('deadlineTime')}
-                    onClear={deadlineTime ? () => deadlineDate && set({ deadlineAt: combineDateTime(deadlineDate, null).toISOString() }) : undefined}
+        {isEvent ? (
+          <>
+            <Field label="Date & Time">
+              <SwitchRow
+                testID="toggle-all-day"
+                label="All-day"
+                value={v.allDay}
+                onChange={(allDay) => set({ allDay, ...(allDay ? { startTime: null, endTime: null } : {}) })}
+              />
+              <AppText variant="caption" muted style={{ marginTop: spacing.sm }}>
+                Starts
+              </AppText>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.xs }}>
+                <Chip
+                  testID="input-date"
+                  label={v.date === today ? `Today • ${formatDateKey(v.date, 'MMM d')}` : formatDateKey(v.date, 'EEE, MMM d')}
+                  selected
+                  onPress={() => setPicker('date')}
+                />
+                {!v.allDay ? (
+                  <Chip
+                    testID="input-start"
+                    label={v.startTime ? formatTime(v.startTime) : 'Time'}
+                    selected={!!v.startTime}
+                    onPress={() => setPicker('start')}
                   />
-                </View>
-              ) : null}
-            </View>
-          </Field>
-
-          <Field label="Folder" hint="A project. Categories stay separate, and a task can have both.">
-            <FolderSelectDropdown
-              testID="input-folder"
-              folders={folders.data ?? []}
-              value={v.folderId ?? null}
-              includeArchivedId={v.folderId ?? null}
-              onAddNewFolder={() => setMakingFolder(true)}
-              onChange={(folderId) => {
-                if (!folderId) {
-                  // Clearing folder while inheriting → default medium; keep explicit if set.
-                  set({
-                    folderId: null,
-                    ...(inheriting ? { priorityExplicit: true, priority: 'medium' } : {}),
-                  });
-                  return;
-                }
-                const nextFolder = folders.data?.find((f) => f.id === folderId);
-                if (!priorityTouched || inheriting) {
-                  const named = nextFolder && isNamedPriority(nextFolder.priority) ? nextFolder.priority : null;
-                  set({
-                    folderId,
-                    priorityExplicit: named !== null ? false : true,
-                    priority: named ?? v.priority,
-                  });
-                  return;
-                }
-                set({ folderId });
-              }}
-            />
-          </Field>
-
-          <Field label="Priority">
-            <PrioritySelectDropdown
-              testID="input-priority"
-              value={v.priority}
-              priorityExplicit={v.priorityExplicit !== false}
-              folderId={v.folderId ?? null}
-              folderPriority={folder && isNamedPriority(folder.priority) ? folder.priority : null}
-              onChange={(next) => {
-                setPriorityTouched(true);
-                set(next);
-              }}
-            />
-          </Field>
-
-          <Field label="Category">
-            <SelectButton testID="input-category" icon="pricetag-outline" placeholder="No category" value={category?.name ?? null} onPress={() => setPicker('category')} onClear={() => set({ categoryId: null })} />
-          </Field>
-
-          <Field
-            label="Reminder"
-            hint={settings.notificationsEnabled ? (v.allDay || !v.startTime ? 'Without a start time, reminders use 9:00 AM on the day.' : undefined) : 'Notifications are turned off in Settings.'}>
-            <SelectButton testID="input-reminder" icon="notifications-outline" placeholder="No reminder" value={v.reminderOffsetMinutes !== null ? describeOffset(v.reminderOffsetMinutes) : null} onPress={() => setPicker('reminder')} onClear={() => set({ reminderOffsetMinutes: null })} />
-          </Field>
-
-          {v.deadlineAt ? (
-            <Field label="End reminder">
-              <SelectButton testID="input-deadline-reminder" icon="alarm-outline" placeholder="No end reminder" value={v.deadlineReminderOffsetMinutes !== null ? describeOffset(v.deadlineReminderOffsetMinutes) : null} onPress={() => setPicker('deadlineReminder')} onClear={() => set({ deadlineReminderOffsetMinutes: null })} />
+                ) : null}
+              </View>
+              <AppText variant="caption" muted style={{ marginTop: spacing.sm }}>
+                Ends
+              </AppText>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.xs }}>
+                <Chip
+                  testID="input-end-date"
+                  label={formatDateKey(v.endDate ?? v.date, 'EEE, MMM d')}
+                  selected
+                  onPress={() => setPicker('endDate')}
+                />
+                {!v.allDay ? (
+                  <Chip
+                    testID="input-end"
+                    label={v.endTime ? formatTime(v.endTime) : 'Time'}
+                    selected={!!v.endTime}
+                    onPress={() => setPicker('end')}
+                  />
+                ) : null}
+              </View>
             </Field>
-          ) : null}
 
-          <Field label="Repeat">
-            <RecurrenceEditor value={v.recurrence} startDate={v.date} today={today} onChange={(recurrence) => set({ recurrence })} disabled={occurrenceOnly} />
-          </Field>
-        </View>
+            <Field
+              label="Reminder"
+              hint={settings.notificationsEnabled ? undefined : 'Notifications are turned off in Settings.'}>
+              <SelectButton
+                testID="input-reminder"
+                icon="notifications-outline"
+                placeholder="+ Add reminder"
+                value={(() => {
+                  const offs = startReminderOffsets({
+                    reminderOffsetMinutes: v.reminderOffsetMinutes,
+                    reminderOffsets: v.reminderOffsets ?? null,
+                  });
+                  return offs.length ? describeOffsets(offs) : null;
+                })()}
+                onPress={() => setPicker('reminder')}
+                onClear={() => set({ reminderOffsetMinutes: null, reminderOffsets: null })}
+              />
+            </Field>
+
+            <View style={{ flexDirection: 'row', gap: spacing.md }}>
+              <View style={{ flex: 1 }}>
+                <Field label="Repeat">
+                  <RecurrenceEditor value={v.recurrence} startDate={v.date} today={today} onChange={(recurrence) => set({ recurrence })} disabled={occurrenceOnly} />
+                </Field>
+              </View>
+              <View style={{ flex: 1, opacity: occurrenceOnly ? 0.5 : 1 }} pointerEvents={occurrenceOnly ? 'none' : 'auto'}>
+                <Field label="Category">
+                  <SelectButton
+                    testID="input-category"
+                    icon="pricetag-outline"
+                    placeholder="Category"
+                    value={category?.name ?? null}
+                    onPress={() => setPicker('category')}
+                    onClear={() => set({ categoryId: null })}
+                  />
+                  <Pressable
+                    testID="add-category"
+                    onPress={() => setMakingCategory(true)}
+                    style={{ marginTop: spacing.xs }}>
+                    <AppText color={p.primary}>+ New Category</AppText>
+                  </Pressable>
+                </Field>
+              </View>
+            </View>
+
+            <Field label="Attendees (optional)">
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginBottom: spacing.sm }}>
+                {attendees.map((a) => (
+                  <Chip key={a} label={a} selected onPress={() => removeAttendee(a)} />
+                ))}
+              </View>
+              <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'center' }}>
+                <Input
+                  testID="input-attendees"
+                  value={attendeeDraft}
+                  onChangeText={setAttendeeDraft}
+                  placeholder="Add attendees or email..."
+                  style={{ flex: 1 }}
+                  onSubmitEditing={addAttendee}
+                  returnKeyType="done"
+                />
+                <Button label="Add" compact tone="secondary" onPress={addAttendee} testID="attendee-add" />
+              </View>
+            </Field>
+
+            <Field label="Location (optional)">
+              <Input
+                testID="input-location"
+                value={v.location ?? ''}
+                onChangeText={(location) => set({ location })}
+                placeholder="Add location or meeting link..."
+              />
+            </Field>
+          </>
+        ) : (
+          <>
+            {/* Task create/edit: Due default None; no start-time UI; Reminder only with due. */}
+            <Field label="Due Date" hint="Assigned day is today. Due is optional.">
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+                <Chip
+                  testID="input-deadline-date"
+                  label={dueChipLabel(deadlineDate, deadlineTime, today) ?? 'None'}
+                  selected={!!deadlineDate}
+                  onPress={() => setPicker('deadlineDate')}
+                />
+                {deadlineDate ? (
+                  <Chip
+                    testID="input-deadline-time"
+                    label={deadlineTime ? formatTime(deadlineTime) : 'Time'}
+                    selected={!!deadlineTime}
+                    onPress={() => setPicker('deadlineTime')}
+                  />
+                ) : null}
+                {deadlineDate ? (
+                  <Chip
+                    testID="clear-deadline"
+                    label="Clear"
+                    onPress={() => set({ deadlineAt: null, deadlineReminderOffsetMinutes: null })}
+                  />
+                ) : null}
+              </View>
+            </Field>
+
+            {deadlineDate ? (
+              <Field label="Reminder">
+                <SelectButton
+                  testID="input-deadline-reminder"
+                  icon="notifications-outline"
+                  placeholder="+ Add reminder"
+                  value={v.deadlineReminderOffsetMinutes !== null ? describeOffset(v.deadlineReminderOffsetMinutes, 'deadline') : null}
+                  onPress={() => setPicker('deadlineReminder')}
+                  onClear={() => set({ deadlineReminderOffsetMinutes: null })}
+                />
+              </Field>
+            ) : null}
+
+            <View style={{ flexDirection: 'row', gap: spacing.md, opacity: occurrenceOnly ? 0.5 : 1 }} pointerEvents={occurrenceOnly ? 'none' : 'auto'}>
+              <View style={{ flex: 1 }}>
+                <Field label="Folder">
+                  <FolderSelectDropdown
+                    testID="input-folder"
+                    folders={folders.data ?? []}
+                    value={v.folderId ?? null}
+                    includeArchivedId={v.folderId ?? null}
+                    taskCounts={folderTaskCounts}
+                    onAddNewFolder={() => setMakingFolder(true)}
+                    onChange={(folderId) => {
+                      if (!folderId) {
+                        set({
+                          folderId: null,
+                          ...(inheriting ? { priorityExplicit: true, priority: 'low' } : {}),
+                        });
+                        return;
+                      }
+                      const nextFolder = folders.data?.find((f) => f.id === folderId);
+                      if (!priorityTouched || inheriting) {
+                        const named = nextFolder && isNamedPriority(nextFolder.priority) ? nextFolder.priority : null;
+                        set({
+                          folderId,
+                          priorityExplicit: named !== null ? false : true,
+                          priority: named ?? v.priority,
+                        });
+                        return;
+                      }
+                      set({ folderId });
+                    }}
+                  />
+                </Field>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Field label="Priority">
+                  <PrioritySelectDropdown
+                    testID="input-priority"
+                    value={v.priority}
+                    priorityExplicit={v.priorityExplicit !== false}
+                    folderId={v.folderId ?? null}
+                    folderPriority={folder && isNamedPriority(folder.priority) ? folder.priority : null}
+                    compact
+                    onChange={(next) => {
+                      setPriorityTouched(true);
+                      set(next);
+                    }}
+                  />
+                </Field>
+              </View>
+            </View>
+
+            {editing && occurrenceId ? (
+              <SubtaskEditor occurrenceId={occurrenceId} nodes={subtasks.data ?? []} testID="edit-subtasks" scrollRef={scrollRef} />
+            ) : (
+              <Field label="Subtasks">
+                <View style={{ borderWidth: StyleSheet.hairlineWidth, borderColor: p.border, borderRadius: radius.md, padding: spacing.sm, gap: spacing.sm }}>
+                  {draftSubs.map((d) => (
+                    <View key={d.key} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+                      <Input
+                        testID={`draft-sub-title-${d.key}`}
+                        value={d.title}
+                        onChangeText={(title) => setDraftSubs((cur) => cur.map((x) => (x.key === d.key ? { ...x, title } : x)))}
+                        placeholder="Subtask title"
+                        style={{ flex: 1 }}
+                      />
+                      <Chip
+                        testID={`draft-sub-when-${d.key}`}
+                        label={
+                          d.date === today && !d.time
+                            ? 'Today'
+                            : d.time
+                              ? `${d.date === today ? 'Today' : formatDateKey(d.date, 'MMM d')} • ${formatTime(d.time)}`
+                              : formatDateKey(d.date, 'MMM d')
+                        }
+                        onPress={() => {
+                          setDraftSubKey(d.key);
+                          setPicker('draftSubDate');
+                        }}
+                      />
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Remove subtask"
+                        onPress={() => setDraftSubs((cur) => cur.filter((x) => x.key !== d.key))}>
+                        <AppText color={p.textSecondary}>✕</AppText>
+                      </Pressable>
+                    </View>
+                  ))}
+                  <Pressable testID="add-draft-subtask" onPress={addDraftSubtask}>
+                    <AppText color={p.primary}>+ Add subtask</AppText>
+                  </Pressable>
+                </View>
+              </Field>
+            )}
+          </>
+        )}
+
+        <Field label="Notes (optional)">
+          <Input testID="input-notes" value={v.notes} onChangeText={(notes) => set({ notes })} placeholder="Add notes..." multiline />
+        </Field>
+
+        {!isEvent && editing ? (
+          <View style={{ opacity: occurrenceOnly ? 0.5 : 1 }} pointerEvents={occurrenceOnly ? 'none' : 'auto'}>
+            <Field label="Repeat">
+              <RecurrenceEditor value={v.recurrence} startDate={v.date} today={today} onChange={(recurrence) => set({ recurrence })} disabled={occurrenceOnly} />
+            </Field>
+          </View>
+        ) : null}
 
         {error ? (
           <Card style={{ backgroundColor: p.errorSoft, borderColor: p.errorSoft }}>
@@ -375,54 +615,113 @@ function Form({
           </Card>
         ) : null}
 
-        <View style={{ flexDirection: 'row', gap: spacing.md }}>
-          <Button label="Cancel" tone="secondary" onPress={finish} style={{ flex: 1 }} testID="cancel-item" />
-          <Button testID="save-item" label={editing ? 'Save changes' : isEvent ? 'Add event' : 'Add task'} onPress={save} loading={saving} disabled={!v.title.trim()} style={{ flex: 2 }} />
-        </View>
+        {embedded ? null : (
+          <View style={{ flexDirection: 'row', gap: spacing.md }}>
+            <Button label="Cancel" tone="secondary" onPress={finish} style={{ flex: 1 }} testID="cancel-item" />
+            <Button
+              testID="save-item"
+              label={editing ? 'Save' : 'Create'}
+              onPress={save}
+              loading={saving}
+              disabled={!v.title.trim()}
+              style={{ flex: 2 }}
+            />
+          </View>
+        )}
       </ScrollView>
 
-      <DatePickerModal visible={picker === 'date'} value={v.date} today={today} onChange={(date) => set({ date })} onClose={() => setPicker(null)} />
+      <DatePickerModal
+        visible={picker === 'date'}
+        value={v.date}
+        today={today}
+        onChange={(date) => {
+          const endDate = v.endDate && v.endDate < date ? date : v.endDate;
+          set({ date, ...(endDate !== v.endDate ? { endDate } : {}) });
+        }}
+        onClose={() => setPicker(null)}
+      />
+      <DatePickerModal
+        visible={picker === 'endDate'}
+        value={v.endDate ?? v.date}
+        today={today}
+        title="Ends"
+        onChange={(endDate) => set({ endDate: endDate === v.date ? null : endDate })}
+        onClose={() => setPicker(null)}
+      />
       <TimePickerModal
         visible={picker === 'start'}
         value={v.startTime}
-        title="Start time"
+        title="Pick a time"
         onChange={(startTime) =>
           set({
             startTime,
             ...(v.endTime && v.endTime <= startTime ? { endTime: null } : {}),
-            // First time a start clock is chosen, apply the Settings default reminder so an OS alarm is scheduled.
             ...(v.reminderOffsetMinutes === null && settings.defaultReminderOffsetMinutes !== null
-              ? { reminderOffsetMinutes: settings.defaultReminderOffsetMinutes }
+              ? normalizeStartReminders([settings.defaultReminderOffsetMinutes], settings.defaultReminderOffsetMinutes)
               : {}),
           })
         }
         onClose={() => setPicker(null)}
       />
-      <TimePickerModal visible={picker === 'end'} value={v.endTime ?? v.startTime} title="End time" onChange={(endTime) => set({ endTime, ...(v.startTime ? {} : { startTime: endTime }) })} onClose={() => setPicker(null)} />
+      <TimePickerModal
+        visible={picker === 'end'}
+        value={v.endTime ?? v.startTime}
+        title="Pick a time"
+        onChange={(endTime) => set({ endTime, ...(v.startTime ? {} : { startTime: endTime }) })}
+        onClose={() => setPicker(null)}
+      />
       <DatePickerModal
         visible={picker === 'deadlineDate'}
         value={deadlineDate}
         today={today}
-        title="End date"
+        title="Pick a date"
         onChange={(d) => set({ deadlineAt: combineDateTime(d, deadlineTime).toISOString() })}
         onClose={() => setPicker(null)}
       />
       <TimePickerModal
         visible={picker === 'deadlineTime'}
         value={deadlineTime}
-        title="End Date/Time"
+        title="Pick a time"
         onChange={(t) => deadlineDate && set({ deadlineAt: combineDateTime(deadlineDate, t).toISOString() })}
         onClose={() => setPicker(null)}
       />
+      <DatePickerModal
+        visible={picker === 'draftSubDate'}
+        value={activeDraft?.date ?? today}
+        today={today}
+        title="Pick a date"
+        onChange={(date) => {
+          if (!draftSubKey) return;
+          setDraftSubs((cur) => cur.map((x) => (x.key === draftSubKey ? { ...x, date } : x)));
+          setPicker('draftSubTime');
+        }}
+        onClose={() => setPicker(null)}
+      />
+      <TimePickerModal
+        visible={picker === 'draftSubTime'}
+        value={activeDraft?.time ?? null}
+        title="Pick a time"
+        onChange={(time) => {
+          if (!draftSubKey) return;
+          setDraftSubs((cur) => cur.map((x) => (x.key === draftSubKey ? { ...x, time } : x)));
+          setPicker(null);
+          setDraftSubKey(null);
+        }}
+        onClose={() => {
+          setPicker(null);
+          setDraftSubKey(null);
+        }}
+      />
       <FolderForm
         visible={makingFolder}
+        mode="quick"
         onClose={() => setMakingFolder(false)}
         onSaved={(created) => {
           folders.reload();
-          // New folder on an untouched priority → auto-inherit.
+          folderCards.reload();
           if (!priorityTouched || inheriting) {
             const named = isNamedPriority(created.priority) ? created.priority : null;
-            set({ folderId: created.id, priorityExplicit: named !== null ? false : true, priority: named ?? 'medium' });
+            set({ folderId: created.id, priorityExplicit: named !== null ? false : true, priority: named ?? 'low' });
           } else {
             set({ folderId: created.id });
           }
@@ -430,34 +729,114 @@ function Form({
       />
       <OptionsModal<string | null>
         visible={picker === 'category'}
-        title="Category"
+        title="Select Category"
         value={v.categoryId}
         options={[{ value: null, label: 'No category' }, ...(categories.data ?? []).map((c) => ({ value: c.id, label: c.name, color: c.color }))]}
         onChange={(categoryId) => set({ categoryId })}
         onClose={() => setPicker(null)}
+        confirmLabel="Done"
       />
       <ReminderAlertModal
         visible={picker === 'reminder'}
-        title="Alert"
+        title="Set Reminder"
         kind="start"
+        multi
         value={v.reminderOffsetMinutes}
+        values={startReminderOffsets({
+          reminderOffsetMinutes: v.reminderOffsetMinutes,
+          reminderOffsets: v.reminderOffsets ?? null,
+        })}
         offsets={START_OFFSETS}
         defaultOnOffset={settings.defaultReminderOffsetMinutes ?? 10}
         onChange={(reminderOffsetMinutes) => set({ reminderOffsetMinutes })}
+        onChangeValues={(offsets) => set(normalizeStartReminders(offsets, null))}
         onClose={() => setPicker(null)}
         testID="reminder-alert"
       />
       <ReminderAlertModal
         visible={picker === 'deadlineReminder'}
-        title="End alert"
+        title="Set Reminder"
         kind="deadline"
         value={v.deadlineReminderOffsetMinutes}
         offsets={DEADLINE_OFFSETS}
-        defaultOnOffset={60}
+        defaultOnOffset={15}
         onChange={(deadlineReminderOffsetMinutes) => set({ deadlineReminderOffsetMinutes })}
         onClose={() => setPicker(null)}
         testID="deadline-reminder-alert"
       />
+      {makingCategory ? (
+        <CategoryQuickCreate
+          name={newCategoryName}
+          onName={setNewCategoryName}
+          onCancel={() => {
+            setMakingCategory(false);
+            setNewCategoryName('');
+          }}
+          onCreate={async () => {
+            const name = newCategoryName.trim();
+            if (!name) return;
+            try {
+              const created = await services.categories.create(name, '#5C59D4');
+              categories.reload();
+              set({ categoryId: created.id });
+              setMakingCategory(false);
+              setNewCategoryName('');
+              toast('Category added', 'success');
+            } catch (e) {
+              setError(errorMessage(e));
+            }
+          }}
+        />
+      ) : null}
     </KeyboardAvoidingView>
   );
 }
+
+function CategoryQuickCreate({
+  name,
+  onName,
+  onCancel,
+  onCreate,
+}: {
+  name: string;
+  onName: (v: string) => void;
+  onCancel: () => void;
+  onCreate: () => void;
+}) {
+  const p = useTheme();
+  return (
+    <View
+      style={{
+        position: 'absolute',
+        left: spacing.lg,
+        right: spacing.lg,
+        bottom: spacing.xl,
+        backgroundColor: p.surface,
+        borderRadius: radius.lg,
+        borderWidth: StyleSheet.hairlineWidth,
+        borderColor: p.border,
+        padding: spacing.lg,
+        gap: spacing.md,
+      }}
+      testID="category-quick-create">
+      <AppText variant="title">New Category</AppText>
+      <Input testID="new-category-name" value={name} onChangeText={onName} placeholder="Category name" autoFocus />
+      <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm }}>
+        <Button label="Cancel" tone="ghost" compact onPress={onCancel} />
+        <Button label="Create" compact onPress={onCreate} testID="new-category-save" />
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  sheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+});

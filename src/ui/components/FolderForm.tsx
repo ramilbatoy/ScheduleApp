@@ -120,12 +120,14 @@ function FolderFormBody({
               maxHeight: keyboardInset > 0 ? '100%' : '92%',
             },
           ]}>
-          <AppText variant="title">{folder ? (mode === 'quick' ? 'Quick edit' : 'Full edit') : 'New folder'}</AppText>
+          <AppText variant="title">
+            {folder ? (mode === 'quick' ? 'Quick edit' : 'Full edit') : 'New Folder'}
+          </AppText>
           <ScrollView
             ref={scrollRef as never}
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{ gap: spacing.md, paddingBottom: spacing.sm }}>
-            <Field label="Name">
+            <Field label={mode === 'quick' && !folder ? 'Folder Name' : 'Name'}>
               <Input testID="folder-name" value={value.name} onChangeText={(name) => setValue((v) => ({ ...v, name }))} placeholder="e.g. Website launch" maxLength={60} />
             </Field>
             {mode === 'full' ? (
@@ -156,6 +158,39 @@ function FolderFormBody({
               </Field>
             </View>
             ) : null}
+            {mode === 'quick' ? (
+              <>
+                <Field label="Color">
+                  <View style={styles.wrap} testID="folder-color-inline">
+                    {FOLDER_COLORS.map((color) => (
+                      <Pressable
+                        key={color}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Color ${color}`}
+                        accessibilityState={{ selected: value.color === color }}
+                        onPress={() => setValue((v) => ({ ...v, color }))}
+                        style={[styles.swatch, { backgroundColor: color }, value.color === color && { borderColor: p.text, borderWidth: 2 }]}
+                      />
+                    ))}
+                  </View>
+                </Field>
+                <Field label="Icon">
+                  <View style={styles.wrap} testID="folder-icon-inline">
+                    {FOLDER_ICONS.map((icon) => (
+                      <Pressable
+                        key={icon}
+                        accessibilityRole="button"
+                        accessibilityLabel={icon}
+                        accessibilityState={{ selected: value.icon === icon }}
+                        onPress={() => setValue((v) => ({ ...v, icon }))}
+                        style={[styles.iconPick, { backgroundColor: value.icon === icon ? p.primarySoft : p.surfaceVariant }]}>
+                        <Icon name={icon as IconName} color={value.icon === icon ? p.primary : p.textSecondary} />
+                      </Pressable>
+                    ))}
+                  </View>
+                </Field>
+              </>
+            ) : (
             <View style={styles.options} testID="folder-options-row">
               <Pressable
                 testID="folder-color"
@@ -175,7 +210,7 @@ function FolderFormBody({
                 <Icon name="image-outline" color={p.textSecondary} />
                 <AppText numberOfLines={1}>Icon</AppText>
               </Pressable>
-              {mode === 'full' && showPriority ? (
+              {showPriority ? (
                 <Pressable
                   testID="folder-priority"
                   accessibilityRole="button"
@@ -185,7 +220,7 @@ function FolderFormBody({
                   <Icon name={priorityNamed ? 'flag' : 'flag-outline'} color={priorityNamed ? p.priority[value.priority as Priority] : p.textSecondary} />
                 </Pressable>
               ) : null}
-              {mode === 'full' && showTarget ? (
+              {showTarget ? (
                 <Chip
                   testID="folder-target"
                   icon="flag-outline"
@@ -195,8 +230,9 @@ function FolderFormBody({
                   flexible
                 />
               ) : null}
-              {mode === 'full' && showTarget && value.targetDate ? <Chip label="Clear" onPress={() => setValue((v) => ({ ...v, targetDate: null }))} /> : null}
+              {showTarget && value.targetDate ? <Chip label="Clear" onPress={() => setValue((v) => ({ ...v, targetDate: null }))} /> : null}
             </View>
+            )}
             {error ? <AppText color={p.error}>{error}</AppText> : null}
           </ScrollView>
           <View style={{ flexDirection: 'row', gap: spacing.md }}>

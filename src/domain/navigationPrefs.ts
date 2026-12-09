@@ -34,10 +34,10 @@ export interface NavigationPrefs {
 
 /**
  * Shortcuts shown until the user customizes the drawer.
- * Day, Calendar (Month on Day), Tasks, and Events stay on the bottom tabs.
+ * Day, Calendar (`/calendar`), Tasks, and Events stay on the bottom tabs.
  * Statistics and Settings are drawer items, not tabs.
  * The Projects row is the Folders screen (`/projects`); there is no second route.
- * There is no `/calendar` route — footer Calendar focuses Month on Day.
+ * Footer Calendar opens `/calendar` (full-month grid). Day tab Month is week accordion.
  */
 export const DEFAULT_DRAWER_ORDER: NavItemId[] = ['projects', 'statistics', 'settings', 'backup', 'about'];
 

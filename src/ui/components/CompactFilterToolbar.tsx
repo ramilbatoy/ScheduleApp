@@ -95,7 +95,7 @@ export function CompactFilterToolbar({
               color={searchOpen ? p.primary : undefined}
             />
           </View>
-          <IconButton testID={`${testID}-filters`} icon="filter-outline" label="Filters" onPress={() => onFiltersOpenChange(true)} />
+          <IconButton testID={`${testID}-filters`} icon="options-outline" label="Filters" onPress={() => onFiltersOpenChange(true)} />
           {trailing}
           {layout && onLayoutChange ? <ViewLayoutToggle testID={`${testID}-layout`} layout={layout} onChange={onLayoutChange} /> : null}
         </View>

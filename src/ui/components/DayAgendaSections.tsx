@@ -1,0 +1,156 @@
+import { useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import type { Agenda } from '@/domain/models';
+import { compareAgenda, sortAgendaItems } from '@/domain/services/agendaService';
+import { agendaAppearsCompleted } from '@/domain/services/subtaskService';
+import { AgendaRow } from '@/ui/components/AgendaRow';
+import { type ListLayout } from '@/ui/components/ViewLayoutToggle';
+import { AppText, Icon } from '@/ui/components/primitives';
+import { useFolderGridColumns } from '@/ui/hooks/useFolderGridColumns';
+import { folderGridCellStyle, folderGridListStyle, folderGridWrapStyle } from '@/ui/layout/folderGrid';
+import { useTheme } from '@/ui/hooks';
+import { radius, spacing } from '@/ui/theme';
+
+/** Split a day slice into Events → Tasks → Completed (mockup order). */
+export function splitDayAgendaSections(items: readonly Agenda[]): {
+  events: Agenda[];
+  tasks: Agenda[];
+  completed: Agenda[];
+} {
+  const events: Agenda[] = [];
+  const tasks: Agenda[] = [];
+  const completed: Agenda[] = [];
+  for (const a of items) {
+    if (a.occurrence.status === 'cancelled') continue;
+    if (agendaAppearsCompleted(a) || a.occurrence.status === 'completed') {
+      completed.push(a);
+      continue;
+    }
+    if (a.task.kind === 'event') events.push(a);
+    else tasks.push(a);
+  }
+  // Events by start time; Tasks by priority (then time); Completed keep time order.
+  return {
+    events: [...events].sort(compareAgenda),
+    tasks: sortAgendaItems(tasks, 'priority'),
+    completed: [...completed].sort(compareAgenda),
+  };
+}
+
+function CollapsibleSection({
+  title,
+  count,
+  defaultOpen,
+  testID,
+  children,
+}: {
+  title: string;
+  count: number;
+  defaultOpen: boolean;
+  testID: string;
+  children: ReactNode;
+}) {
+  const p = useTheme();
+  const [open, setOpen] = useState(defaultOpen);
+  if (count <= 0) return null;
+  return (
+    <View style={{ gap: spacing.sm }} testID={testID}>
+      <Pressable
+        testID={`${testID}-toggle`}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={`${open ? 'Collapse' : 'Expand'} ${title}`}
+        onPress={() => setOpen((v) => !v)}
+        style={styles.sectionHeader}>
+        <AppText variant="heading" testID={`${testID}-title`}>
+          {title} ({count})
+        </AppText>
+        <Icon name={open ? 'chevron-up' : 'chevron-down'} color={p.textSecondary} />
+      </Pressable>
+      {open ? children : null}
+    </View>
+  );
+}
+
+function AgendaGridList({
+  items,
+  testPrefix,
+  layout,
+  showDate,
+  completedTone,
+}: {
+  items: Agenda[];
+  testPrefix: string;
+  layout: ListLayout;
+  showDate?: (a: Agenda) => boolean;
+  completedTone?: boolean;
+}) {
+  const { columns, onGridLayout, compact, showGrid } = useFolderGridColumns(layout);
+  return (
+    <View
+      style={showGrid ? folderGridWrapStyle() : folderGridListStyle()}
+      onLayout={onGridLayout}
+      testID={showGrid ? `${testPrefix}-grid` : undefined}>
+      {items.map((a, i) => (
+        <View key={a.occurrence.id} style={showGrid ? folderGridCellStyle(columns) : { minWidth: 0 }}>
+          <AgendaRow
+            a={a}
+            compact={compact}
+            showDate={showDate?.(a)}
+            completedTone={completedTone}
+            testID={`${testPrefix}-${i}`}
+          />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/**
+ * NeoPlanner 2.0 Day listing: Events → Tasks → Completed.
+ * Tasks start collapsed (subtasks behind chevron). Completed starts collapsed.
+ */
+export function DayAgendaSections({
+  items,
+  layout = 'list',
+  showDate,
+  testID = 'day-sections',
+}: {
+  items: readonly Agenda[];
+  layout?: ListLayout;
+  showDate?: (a: Agenda) => boolean;
+  testID?: string;
+}) {
+  const { events, tasks, completed } = splitDayAgendaSections(items);
+  if (!events.length && !tasks.length && !completed.length) return null;
+  return (
+    <View style={{ gap: spacing.md }} testID={testID}>
+      <CollapsibleSection title="Events" count={events.length} defaultOpen testID={`${testID}-events`}>
+        <AgendaGridList items={events} testPrefix={`${testID}-event`} layout={layout} showDate={showDate} />
+      </CollapsibleSection>
+      <CollapsibleSection title="Tasks" count={tasks.length} defaultOpen testID={`${testID}-tasks`}>
+        <AgendaGridList items={tasks} testPrefix={`${testID}-task`} layout={layout} showDate={showDate} />
+      </CollapsibleSection>
+      <CollapsibleSection title="Completed" count={completed.length} defaultOpen={false} testID={`${testID}-completed`}>
+        <AgendaGridList
+          items={completed}
+          testPrefix={`${testID}-done`}
+          layout={layout}
+          showDate={showDate}
+          completedTone
+        />
+      </CollapsibleSection>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: spacing.xs,
+    borderRadius: radius.sm,
+  },
+});

@@ -1,0 +1,301 @@
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { Modal, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+
+import { combineDateTime, formatAssignedOrDate, formatTime, todayKey } from '@/domain/dates';
+import { describeRule } from '@/domain/recurrence';
+import { displayTitle } from '@/domain/services/agendaService';
+import { describeOffsets, startReminderOffsets } from '@/domain/services/reminderService';
+import type { EditScope } from '@/domain/services/taskService';
+import { useAppStore } from '@/state/appStore';
+import { choose, confirm } from '@/ui/components/dialogs';
+import { AppText, Badge, Icon, IconButton } from '@/ui/components/primitives';
+import { useAction, useQuery, useTheme } from '@/ui/hooks';
+import { radius, spacing } from '@/ui/theme';
+
+/**
+ * NeoPlanner 2.0 event detail bottom sheet (event-viewpop.jpeg):
+ * close, edit, overflow Duplicate / Share / Delete.
+ */
+export function EventViewSheet() {
+  const p = useTheme();
+  const status = useAppStore((s) => s.status);
+  const occurrenceId = useAppStore((s) => s.eventSheetOccurrenceId);
+  const close = useAppStore((s) => s.closeEventSheet);
+  const openEventSheet = useAppStore((s) => s.openEventSheet);
+  const run = useAction();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const detail = useQuery((s) => (occurrenceId ? s.tasks.getDetail(occurrenceId) : Promise.resolve(null)), [occurrenceId]);
+  const visible = status === 'ready' && !!occurrenceId;
+  const services = useAppStore((s) => s.services);
+  const today = services ? todayKey(services.clock) : '';
+
+  if (!visible) return null;
+
+  const d = detail.data;
+  const loading = !!occurrenceId && !detail.data && !detail.error;
+
+  async function askScope(action: 'edit' | 'delete'): Promise<EditScope | null> {
+    if (!d?.rule) return 'series';
+    return choose<EditScope>(
+      action === 'edit' ? 'Edit recurring event' : 'Delete Recurring Event?',
+      action === 'edit'
+        ? 'Which occurrences do you want to change?'
+        : `Choose which occurrences of '${displayTitle(d)}' you want to delete.`,
+      [
+        { label: 'This event only', value: 'occurrence', tone: 'secondary' },
+        { label: 'This and following events', value: 'future', tone: 'secondary' },
+        { label: 'All events in series', value: 'series', tone: action === 'delete' ? 'danger' : 'primary' },
+      ],
+    );
+  }
+
+  async function onEdit() {
+    if (!d) return;
+    setMenuOpen(false);
+    const scope = await askScope('edit');
+    if (!scope) return;
+    close();
+    router.push({ pathname: '/item/edit', params: { id: d.occurrence.id, scope } });
+  }
+
+  async function onDelete() {
+    if (!d) return;
+    setMenuOpen(false);
+    const scope = await askScope('delete');
+    if (!scope) return;
+    if (!d.rule && !(await confirm('Delete this event?', `"${displayTitle(d)}" will be removed.`, 'Delete', true))) return;
+    const ok = await run((s) => s.tasks.delete(d.occurrence.id, scope).then(() => true), 'Deleted');
+    if (ok) close();
+  }
+
+  async function onDuplicate() {
+    if (!d) return;
+    setMenuOpen(false);
+    const copy = await run((s) => s.tasks.duplicate(d.occurrence.id), 'Duplicated');
+    if (copy) {
+      close();
+      openEventSheet(copy.id);
+    }
+  }
+
+  async function onShare() {
+    if (!d) return;
+    setMenuOpen(false);
+    const notes = d.occurrence.notesOverride ?? d.task.notes;
+    const when = formatAssignedOrDate(d.occurrence.date, d.occurrence.startTime, d.task.allDay);
+    const bits = [displayTitle(d), when];
+    if (d.task.location) bits.push(d.task.location);
+    if (d.task.attendees) bits.push(`Attendees: ${d.task.attendees}`);
+    if (notes) bits.push(notes);
+    await Share.share({ message: bits.join('\n'), title: displayTitle(d) });
+  }
+
+  const timeLabel = d
+    ? d.task.allDay
+      ? 'All day'
+      : d.occurrence.startTime
+        ? `${formatTime(d.occurrence.startTime)}${d.occurrence.endTime ? ` – ${formatTime(d.occurrence.endTime)}` : ''}`
+        : 'Anytime'
+    : '';
+
+  const startsInLabel = (() => {
+    if (!d || d.task.allDay || !d.occurrence.startTime || d.occurrence.date !== today) return null;
+    const start = combineDateTime(d.occurrence.date, d.occurrence.startTime);
+    const mins = Math.round((start.getTime() - Date.now()) / 60000);
+    if (mins < 0 || mins > 24 * 60) return null;
+    if (mins === 0) return 'Starting now';
+    if (mins === 1) return 'Starts in 1 min';
+    if (mins < 60) return `Starts in ${mins} mins`;
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    if (m === 0) return `Starts in ${h} hour${h === 1 ? '' : 's'}`;
+    return `Starts in ${h}h ${m}m`;
+  })();
+
+  const attendeeList = d?.task.attendees
+    ? d.task.attendees
+        .split(/[,;\n]+/)
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : [];
+
+  return (
+    <Modal visible transparent animationType="slide" onRequestClose={close}>
+      <View style={styles.backdrop}>
+        <Pressable
+          testID="event-sheet-backdrop"
+          style={StyleSheet.absoluteFill}
+          onPress={close}
+          accessibilityRole="button"
+          accessibilityLabel="Dismiss"
+        />
+        <View testID="event-sheet" style={[styles.sheet, { backgroundColor: p.surface, borderColor: p.border }]}>
+          <View style={[styles.handle, { backgroundColor: p.border }]} />
+          <View style={styles.header}>
+            <IconButton testID="event-sheet-close" icon="close" label="Close" onPress={close} />
+            <View style={{ flex: 1 }} />
+            <IconButton testID="event-sheet-edit" icon="create-outline" label="Edit" onPress={onEdit} />
+            <View>
+              <IconButton
+                testID="event-sheet-more"
+                icon="ellipsis-vertical"
+                label="More"
+                onPress={() => setMenuOpen((v) => !v)}
+              />
+              {menuOpen ? (
+                <View style={[styles.menu, { backgroundColor: p.surface, borderColor: p.border }]} testID="event-sheet-menu">
+                  <MenuRow label="Duplicate" icon="copy-outline" onPress={onDuplicate} />
+                  <MenuRow label="Share" icon="share-outline" onPress={onShare} />
+                  <MenuRow label="Delete" icon="trash-outline" danger onPress={onDelete} />
+                </View>
+              ) : null}
+            </View>
+          </View>
+
+          {detail.error ? (
+            <AppText color={p.error} style={{ padding: spacing.lg }}>
+              {detail.error}
+            </AppText>
+          ) : null}
+          {loading ? (
+            <AppText muted style={{ padding: spacing.lg }}>
+              Loading…
+            </AppText>
+          ) : null}
+
+          {d ? (
+            <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.xl, gap: spacing.md }}>
+              {d.category ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+                  <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: d.category.color }} />
+                  <AppText variant="caption" color={d.category.color}>
+                    {d.category.name}
+                  </AppText>
+                </View>
+              ) : null}
+              <AppText variant="display" testID="event-sheet-title">
+                {displayTitle(d)}
+              </AppText>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' }}>
+                <Icon name="time-outline" size={16} color={p.textSecondary} />
+                <AppText variant="body">
+                  {formatAssignedOrDate(d.occurrence.date, null, true)}
+                  {timeLabel !== 'Anytime' && timeLabel !== 'All day' ? ` • ${timeLabel}` : timeLabel === 'All day' ? ' • All day' : ''}
+                </AppText>
+              </View>
+              {startsInLabel ? (
+                <Badge label={startsInLabel} color={p.success} background={p.successSoft} icon="flash-outline" />
+              ) : d.occurrence.date === today && d.occurrence.startTime ? (
+                <Badge label="Today" color={p.success} background={p.successSoft} icon="flash-outline" />
+              ) : null}
+              {d.rule ? <Badge label={describeRule(d.rule)} color={p.primary} background={`${p.primary}18`} icon="repeat" /> : null}
+              {startReminderOffsets(d.task).length ? (
+                <Badge
+                  label={describeOffsets(startReminderOffsets(d.task))}
+                  color={p.textSecondary}
+                  background={p.surfaceVariant}
+                  icon="notifications-outline"
+                />
+              ) : null}
+              {d.task.location ? (
+                <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' }}>
+                  <Icon name="location-outline" size={16} color={p.textSecondary} />
+                  <AppText style={{ flex: 1 }}>{d.task.location}</AppText>
+                </View>
+              ) : null}
+              {attendeeList.length ? (
+                <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' }}>
+                  <Icon name="people-outline" size={16} color={p.textSecondary} />
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <AppText>
+                      {attendeeList.length} Attendee{attendeeList.length === 1 ? '' : 's'}
+                    </AppText>
+                    <AppText variant="caption" muted>
+                      {attendeeList.join(', ')}
+                    </AppText>
+                  </View>
+                </View>
+              ) : null}
+              {d.occurrence.notesOverride ?? d.task.notes ? (
+                <View style={{ gap: spacing.xs }}>
+                  <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'center' }}>
+                    <Icon name="document-text-outline" size={16} color={p.textSecondary} />
+                    <AppText variant="label" muted>
+                      Notes
+                    </AppText>
+                  </View>
+                  <AppText>{d.occurrence.notesOverride ?? d.task.notes}</AppText>
+                </View>
+              ) : null}
+              <Pressable
+                testID="event-sheet-open-full"
+                accessibilityRole="button"
+                onPress={() => {
+                  close();
+                  router.push({ pathname: '/item/[id]', params: { id: d.occurrence.id } });
+                }}>
+                <AppText color={p.primary}>Open full details</AppText>
+              </Pressable>
+            </ScrollView>
+          ) : null}
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+function MenuRow({
+  label,
+  icon,
+  onPress,
+  danger,
+}: {
+  label: string;
+  icon: 'copy-outline' | 'share-outline' | 'trash-outline';
+  onPress: () => void;
+  danger?: boolean;
+}) {
+  const p = useTheme();
+  return (
+    <Pressable
+      testID={`event-sheet-menu-${label.toLowerCase()}`}
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [styles.menuRow, pressed && { opacity: 0.7 }]}>
+      <Icon name={icon} size={18} color={danger ? p.error : p.text} />
+      <AppText color={danger ? p.error : p.text}>{label}</AppText>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(15,18,32,0.4)' },
+  sheet: {
+    maxHeight: '88%',
+    borderTopLeftRadius: radius.lg,
+    borderTopRightRadius: radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingBottom: spacing.lg,
+  },
+  handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, marginTop: spacing.sm },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.sm, minHeight: 48 },
+  menu: {
+    position: 'absolute',
+    right: 0,
+    top: 44,
+    minWidth: 160,
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingVertical: spacing.xs,
+    zIndex: 20,
+    elevation: 8,
+  },
+  menuRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+});

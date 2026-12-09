@@ -45,6 +45,11 @@ export async function confirm(title: string, message: string, confirmLabel = 'Co
   return r === true;
 }
 
+/** Single-button validation / info popup. */
+export async function alert(title: string, message: string, okLabel = 'OK'): Promise<void> {
+  await choose(title, message, [{ label: okLabel, value: true, tone: 'primary' }]);
+}
+
 export function DialogHost() {
   const p = useTheme();
   const current = useDialogStore((s) => s.current);

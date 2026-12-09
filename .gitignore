@@ -54,3 +54,7 @@ Finalinstall/**/*.zip
 !Finalinstall/README.md
 !Finalinstall/**/README.md
 !Finalinstall/Neo.jpeg
+
+# Local mockups and sideload trees (keep on disk; never commit)
+changes/
+Finalinstall/

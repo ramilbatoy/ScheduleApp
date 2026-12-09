@@ -1,11 +1,11 @@
 import { create } from 'zustand';
 
-import type { AppSettings } from '../domain/models';
+import type { AppSettings, DateKey } from '../domain/models';
 import type { AppServices } from '../domain/services/container';
 
 type Status = 'loading' | 'ready' | 'error';
 
-/** Day tab Day|Week|Month segment. Footer Calendar focuses Month on the Day route. */
+/** Day tab Day|Week|Month segment. Footer Calendar is the separate `/calendar` route. */
 export type DashMode = 'today' | 'week' | 'month';
 
 interface AppState {
@@ -22,6 +22,10 @@ interface AppState {
   dayFocusToken: number;
   /** Bumped when the drawer Back up row should scroll Settings to Backup & restore. */
   settingsBackupToken: number;
+  /** NeoPlanner 2.0 event bottom sheet (occurrence id). */
+  eventSheetOccurrenceId: string | null;
+  /** Month/Week day items popup civil date. */
+  dayItemsPopupDate: DateKey | null;
   setReady(services: AppServices, settings: AppSettings): void;
   setError(message: string): void;
   setLoading(): void;
@@ -32,9 +36,13 @@ interface AppState {
   setDashMode(mode: DashMode): void;
   /** Footer Day tab: Month/Week → Day segment and jump the date strip to today. */
   requestDayFocus(): void;
-  /** Footer Calendar icon: Day route with Month segment (no `/calendar` route). */
+  /** @deprecated Prefer navigating to `/calendar`. Kept for older call sites. */
   requestMonthFocus(): void;
   requestSettingsBackup(): void;
+  openEventSheet(occurrenceId: string): void;
+  closeEventSheet(): void;
+  openDayItemsPopup(date: DateKey): void;
+  closeDayItemsPopup(): void;
 }
 
 export const useAppStore = create<AppState>((set) => ({
@@ -47,6 +55,8 @@ export const useAppStore = create<AppState>((set) => ({
   dashMode: 'today',
   dayFocusToken: 0,
   settingsBackupToken: 0,
+  eventSheetOccurrenceId: null,
+  dayItemsPopupDate: null,
   setReady: (services, settings) => set({ status: 'ready', services, settings, error: null }),
   setError: (message) => set({ status: 'error', error: message }),
   setLoading: () => set({ status: 'loading', error: null }),
@@ -59,6 +69,10 @@ export const useAppStore = create<AppState>((set) => ({
   requestDayFocus: () => set((s) => ({ dashMode: 'today', dayFocusToken: s.dayFocusToken + 1 })),
   requestMonthFocus: () => set({ dashMode: 'month' }),
   requestSettingsBackup: () => set((s) => ({ settingsBackupToken: s.settingsBackupToken + 1 })),
+  openEventSheet: (occurrenceId) => set({ eventSheetOccurrenceId: occurrenceId, dayItemsPopupDate: null }),
+  closeEventSheet: () => set({ eventSheetOccurrenceId: null }),
+  openDayItemsPopup: (date) => set({ dayItemsPopupDate: date }),
+  closeDayItemsPopup: () => set({ dayItemsPopupDate: null }),
 }));
 
 export function useServices(): AppServices {

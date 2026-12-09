@@ -24,11 +24,23 @@ interface Desired {
 
 const keyOf = (r: { occurrenceId: string | null; kind: string; triggerAt: string }) => `${r.occurrenceId ?? '-'}|${r.kind}|${r.triggerAt}`;
 
-export function describeOffset(minutes: number): string {
-  if (minutes === 0) return 'At time';
+export function describeOffset(minutes: number, kind: 'start' | 'deadline' = 'start'): string {
+  if (minutes === 0) return kind === 'deadline' ? 'At due time' : 'At start time';
   if (minutes % 1440 === 0) return `${minutes / 1440} day${minutes === 1440 ? '' : 's'} before`;
   if (minutes % 60 === 0) return `${minutes / 60} hour${minutes === 60 ? '' : 's'} before`;
-  return `${minutes} min before`;
+  if (minutes === 1) return '1 min before';
+  return `${minutes} mins before`;
+}
+
+export function describeOffsets(minutes: number[], kind: 'start' | 'deadline' = 'start'): string {
+  return minutes.map((m) => describeOffset(m, kind)).join(', ');
+}
+
+/** Effective start-reminder offsets for a task (multi or legacy single). */
+export function startReminderOffsets(task: Pick<Task, 'reminderOffsetMinutes' | 'reminderOffsets'>): number[] {
+  if (task.reminderOffsets?.length) return [...task.reminderOffsets].sort((a, b) => a - b);
+  if (task.reminderOffsetMinutes !== null) return [task.reminderOffsetMinutes];
+  return [];
 }
 
 /**
@@ -71,21 +83,25 @@ export class ReminderService {
     const today = todayKey(this.clock);
     const out: Desired[] = [];
     const pending = await repos.occurrences.list({ task_id: task.id, status: 'pending' });
-    if (task.reminderOffsetMinutes !== null) {
+    const startOffsets = startReminderOffsets(task);
+    if (startOffsets.length) {
       const horizon = addDaysKey(today, REMINDER_HORIZON_DAYS);
       for (const o of pending.filter((x) => x.date >= today && x.date <= horizon)) {
         const time = o.startTime ?? ALL_DAY_REMINDER_TIME;
-        const at = new Date(combineDateTime(o.date, time).getTime() - task.reminderOffsetMinutes * 60000);
-        if (at <= now) continue;
-        out.push({
-          taskId: task.id,
-          occurrenceId: o.id,
-          kind: 'start',
-          offsetMinutes: task.reminderOffsetMinutes,
-          at,
-          title: o.titleOverride ?? task.title,
-          body: o.startTime ? `${task.kind === 'event' ? 'Starts' : 'Scheduled'} at ${formatTime(o.startTime)}` : 'Scheduled for today',
-        });
+        const startAt = combineDateTime(o.date, time).getTime();
+        for (const offsetMinutes of startOffsets) {
+          const at = new Date(startAt - offsetMinutes * 60000);
+          if (at <= now) continue;
+          out.push({
+            taskId: task.id,
+            occurrenceId: o.id,
+            kind: 'start',
+            offsetMinutes,
+            at,
+            title: o.titleOverride ?? task.title,
+            body: o.startTime ? `${task.kind === 'event' ? 'Starts' : 'Scheduled'} at ${formatTime(o.startTime)}` : 'Scheduled for today',
+          });
+        }
       }
     }
     if (task.deadlineAt && task.deadlineReminderOffsetMinutes !== null && pending.length > 0) {

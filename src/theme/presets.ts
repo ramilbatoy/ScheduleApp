@@ -397,7 +397,7 @@ export const THEME_PRESETS: ThemePreset[] = [
       pending: '#4F46E5',
       overdue: '#DC2626',
       disabled: '#94A3B8',
-      priority: { low: '#64748B', medium: '#2563EB', high: '#D97706', urgent: '#DC2626' },
+      priority: { urgent: '#D32F2F', high: '#F57C00', medium: '#5C59D4', low: '#2E7D32' },
     }),
     dark: darkBase({
       primary: '#8B85FF',
@@ -418,7 +418,7 @@ export const THEME_PRESETS: ThemePreset[] = [
       pending: '#8B85FF',
       overdue: '#F87171',
       disabled: '#64748B',
-      priority: { low: '#94A3B8', medium: '#60A5FA', high: '#FBBF24', urgent: '#F87171' },
+      priority: { urgent: '#F87171', high: '#FBBF24', medium: '#A5A6FF', low: '#4ADE80' },
     }),
   },
   {

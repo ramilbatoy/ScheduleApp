@@ -30,6 +30,7 @@ export default function TabLayout() {
         tabBarInactiveTintColor: p.textSecondary,
       }}>
       <Tabs.Screen name="index" options={{ title: 'Day' }} />
+      <Tabs.Screen name="calendar" options={{ title: 'Calendar' }} />
       <Tabs.Screen name="tasks" options={{ title: 'Tasks' }} />
       <Tabs.Screen name="events" options={{ title: 'Events' }} />
       {/*

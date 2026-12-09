@@ -1,5 +1,5 @@
 import { addMonths, format } from 'date-fns';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { fromDateKey, nowTimeOfDay, toDateKey } from '@/domain/dates';
@@ -28,14 +28,21 @@ const MONTH_OPTIONS = [
 
 export function Sheet({ visible, onClose, children, title }: { visible: boolean; onClose: () => void; children: React.ReactNode; title: string }) {
   const p = useTheme();
+  // Backdrop and sheet are siblings — never nest Pressables (web <button> inside <button>).
   return (
     <Modal transparent visible={visible} animationType="fade" onRequestClose={onClose}>
-      <Pressable style={[styles.backdrop, { backgroundColor: p.overlay }]} onPress={onClose}>
-        <Pressable style={[styles.sheet, { backgroundColor: p.surface }]} onPress={() => undefined}>
+      <View style={[styles.backdrop, { backgroundColor: p.overlay }]}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Dismiss"
+          onPress={onClose}
+          style={StyleSheet.absoluteFill}
+        />
+        <View style={[styles.sheet, { backgroundColor: p.surface }]}>
           <AppText variant="title">{title}</AppText>
           {children}
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }
@@ -206,14 +213,123 @@ export function DatePickerModal({
   );
 }
 
-const HOURS = Array.from({ length: 24 }, (_, i) => i);
-const MINUTES = Array.from({ length: 12 }, (_, i) => i * 5);
+const HOURS_12 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+const MINUTES_5 = Array.from({ length: 12 }, (_, i) => i * 5);
+const WHEEL_LOOPS = 40;
+const WHEEL_ITEM = 44;
+const WHEEL_VISIBLE = 5;
 
-function label12(h: number) {
-  const suffix = h >= 12 ? 'PM' : 'AM';
-  return `${h % 12 === 0 ? 12 : h % 12} ${suffix}`;
+function padLoop<T>(items: T[]): T[] {
+  const out: T[] = [];
+  for (let i = 0; i < WHEEL_LOOPS; i++) out.push(...items);
+  return out;
 }
 
+function WheelColumn<T extends string | number>({
+  items,
+  value,
+  testID,
+  format = String,
+  onChange,
+}: {
+  items: T[];
+  value: T;
+  testID: string;
+  format?: (v: T) => string;
+  onChange: (v: T) => void;
+}) {
+  const p = useTheme();
+  const data = useMemo(() => padLoop(items), [items]);
+  const midBase = Math.floor(WHEEL_LOOPS / 2) * items.length;
+  const valueIndex = Math.max(0, items.indexOf(value));
+  const startIndex = midBase + valueIndex;
+  const ref = useRef<ComponentRef<typeof ScrollView>>(null);
+  const [centerIndex, setCenterIndex] = useState(startIndex);
+  const settling = useRef(false);
+
+  function scrollToIndex(index: number, animated: boolean) {
+    ref.current?.scrollTo({ y: index * WHEEL_ITEM, animated });
+  }
+
+  function settle(offsetY: number) {
+    if (settling.current) return;
+    const raw = Math.round(offsetY / WHEEL_ITEM);
+    const clamped = Math.max(0, Math.min(data.length - 1, raw));
+    const item = data[clamped];
+    if (item !== undefined) onChange(item);
+    setCenterIndex(clamped);
+    // Keep infinite wrap away from list edges by jumping to the middle copy.
+    const edge = items.length * 2;
+    if (clamped < edge || clamped > data.length - edge) {
+      const recentered = midBase + (items.indexOf(item as T) >= 0 ? items.indexOf(item as T) : 0);
+      settling.current = true;
+      requestAnimationFrame(() => {
+        scrollToIndex(recentered, false);
+        setCenterIndex(recentered);
+        settling.current = false;
+      });
+    }
+  }
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      scrollToIndex(startIndex, false);
+      setCenterIndex(startIndex);
+    }, 32);
+    return () => clearTimeout(t);
+  }, [startIndex]);
+
+  return (
+    <View style={{ flex: 1, height: WHEEL_ITEM * WHEEL_VISIBLE, overflow: 'hidden' }} testID={testID}>
+      <View
+        pointerEvents="none"
+        style={{
+          position: 'absolute',
+          left: 2,
+          right: 2,
+          top: WHEEL_ITEM * 2,
+          height: WHEEL_ITEM,
+          borderRadius: radius.md,
+          backgroundColor: p.primarySoft,
+          zIndex: 0,
+        }}
+      />
+      <ScrollView
+        ref={ref}
+        style={{ zIndex: 1 }}
+        showsVerticalScrollIndicator={false}
+        nestedScrollEnabled
+        snapToInterval={WHEEL_ITEM}
+        disableIntervalMomentum
+        decelerationRate="fast"
+        contentContainerStyle={{ paddingVertical: WHEEL_ITEM * 2 }}
+        onLayout={() => {
+          scrollToIndex(startIndex, false);
+          setCenterIndex(startIndex);
+        }}
+        onMomentumScrollEnd={(e) => settle(e.nativeEvent.contentOffset.y)}
+        onScrollEndDrag={(e) => {
+          // Web often skips momentum; settle on drag end too.
+          settle(e.nativeEvent.contentOffset.y);
+        }}>
+        {data.map((item, i) => {
+          const selected = i === centerIndex;
+          return (
+            <View key={`${String(item)}-${i}`} style={{ height: WHEEL_ITEM, alignItems: 'center', justifyContent: 'center' }}>
+              <AppText
+                color={selected ? p.primary : p.textSecondary}
+                style={{ fontWeight: selected ? '700' : '400', fontSize: selected ? 22 : 16, lineHeight: selected ? 28 : 22 }}>
+                {format(item)}
+              </AppText>
+            </View>
+          );
+        })}
+      </ScrollView>
+    </View>
+  );
+}
+
+/** Infinite-feel hour/minute/AM-PM wheel (ptime.jpeg). Hours wrap 12↔1; minutes wrap. */
 export function TimePickerModal({
   visible,
   value,
@@ -228,37 +344,54 @@ export function TimePickerModal({
   onClose: () => void;
 }) {
   const p = useTheme();
-  const [h, setH] = useState(9);
+  const [hour12, setHour12] = useState(9);
   const [m, setM] = useState(0);
+  const [pm, setPm] = useState(false);
   useEffect(() => {
     if (!visible) return;
-    // Seed empty pickers with the current local time; never overwrite an existing/user-chosen value.
     const seed = value ?? nowTimeOfDay();
     const [hh, mm] = seed.split(':').map(Number);
-    setH(hh);
-    setM(mm);
+    const h24 = hh ?? 9;
+    setPm(h24 >= 12);
+    setHour12(((h24 + 11) % 12) + 1);
+    const snapped = MINUTES_5.includes(mm) ? mm : Math.round(mm / 5) * 5 % 60;
+    setM(snapped === 60 ? 0 : snapped);
   }, [visible, value]);
-  const minuteOptions = MINUTES.includes(m) ? MINUTES : [...MINUTES, m].sort((a, b) => a - b);
+
+  function to24(h12: number, isPm: boolean): number {
+    if (h12 === 12) return isPm ? 12 : 0;
+    return isPm ? h12 + 12 : h12;
+  }
+
+  if (!visible) return null;
+
   return (
     <Sheet visible={visible} onClose={onClose} title={title}>
-      <AppText variant="display" style={{ textAlign: 'center' }}>
-        {`${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`}
-      </AppText>
-      <View style={{ flexDirection: 'row', gap: spacing.md, height: 240 }}>
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 4 }}>
-          {HOURS.map((x) => (
-            <Pressable key={x} testID={`hour-${x}`} onPress={() => setH(x)} style={[styles.option, x === h && { backgroundColor: p.primarySoft }]}>
-              <AppText color={x === h ? p.primary : p.text}>{label12(x)}</AppText>
-            </Pressable>
-          ))}
-        </ScrollView>
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 4 }}>
-          {minuteOptions.map((x) => (
-            <Pressable key={x} testID={`minute-${x}`} onPress={() => setM(x)} style={[styles.option, x === m && { backgroundColor: p.primarySoft }]}>
-              <AppText color={x === m ? p.primary : p.text}>{`:${String(x).padStart(2, '0')}`}</AppText>
-            </Pressable>
-          ))}
-        </ScrollView>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: spacing.sm,
+          minHeight: WHEEL_ITEM * WHEEL_VISIBLE,
+        }}>
+        <WheelColumn testID="hour-wheel" items={HOURS_12} value={hour12} onChange={setHour12} />
+        <AppText variant="display" color={p.primary} style={{ marginBottom: 4 }}>
+          :
+        </AppText>
+        <WheelColumn
+          testID="minute-wheel"
+          items={MINUTES_5}
+          value={m}
+          format={(x) => String(x).padStart(2, '0')}
+          onChange={setM}
+        />
+        <WheelColumn
+          testID="ampm-wheel"
+          items={['AM', 'PM']}
+          value={pm ? 'PM' : 'AM'}
+          onChange={(v) => setPm(v === 'PM')}
+        />
       </View>
       <View style={styles.row}>
         <Button label="Cancel" tone="ghost" compact onPress={onClose} />
@@ -267,7 +400,8 @@ export function TimePickerModal({
           label="Set time"
           compact
           onPress={() => {
-            onChange(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
+            const h24 = to24(hour12, pm);
+            onChange(`${String(h24).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
             onClose();
           }}
         />
@@ -283,6 +417,8 @@ export function OptionsModal<T extends string | number | null>({
   value,
   onChange,
   onClose,
+  /** When set, selection drafts until this footer button commits (Cancel / Done). */
+  confirmLabel,
 }: {
   visible: boolean;
   title: string;
@@ -290,8 +426,14 @@ export function OptionsModal<T extends string | number | null>({
   value: T;
   onChange: (v: T) => void;
   onClose: () => void;
+  confirmLabel?: string;
 }) {
   const p = useTheme();
+  const [draft, setDraft] = useState(value);
+  useEffect(() => {
+    if (visible) setDraft(value);
+  }, [visible, value]);
+  const selected = confirmLabel ? draft : value;
   return (
     <Sheet visible={visible} onClose={onClose} title={title}>
       <ScrollView style={{ maxHeight: 380 }} contentContainerStyle={{ gap: 4 }}>
@@ -299,17 +441,35 @@ export function OptionsModal<T extends string | number | null>({
           <Pressable
             key={String(o.value)}
             testID={`option-${o.label}`}
+            accessibilityRole="button"
             onPress={() => {
-              onChange(o.value);
-              onClose();
+              if (confirmLabel) setDraft(o.value);
+              else {
+                onChange(o.value);
+                onClose();
+              }
             }}
-            style={[styles.option, { flexDirection: 'row', gap: spacing.md }, o.value === value && { backgroundColor: p.primarySoft }]}>
+            style={[styles.option, { flexDirection: 'row', gap: spacing.md }, o.value === selected && { backgroundColor: p.primarySoft }]}>
             {o.color ? <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: o.color }} /> : null}
-            <AppText color={o.value === value ? p.primary : p.text}>{o.label}</AppText>
+            <AppText color={o.value === selected ? p.primary : p.text}>{o.label}</AppText>
           </Pressable>
         ))}
       </ScrollView>
-      <Button label="Cancel" tone="ghost" compact onPress={onClose} />
+      {confirmLabel ? (
+        <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm }}>
+          <Button label="Cancel" tone="ghost" compact onPress={onClose} />
+          <Button
+            label={confirmLabel}
+            compact
+            onPress={() => {
+              onChange(draft);
+              onClose();
+            }}
+          />
+        </View>
+      ) : (
+        <Button label="Cancel" tone="ghost" compact onPress={onClose} />
+      )}
     </Sheet>
   );
 }

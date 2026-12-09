@@ -29,7 +29,7 @@ const REPEAT_PRESETS: { value: RecurrencePreset | 'none'; label: string }[] = [
 ];
 
 function recurrenceFromPreset(next: RecurrencePreset | 'none', startDate: DateKey, endDate: string | null): RecurrenceInput | null {
-  const base = { interval: 1, byMonthday: null as number | null, endDate };
+  const base = { interval: 1, byMonthday: null as number | null, endDate, endCount: null as number | null };
   switch (next) {
     case 'none':
       return null;
@@ -133,6 +133,9 @@ export default function QuickAddScreen() {
         // Timed items (task or event) get the Settings default reminder offset so alarms schedule immediately.
         reminderOffsetMinutes,
         deadlineReminderOffsetMinutes: null,
+        reminderOffsets: reminderOffsetMinutes !== null ? [reminderOffsetMinutes] : null,
+        location: null,
+        attendees: null,
         recurrence,
       });
       invalidate();

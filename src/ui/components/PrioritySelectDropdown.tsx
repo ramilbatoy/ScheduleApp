@@ -1,12 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { PRIORITIES, type Priority } from '@/domain/models';
+import { PRIORITY_SELECT_ORDER, type Priority } from '@/domain/models';
 import { PRIORITY_LABEL } from '@/ui/components/AgendaRow';
 import { useTheme } from '@/ui/hooks';
 import { radius, spacing } from '@/ui/theme';
 
-import { AppText, Icon } from './primitives';
+import { AppText, Button, Icon } from './primitives';
 
 type Props = {
   value: Priority;
@@ -23,8 +23,8 @@ type Props = {
 };
 
 /**
- * Compact priority picker. Levels only — no "Inherit folder" option.
- * When `priorityExplicit` is false and a folder is set, the trigger shows e.g. "High (Auto)".
+ * Select Priority modal (day-new-prio.jpeg): flag rows + Cancel / Apply.
+ * Applied app-wide wherever PrioritySelectDropdown is used.
  */
 export function PrioritySelectDropdown({
   value,
@@ -40,12 +40,17 @@ export function PrioritySelectDropdown({
   const [open, setOpen] = useState(false);
   const inheriting = !priorityExplicit && !!folderId;
   const effective = inheriting && folderPriority ? folderPriority : value;
+  const [draft, setDraft] = useState<Priority>(effective);
   const triggerLabel = inheriting
     ? `${PRIORITY_LABEL[effective]} (Auto)`
     : PRIORITY_LABEL[effective];
 
-  function pick(priority: Priority) {
-    onChange({ priority, priorityExplicit: true });
+  useEffect(() => {
+    if (open) setDraft(effective);
+  }, [open, effective]);
+
+  function apply() {
+    onChange({ priority: draft, priorityExplicit: true });
     setOpen(false);
   }
 
@@ -76,42 +81,57 @@ export function PrioritySelectDropdown({
           <AppText variant="caption" muted testID={`${testID}-inherited`}>
             Auto from folder. Pick a level to set it on this item.
           </AppText>
-        ) : (
-          <AppText variant="caption" muted>
-            Set on this item. It will not change when the folder priority changes.
-          </AppText>
-        )
+        ) : null
       ) : null}
 
       <Modal transparent visible={open} animationType="fade" onRequestClose={() => setOpen(false)}>
         <View style={styles.fill}>
           <Pressable style={[styles.backdrop, { backgroundColor: p.overlay }]} onPress={() => setOpen(false)} accessibilityLabel="Close priority picker" />
-          <View style={[styles.sheet, { backgroundColor: p.surface }]} accessibilityViewIsModal>
-            <AppText variant="title">Priority</AppText>
+          <View style={[styles.sheet, { backgroundColor: p.surface }]} accessibilityViewIsModal testID={`${testID}-sheet`}>
+            <View style={styles.sheetHeader}>
+              <AppText variant="title" style={{ flex: 1 }}>
+                Select Priority
+              </AppText>
+              <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={() => setOpen(false)} hitSlop={8}>
+                <Icon name="close" size={22} color={p.textSecondary} />
+              </Pressable>
+            </View>
             {inheriting ? (
               <AppText variant="caption" muted>
                 Currently {PRIORITY_LABEL[effective]} (Auto) from the folder.
               </AppText>
             ) : null}
-            <ScrollView style={{ maxHeight: 360 }} contentContainerStyle={{ gap: 4 }}>
-              {PRIORITIES.map((pr) => {
-                const selected = !inheriting && value === pr;
+            <ScrollView style={{ maxHeight: 360 }} contentContainerStyle={{ gap: spacing.sm }}>
+              {PRIORITY_SELECT_ORDER.map((pr) => {
+                const selected = draft === pr;
+                const color = p.priority[pr];
                 return (
                   <Pressable
                     key={pr}
                     testID={`${testID}-${pr}`}
                     accessibilityRole="button"
-                    onPress={() => pick(pr)}
-                    style={[styles.option, selected && { backgroundColor: p.primarySoft }]}>
-                    <View style={[styles.dot, { backgroundColor: p.priority[pr] }]} />
-                    <AppText color={selected ? p.primary : p.text}>{PRIORITY_LABEL[pr]}</AppText>
+                    accessibilityState={{ selected }}
+                    onPress={() => setDraft(pr)}
+                    style={[
+                      styles.option,
+                      {
+                        borderColor: selected ? color : p.border,
+                        backgroundColor: selected ? `${color}14` : p.surface,
+                      },
+                    ]}>
+                    <Icon name="flag" size={20} color={color} />
+                    <AppText color={selected ? color : p.text} style={{ flex: 1, fontWeight: selected ? '600' : '400' }}>
+                      {PRIORITY_LABEL[pr]}
+                    </AppText>
+                    {selected ? <Icon name="checkmark" size={20} color={color} /> : null}
                   </Pressable>
                 );
               })}
             </ScrollView>
-            <Pressable accessibilityRole="button" onPress={() => setOpen(false)} style={styles.cancel}>
-              <AppText color={p.primary}>Cancel</AppText>
-            </Pressable>
+            <View style={styles.footer}>
+              <Button label="Cancel" tone="ghost" compact onPress={() => setOpen(false)} />
+              <Button testID={`${testID}-apply`} label="Apply" compact onPress={apply} />
+            </View>
           </View>
         </View>
       </Modal>
@@ -131,6 +151,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     zIndex: 1,
   },
+  sheetHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   trigger: {
     minHeight: 48,
     borderWidth: StyleSheet.hairlineWidth,
@@ -149,13 +170,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   option: {
-    minHeight: 48,
+    minHeight: 52,
     paddingHorizontal: spacing.md,
     borderRadius: radius.md,
+    borderWidth: 1.5,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
   },
-  dot: { width: 12, height: 12, borderRadius: 6 },
-  cancel: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  footer: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
 });

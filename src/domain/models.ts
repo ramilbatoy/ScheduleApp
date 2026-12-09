@@ -66,6 +66,8 @@ export type HistoryEventType =
   | 'restored';
 
 export const PRIORITIES: Priority[] = ['low', 'medium', 'high', 'urgent'];
+/** Select Priority modal order (day-new-prio.jpeg): Urgent → Low. Sort still uses PRIORITY_RANK. */
+export const PRIORITY_SELECT_ORDER: Priority[] = ['urgent', 'high', 'medium', 'low'];
 export const FOLDER_PRIORITIES: FolderPriority[] = ['none', 'low', 'medium', 'high', 'urgent'];
 export const PRIORITY_RANK: Record<Priority, number> = { urgent: 4, high: 3, medium: 2, low: 1 };
 export const FOLDER_PRIORITY_RANK: Record<FolderPriority, number> = { none: 0, low: 1, medium: 2, high: 3, urgent: 4 };
@@ -99,6 +101,8 @@ export interface RecurringRule {
   byMonthday: number | null;
   startDate: DateKey;
   endDate: DateKey | null;
+  /** Max occurrences from startDate (Ends after N). Null = no count limit. */
+  endCount: number | null;
   timezone: string;
   /** Last civil date for which instances have been generated. */
   generatedUntil: DateKey | null;
@@ -149,6 +153,16 @@ export interface Task {
   seriesId: string | null;
   reminderOffsetMinutes: number | null;
   deadlineReminderOffsetMinutes: number | null;
+  /**
+   * Multiple start-reminder offsets in minutes.
+   * Null falls back to `reminderOffsetMinutes` alone.
+   * When set, `reminderOffsetMinutes` stays the minimum for legacy readers.
+   */
+  reminderOffsets: number[] | null;
+  /** Place or meeting link (optional; used heavily by events). */
+  location: string | null;
+  /** Free-form attendees list (optional). */
+  attendees: string | null;
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;
@@ -160,6 +174,8 @@ export interface Occurrence {
   date: DateKey;
   startTime: TimeOfDay | null;
   endTime: TimeOfDay | null;
+  /** Civil end date; null means same day as `date` (Starts). */
+  endDate: DateKey | null;
   status: OccurrenceStatus;
   completedAt: string | null;
   isCarriedForward: boolean;

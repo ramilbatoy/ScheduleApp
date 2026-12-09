@@ -13,14 +13,54 @@ import { radius, spacing, TOUCH } from '@/ui/theme';
 
 const INDENT = 18;
 
-export function SubtaskProgressBadge({ nodes }: { nodes: SubtaskNode[] }) {
+export function SubtaskProgressBadge({
+  nodes,
+  onPress,
+  expanded,
+  testID = 'subtask-progress-pill',
+}: {
+  nodes: SubtaskNode[];
+  /** When set, the pill toggles subtask expand/collapse (Day/Week/Month rows). */
+  onPress?: () => void;
+  expanded?: boolean;
+  testID?: string;
+}) {
   const p = useTheme();
   const { total, completed } = countSubtasks(nodes);
   if (!total) return null;
+  const done = completed === total;
+  const color = done ? p.success : p.primary;
+  const bg = done ? `${p.success}22` : `${p.primary}18`;
+  const body = (
+    <>
+      <Icon name="list-outline" size={12} color={color} />
+      <AppText variant="caption" color={color} style={{ fontWeight: '600' }}>
+        {completed}/{total}
+      </AppText>
+      {onPress ? <Icon name={expanded ? 'chevron-up' : 'chevron-down'} size={12} color={color} /> : null}
+    </>
+  );
+  if (onPress) {
+    return (
+      <Pressable
+        testID={testID}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: !!expanded }}
+        accessibilityLabel={`${expanded ? 'Collapse' : 'Expand'} subtasks, ${completed} of ${total}`}
+        onPress={(e) => {
+          (e as { stopPropagation?: () => void }).stopPropagation?.();
+          onPress();
+        }}
+        hitSlop={6}
+        style={[styles.progressPill, { backgroundColor: bg, borderColor: `${color}44` }]}>
+        {body}
+      </Pressable>
+    );
+  }
   return (
-    <AppText variant="caption" color={completed === total ? p.success : p.textSecondary}>
-      {completed}/{total} subtasks
-    </AppText>
+    <View testID={testID} accessibilityLabel={`${completed} of ${total} subtasks`} style={[styles.progressPill, { backgroundColor: bg, borderColor: `${color}44` }]}>
+      {body}
+    </View>
   );
 }
 
@@ -285,6 +325,7 @@ export function SubtaskEditor({
                 <View style={styles.rowActions}>
                   <Pressable
                     testID={`${testID}-nest-${n.id}`}
+                    accessibilityRole="button"
                     accessibilityLabel={`Add nested under ${n.title}`}
                     hitSlop={8}
                     onPress={() => {
@@ -296,6 +337,7 @@ export function SubtaskEditor({
                   </Pressable>
                   <Pressable
                     testID={`${testID}-edit-${n.id}`}
+                    accessibilityRole="button"
                     accessibilityLabel={`Edit ${n.title}`}
                     hitSlop={8}
                     onPress={() => {
@@ -310,6 +352,7 @@ export function SubtaskEditor({
                   </Pressable>
                   <Pressable
                     testID={`${testID}-delete-${n.id}`}
+                    accessibilityRole="button"
                     accessibilityLabel={`Delete ${n.title}`}
                     hitSlop={8}
                     onPress={() => remove(n.id, n.title)}
@@ -433,6 +476,16 @@ export function SubtaskEditor({
 }
 
 const styles = StyleSheet.create({
+  progressPill: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
   agendaNest: { paddingBottom: spacing.xs, gap: 2 },
   agendaRow: {
     flexDirection: 'row',

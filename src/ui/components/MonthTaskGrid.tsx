@@ -13,7 +13,8 @@ import { radius } from '../theme';
 import { monthMatrix, weekdayLabels } from './MonthGrid';
 import { AppText } from './primitives';
 
-const CELL_LIMIT = 3;
+/** Calendar cells show at most 1–2 items before “+N more” (calendarpage.jpeg). */
+const CELL_LIMIT = 2;
 const DOUBLE_TAP_MS = 280;
 
 export function MonthTaskGrid({
@@ -102,7 +103,7 @@ export function MonthTaskGrid({
                 testID={`month-cell-${d}`}
                 accessibilityRole={presentation === 'folders' ? 'button' : undefined}
                 accessibilityLabel={`${format(fromDateKey(d), 'EEEE, MMMM d')}${presentation === 'folders' ? folderLabel : dayItems.length ? `, ${dayItems.length} items` : ''}`}
-                accessibilityHint={onDoubleSelectDay ? 'Double tap to quick add' : undefined}
+                accessibilityHint={onDoubleSelectDay ? 'Double tap to view all items for this day' : undefined}
                 accessibilityState={{ selected: isSel }}
                 onPress={() => handleCellPress(d)}
                 style={[

@@ -1,6 +1,6 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useRef, useState, type ComponentRef } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, Share, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { formatAssignedOrDate, formatDeadline, formatTime, todayKey } from '@/domain/dates';
@@ -32,7 +32,7 @@ const HISTORY_LABEL: Record<HistoryEntry['eventType'], string> = {
   restored: 'Restored',
 };
 
-type DetailAction = 'toggle' | 'edit' | 'reschedule' | 'move-today' | 'delete' | 'open-folder';
+type DetailAction = 'toggle' | 'edit' | 'reschedule' | 'move-today' | 'delete' | 'open-folder' | 'duplicate' | 'share';
 
 function InfoRow({ icon, label, value }: { icon: IconName; label: string; value: string }) {
   const p = useTheme();
@@ -146,12 +146,28 @@ function ItemDetailBody() {
       case 'open-folder':
         if (d.folder) router.push({ pathname: '/folder/[id]', params: { id: d.folder.id } });
         return;
+      case 'duplicate': {
+        const copy = await run((s) => s.tasks.duplicate(o.id), 'Duplicated');
+        if (copy) router.replace({ pathname: '/item/[id]', params: { id: copy.id } });
+        return;
+      }
+      case 'share': {
+        const when = formatAssignedOrDate(o.date, o.startTime, d.task.allDay);
+        const bits = [displayTitle(d), when];
+        if (d.task.location) bits.push(d.task.location);
+        if (d.task.attendees) bits.push(`Attendees: ${d.task.attendees}`);
+        if (notes) bits.push(notes);
+        await Share.share({ message: bits.join('\n'), title: displayTitle(d) });
+        return;
+      }
     }
   }
 
   const actionOptions: { value: DetailAction; label: string }[] = [
     { value: 'toggle', label: o.status === 'completed' ? 'Mark not completed' : 'Mark completed' },
     { value: 'edit', label: 'Edit' },
+    { value: 'duplicate', label: 'Duplicate' },
+    { value: 'share', label: 'Share' },
     ...(pending ? [{ value: 'reschedule' as const, label: 'Reschedule' }] : []),
     ...(pending && o.date < today ? [{ value: 'move-today' as const, label: 'Move to today' }] : []),
     { value: 'delete', label: 'Delete' },
@@ -225,6 +241,8 @@ function ItemDetailBody() {
             {d.task.deadlineReminderOffsetMinutes !== null ? (
               <InfoRow icon="alarm-outline" label="Deadline alert" value={describeOffset(d.task.deadlineReminderOffsetMinutes)} />
             ) : null}
+            {d.task.location ? <InfoRow icon="location-outline" label="Location" value={d.task.location} /> : null}
+            {d.task.attendees ? <InfoRow icon="people-outline" label="Attendees" value={d.task.attendees} /> : null}
             <InfoRow icon="create-outline" label="Created" value={new Date(d.task.createdAt).toLocaleString()} />
             {o.completedAt ? <InfoRow icon="checkmark-done-outline" label="Completed" value={new Date(o.completedAt).toLocaleString()} /> : null}
           </Card>

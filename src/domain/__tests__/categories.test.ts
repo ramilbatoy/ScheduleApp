@@ -39,7 +39,7 @@ describe.each(DRIVERS)('categories (%s)', (_name, open) => {
     const occ = await app.tasks.create({
       kind: 'task', title: 'Quarterly plan', notes: '', categoryId: work.id, priority: 'high', date: '2026-03-10',
       allDay: false, startTime: null, endTime: null, deadlineAt: null, reminderOffsetMinutes: null,
-      deadlineReminderOffsetMinutes: null, recurrence: null,
+      deadlineReminderOffsetMinutes: null, reminderOffsets: null, location: null, attendees: null, recurrence: null,
     });
     expect(await app.categories.usage()).toEqual({ [work.id]: 1 });
     expect(await app.categories.delete(work.id)).toBe(1);

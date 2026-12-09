@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { PRIORITIES, type Priority } from '@/domain/models';
@@ -96,6 +96,8 @@ type Props = {
   searchPlaceholder?: string;
   layout?: ListLayout;
   onLayoutChange?: (next: ListLayout) => void;
+  /** Month title / other heading inline with search + filter icons. */
+  leading?: ReactNode;
 };
 
 /**
@@ -117,6 +119,7 @@ export function AgendaFilterBar({
   searchPlaceholder = 'Search: task, events, or folder',
   layout,
   onLayoutChange,
+  leading,
 }: Props) {
   const p = useTheme();
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -184,6 +187,7 @@ export function AgendaFilterBar({
         onFiltersOpenChange={setFiltersOpen}
         layout={layout}
         onLayoutChange={onLayoutChange}
+        leading={leading}
         filterRows={filterRows}
         filterResultCount={filterResultCount}
         onClearFilters={() => {

@@ -77,10 +77,11 @@ export function softVariant(hex: string, scheme: 'light' | 'dark', amount = 0.85
   return toHex(rgb.r * (1 - amount * 0.7), rgb.g * (1 - amount * 0.7), rgb.b * (1 - amount * 0.7));
 }
 
+/** Flag palette from day-new-prio.jpeg — used app-wide for priority accents. */
 export function defaultPriority(scheme: 'light' | 'dark'): Record<Priority, string> {
   return scheme === 'light'
-    ? { low: '#64748B', medium: '#2563EB', high: '#D97706', urgent: '#DC2626' }
-    : { low: '#94A3B8', medium: '#60A5FA', high: '#FBBF24', urgent: '#F87171' };
+    ? { urgent: '#D32F2F', high: '#F57C00', medium: '#5C59D4', low: '#2E7D32' }
+    : { urgent: '#F87171', high: '#FBBF24', medium: '#A5A6FF', low: '#4ADE80' };
 }
 
 export function withDerived(base: Omit<SemanticColors, 'onPrimary' | 'primarySoft' | 'successSoft' | 'warningSoft' | 'errorSoft' | 'infoSoft' | 'overlay' | 'textInverse' | 'priority'> & Partial<Pick<SemanticColors, 'onPrimary' | 'primarySoft' | 'successSoft' | 'warningSoft' | 'errorSoft' | 'infoSoft' | 'overlay' | 'textInverse' | 'priority'>>, scheme: 'light' | 'dark'): SemanticColors {
