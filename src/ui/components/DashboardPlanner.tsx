@@ -169,17 +169,20 @@ export function DashboardMonthView({
   anchor,
   today,
   onSelectDay,
-  onShiftMonth,
+  onShiftMonth: _onShiftMonth,
   onJumpThisMonth,
 }: {
   anchor: DateKey;
   today: DateKey;
   onSelectDay: (d: DateKey) => void;
+  /** Kept for parent API; month title opens Go To Date instead of chevron nav. */
   onShiftMonth: (dir: 1 | -1) => void;
   onJumpThisMonth: () => void;
 }) {
+  const p = useTheme();
   const services = useServices();
   const openDayItems = useAppStore((s) => s.openDayItemsPopup);
+  const openEventSheet = useAppStore((s) => s.openEventSheet);
   const [goToOpen, setGoToOpen] = useState(false);
   const [layout, setLayout] = useState<ListLayout>('grid');
   const { onGridLayout, gridAllowed, showGrid, windowWidth } = useFolderGridColumns(layout);
@@ -198,6 +201,11 @@ export function DashboardMonthView({
   const itemsByDate = projectOverdueOntoToday(groupAgendaByDate(filteredRange), overdueFiltered, today);
   const filteredDay = day.data ? applyPlannerFilter(day.data, filterCtl.filter, today, now) : [];
 
+  function openAgenda(a: Agenda) {
+    if (a.task.kind === 'event') openEventSheet(a.occurrence.id);
+    else router.push({ pathname: '/item/[id]', params: { id: a.occurrence.id } });
+  }
+
   return (
     <View style={{ gap: spacing.md }} testID="dashboard-month">
       <View
@@ -207,42 +215,7 @@ export function DashboardMonthView({
         onLayout={onGridLayout}
         style={{ height: 0, marginHorizontal: -FOLDER_GRID_GUTTER, overflow: 'hidden' }}
       />
-      <View style={styles.nav}>
-        <IconButton icon="chevron-back" label="Previous month" onPress={() => onShiftMonth(-1)} testID="dash-month-prev" />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Go to date"
-          onPress={() => setGoToOpen(true)}
-          testID="dash-month-title"
-          style={({ pressed }) => [{ flex: 1, opacity: pressed ? 0.75 : 1 }]}>
-          <AppText variant="title" style={{ textAlign: 'center' }}>
-            {format(fromDateKey(anchor), 'MMMM yyyy')}
-          </AppText>
-        </Pressable>
-        <IconButton icon="chevron-forward" label="Next month" onPress={() => onShiftMonth(1)} testID="dash-month-next" />
-      </View>
-      {!isSameMonth(anchor, today) ? (
-        <Button label="This month" compact tone="ghost" icon="today-outline" onPress={onJumpThisMonth} testID="dash-month-this" style={styles.thisWeekBtn} />
-      ) : null}
-      {range.error ? <ErrorState message={range.error} onRetry={range.reload} /> : null}
-      {!range.data && !range.error ? <LoadingState /> : null}
-      {range.data ? (
-        <Card style={{ padding: spacing.sm }} testID="dash-month-full-grid">
-          <MonthTaskGrid
-            month={anchor}
-            selected={anchor}
-            today={today}
-            itemsByDate={itemsByDate}
-            now={now}
-            presentation="folders"
-            onSelectDay={onSelectDay}
-            onDoubleSelectDay={(d) => {
-              onSelectDay(d);
-              openDayItems(d);
-            }}
-          />
-        </Card>
-      ) : null}
+      {/* Month title (Go To Date) + search/filter inline — no All/Work chip row (calendarpage.jpeg). */}
       <AgendaFilterBar
         testID="dash-month-filter"
         state={filterCtl.state}
@@ -255,7 +228,45 @@ export function DashboardMonthView({
         filterResultCount={range.data ? filteredDay.length : undefined}
         layout={gridAllowed ? layout : undefined}
         onLayoutChange={gridAllowed ? setLayout : undefined}
+        leading={
+          <View style={styles.monthTitleRow}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Go to date"
+              onPress={() => setGoToOpen(true)}
+              testID="dash-month-title"
+              style={({ pressed }) => [{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 4, opacity: pressed ? 0.75 : 1 }]}>
+              <AppText variant="title" numberOfLines={1} style={{ flexShrink: 1 }}>
+                {format(fromDateKey(anchor), 'MMMM yyyy')}
+              </AppText>
+              <AppText color={p.textSecondary}>▾</AppText>
+            </Pressable>
+            {!isSameMonth(anchor, today) ? (
+              <Button label="This month" compact tone="ghost" icon="today-outline" onPress={onJumpThisMonth} testID="dash-month-this" />
+            ) : null}
+          </View>
+        }
       />
+      {range.error ? <ErrorState message={range.error} onRetry={range.reload} /> : null}
+      {!range.data && !range.error ? <LoadingState /> : null}
+      {range.data ? (
+        <Card style={{ padding: spacing.sm }} testID="dash-month-full-grid">
+          <MonthTaskGrid
+            month={anchor}
+            selected={anchor}
+            today={today}
+            itemsByDate={itemsByDate}
+            now={now}
+            presentation="tasks"
+            onSelectDay={onSelectDay}
+            onSelectTask={openAgenda}
+            onDoubleSelectDay={(d) => {
+              onSelectDay(d);
+              openDayItems(d);
+            }}
+          />
+        </Card>
+      ) : null}
       <AppText variant="heading">{formatDateKey(anchor, 'EEE, MMM d')}</AppText>
       {day.error ? <ErrorState message={day.error} onRetry={day.reload} /> : null}
       {!day.data && !day.error ? <LoadingState /> : null}
@@ -286,6 +297,7 @@ export function DashboardMonthView({
 
 const styles = StyleSheet.create({
   nav: { flexDirection: 'row', alignItems: 'center' },
+  monthTitleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minWidth: 0, flex: 1 },
   weekHeading: { flexDirection: 'row', alignItems: 'center', gap: 2, minWidth: 0 },
   weekStrip: { flexDirection: 'row', gap: spacing.xs },
   weekDayChip: {

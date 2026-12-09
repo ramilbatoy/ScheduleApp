@@ -3,7 +3,7 @@ import { View } from 'react-native';
 
 import { formatDateKey, fromDateKey, isoWeekday } from '@/domain/dates';
 import type { DateKey, Frequency } from '@/domain/models';
-import { presetFor, WEEKDAYS, WEEKEND, type RecurrencePreset } from '@/domain/recurrence';
+import { presetFor, type RecurrencePreset } from '@/domain/recurrence';
 import type { RecurrenceInput } from '@/domain/services/taskService';
 
 import { useTheme } from '../hooks';
@@ -11,15 +11,15 @@ import { spacing } from '../theme';
 import { DatePickerModal, OptionsModal } from './Pickers';
 import { AppText, Chip, Field, Input, SelectButton } from './primitives';
 
-const PRESETS: { value: RecurrencePreset | 'none'; label: string }[] = [
-  { value: 'none', label: 'Never' },
-  { value: 'daily', label: 'Daily' },
-  { value: 'weekdays', label: 'Weekdays' },
-  { value: 'weekends', label: 'Weekends' },
-  { value: 'weekly', label: 'Weekly' },
-  { value: 'monthly', label: 'Monthly' },
-  { value: 'yearly', label: 'Yearly' },
-  { value: 'custom', label: 'Custom' },
+/** Primary Repeat sheet labels (repeat-pop.jpeg). */
+const PRESETS: { value: RecurrencePreset | 'none' | 'biweekly'; label: string }[] = [
+  { value: 'none', label: 'Does not repeat' },
+  { value: 'daily', label: 'Every day' },
+  { value: 'weekly', label: 'Every week' },
+  { value: 'biweekly', label: 'Every 2 weeks' },
+  { value: 'monthly', label: 'Every month' },
+  { value: 'yearly', label: 'Every year' },
+  { value: 'custom', label: 'Custom…' },
 ];
 
 const DAY_LABELS = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -61,9 +61,16 @@ export function RecurrenceEditor({
   const [endPicker, setEndPicker] = useState(false);
   const [presetOpen, setPresetOpen] = useState(false);
   const preset: RecurrencePreset | 'none' = value ? presetFor(value) : 'none';
-  const [customOpen, setCustomOpen] = useState(preset === 'custom');
-  const shown = customOpen && value ? 'custom' : preset;
-  const presetLabel = PRESETS.find((o) => o.value === shown)?.label ?? 'Never';
+  const biweekly = !!value && value.frequency === 'weekly' && value.interval === 2;
+  const [customOpen, setCustomOpen] = useState(preset === 'custom' && !biweekly);
+  const shown: RecurrencePreset | 'none' | 'biweekly' = customOpen && value
+    ? 'custom'
+    : biweekly
+      ? 'biweekly'
+      : preset === 'weekdays' || preset === 'weekends'
+        ? 'custom'
+        : preset;
+  const presetLabel = PRESETS.find((o) => o.value === shown)?.label ?? (value ? 'Custom…' : 'Does not repeat');
   const mode = value ? endModeOf(value) : 'never';
 
   function withEnds(partial: Partial<RecurrenceInput>): RecurrenceInput {
@@ -78,22 +85,20 @@ export function RecurrenceEditor({
     return { ...base, ...partial };
   }
 
-  function choose(next: RecurrencePreset | 'none') {
+  function choose(next: RecurrencePreset | 'none' | 'biweekly') {
     setCustomOpen(next === 'custom');
     const endDate = value?.endDate ?? null;
     const endCount = value?.endCount ?? null;
-    const base = { interval: 1, byMonthday: null, endDate, endCount };
+    const base = { interval: 1, byMonthday: null as number | null, endDate, endCount };
     switch (next) {
       case 'none':
         return onChange(null);
       case 'daily':
         return onChange({ ...base, frequency: 'daily', byWeekday: null });
-      case 'weekdays':
-        return onChange({ ...base, frequency: 'weekly', byWeekday: WEEKDAYS });
-      case 'weekends':
-        return onChange({ ...base, frequency: 'weekly', byWeekday: WEEKEND });
       case 'weekly':
         return onChange({ ...base, frequency: 'weekly', byWeekday: [isoWeekday(startDate)] });
+      case 'biweekly':
+        return onChange({ ...base, frequency: 'weekly', interval: 2, byWeekday: [isoWeekday(startDate)] });
       case 'monthly':
         return onChange({ ...base, frequency: 'monthly', byWeekday: null, byMonthday: fromDateKey(startDate).getDate() });
       case 'yearly':
@@ -101,11 +106,13 @@ export function RecurrenceEditor({
       case 'custom':
         return onChange({
           ...base,
-          frequency: value?.frequency ?? 'daily',
-          interval: Math.max(2, value?.interval ?? 2),
-          byWeekday: value?.byWeekday ?? null,
+          frequency: value?.frequency ?? 'weekly',
+          interval: value && value.interval > 1 ? value.interval : 1,
+          byWeekday: value?.byWeekday ?? [isoWeekday(startDate)],
           byMonthday: value?.byMonthday ?? null,
         });
+      default:
+        return;
     }
   }
 
@@ -135,7 +142,7 @@ export function RecurrenceEditor({
         value={presetLabel}
         onPress={() => setPresetOpen(true)}
       />
-      <OptionsModal<RecurrencePreset | 'none'>
+      <OptionsModal<RecurrencePreset | 'none' | 'biweekly'>
         visible={presetOpen}
         title="Repeat"
         value={shown}

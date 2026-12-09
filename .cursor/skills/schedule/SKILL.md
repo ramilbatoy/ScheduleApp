@@ -96,7 +96,7 @@ Use this skill for **any** work on `ramilbatoy/ScheduleApp` (display name NeoPla
 
 ## Accomplishments (keep current)
 
-**Last skill refresh:** 2026-12-10 Asia/Manila — NeoPlanner **2.0** gap closure on `cursor/neoplanner-2.0-ui-8c6a` / PR #50: Week Events→Tasks→Completed; event bottom sheet; month double-tap day-items popup; schema **v7** `end_count` + `reminder_offsets`; Ends after N; multi-offset reminder UI. **271** tests / typecheck green. No APK bump yet. Always read this skill before any future ScheduleApp prompt.  
+**Last skill refresh:** 2026-12-10 Asia/Manila — NeoPlanner **2.0** mockup-fidelity follow-up on `cursor/neoplanner-2.0-ui-8c6a` / PR #50: New Task/Event ItemForm layouts; wheel time picker; priority/folder Apply sheets; Repeat popup; Calendar filter inline + ≤2 cell items; Events/Tasks sorting. **272** tests / typecheck green. No APK. Always read this skill before any future ScheduleApp prompt.  
 Update this section whenever a phase finishes, a PR merges, or acceptance status changes. Date entries in Asia/Manila.
 
 ### Done
@@ -152,13 +152,13 @@ Update this section whenever a phase finishes, a PR merges, or acceptance status
 | Completed states + title abbreviate | Merged to main (2026-12-04 Asia/Manila) | https://github.com/ramilbatoy/ScheduleApp/pull/48 — branch `cursor/completed-states-title-abbrev-b0a5`. Week `Nov 30 - Dec 6`; Month selected day `Fri, Dec 4`. Folder cards show upper-right **Completed** when every task and subtask is done (`allWorkComplete` / `agendasAllAppearCompleted`). Agenda rows show Completed (not Overdue/Past deadline), grey background, and check when all subtasks are done; a new incomplete subtask clears that look. Quick-add Folder, Priority, and Repeat are icon-only (Repeat opens Never/Daily/…). No APK bump in that PR (stayed 1.4.1 / versionCode 9 until 1.4.2). **262** tests. Report: `/cursor/stores/self/docs/completed-states-title-abbreviate.md` |
 | NeoPlanner 1.4.2 upgrade APK | Open (2026-12-04 Asia/Manila) | https://github.com/ramilbatoy/ScheduleApp/pull/49 — branch `cursor/neoplanner-1.4.2-d244` from `origin/main` (includes #48). `versionName` 1.4.2 / `versionCode` 10; same package `com.dayplanner.app` + debug keystore SHA-1 `5E:8F:16:06:…:F6:25` (matches 1.4.1). Android APK: `~/Desktop/git/ScheduleApp/Finalinstall/1.4.2/NeoPlanner-1.4.2-release.apk`. Schema stays v5; `schedule.db` is only opened and migrated forward. Report: `/cursor/stores/self/docs/neoplanner-1.4.2-build-report.md` |
 | NeoPlanner 2.0 Phase 1 audit | Done (2026-12-10 Asia/Manila) | Branch `cursor/neoplanner-2.0-ui-8c6a`. Architecture + all `changes/` mockups + schema plan + risks. Doc: `/cursor/stores/self/docs/neoplanner-2.0-phase1-audit.md`. `.gitignore` adds `changes/` and `Finalinstall/` (no deletes). |
-| NeoPlanner 2.0 UI slice (Phases 2–12) | Open draft (2026-12-10 Asia/Manila) | https://github.com/ramilbatoy/ScheduleApp/pull/50 — branch `cursor/neoplanner-2.0-ui-8c6a`. Day/Week/Month Events→Tasks→Completed; event bottom sheet; month double-tap day-items popup; Create New; schema v6 location/attendees + **v7** end_count/reminder_offsets; Ends after N; multi-offset reminders; duplicate/share. **271** tests / typecheck green. Deliverables: `/cursor/stores/self/docs/neoplanner-2.0-deliverables.md`. No APK until gaps stay green. |
+| NeoPlanner 2.0 UI slice (Phases 2–12) | Open draft (2026-12-10 Asia/Manila) | https://github.com/ramilbatoy/ScheduleApp/pull/50 — branch `cursor/neoplanner-2.0-ui-8c6a`. Day/Week/Month sections; event sheet; day-items popup; schema v6+v7; mockup fidelity: Task/Event create forms, wheel time picker, priority/folder Apply, Repeat popup, Calendar filter inline, Events/Tasks sort. **272** tests. Deliverables: `/cursor/stores/self/docs/neoplanner-2.0-deliverables.md`. No APK. |
 
 ### In progress / remaining
 
 | Item | Status | Notes |
 | --- | --- | --- |
-| NeoPlanner 2.0 mockup polish | Optional follow-up | Tasks-tab stats cards (`task.jpeg`); per-reminder push vs alarm delivery mode; pixel-perfect remaining form chrome |
+| NeoPlanner 2.0 mockup polish | Optional follow-up | Tasks-tab stats cards (`task.jpeg`); per-reminder push vs alarm delivery mode; Custom Recurrence sheet pixel chrome |
 | Device re-verify | Optional | Physical phone smoke: install-over Finalinstall 1.4.2 APK (data keep from 1.0–1.4.1), alarms, clipping |
 | iOS signed IPA | Blocked | Needs Apple Developer team / certificates; see `Finalinstall/1.2.0/ios/README.md` |
 | Production signing | Optional | Replace debug-keystore release with Play/EAS credentials when publishing |

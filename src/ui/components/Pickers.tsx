@@ -1,5 +1,5 @@
 import { addMonths, format } from 'date-fns';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { fromDateKey, nowTimeOfDay, toDateKey } from '@/domain/dates';
@@ -206,14 +206,90 @@ export function DatePickerModal({
   );
 }
 
-const HOURS = Array.from({ length: 24 }, (_, i) => i);
-const MINUTES = Array.from({ length: 12 }, (_, i) => i * 5);
+const HOURS_12 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+const MINUTES_5 = Array.from({ length: 12 }, (_, i) => i * 5);
+const WHEEL_LOOPS = 24;
+const WHEEL_ITEM = 40;
 
-function label12(h: number) {
-  const suffix = h >= 12 ? 'PM' : 'AM';
-  return `${h % 12 === 0 ? 12 : h % 12} ${suffix}`;
+function padLoop<T>(items: T[]): T[] {
+  const out: T[] = [];
+  for (let i = 0; i < WHEEL_LOOPS; i++) out.push(...items);
+  return out;
 }
 
+function WheelColumn<T extends string | number>({
+  items,
+  value,
+  testID,
+  format = String,
+  onChange,
+}: {
+  items: T[];
+  value: T;
+  testID: string;
+  format?: (v: T) => string;
+  onChange: (v: T) => void;
+}) {
+  const p = useTheme();
+  const data = useMemo(() => padLoop(items), [items]);
+  const midBase = Math.floor(WHEEL_LOOPS / 2) * items.length;
+  const startIndex = midBase + Math.max(0, items.indexOf(value));
+  const ref = useRef<ComponentRef<typeof ScrollView>>(null);
+  useEffect(() => {
+    const t = setTimeout(() => {
+      ref.current?.scrollTo({ y: startIndex * WHEEL_ITEM, animated: false });
+    }, 16);
+    return () => clearTimeout(t);
+  }, [startIndex]);
+
+  return (
+    <View style={{ flex: 1, height: WHEEL_ITEM * 5, overflow: 'hidden' }}>
+      <View
+        pointerEvents="none"
+        style={{
+          position: 'absolute',
+          left: 4,
+          right: 4,
+          top: WHEEL_ITEM * 2,
+          height: WHEEL_ITEM,
+          borderRadius: radius.md,
+          backgroundColor: p.primarySoft,
+          zIndex: 1,
+        }}
+      />
+      <ScrollView
+        ref={ref}
+        testID={testID}
+        showsVerticalScrollIndicator={false}
+        snapToInterval={WHEEL_ITEM}
+        decelerationRate="fast"
+        contentContainerStyle={{ paddingVertical: WHEEL_ITEM * 2 }}
+        onMomentumScrollEnd={(e) => {
+          const idx = Math.round(e.nativeEvent.contentOffset.y / WHEEL_ITEM);
+          const item = data[((idx % data.length) + data.length) % data.length];
+          if (item !== undefined) onChange(item);
+        }}>
+        {data.map((item, i) => {
+          const selected = item === value;
+          return (
+            <Pressable
+              key={`${String(item)}-${i}`}
+              onPress={() => onChange(item)}
+              style={{ height: WHEEL_ITEM, alignItems: 'center', justifyContent: 'center' }}>
+              <AppText
+                color={selected ? p.primary : p.textSecondary}
+                style={{ fontWeight: selected ? '700' : '400', fontSize: selected ? 20 : 16 }}>
+                {format(item)}
+              </AppText>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    </View>
+  );
+}
+
+/** Infinite-feel hour/minute/AM-PM wheel (ptime.jpeg). Hours wrap 12↔1; minutes wrap. */
 export function TimePickerModal({
   visible,
   value,
@@ -228,37 +304,45 @@ export function TimePickerModal({
   onClose: () => void;
 }) {
   const p = useTheme();
-  const [h, setH] = useState(9);
+  const [hour12, setHour12] = useState(9);
   const [m, setM] = useState(0);
+  const [pm, setPm] = useState(false);
   useEffect(() => {
     if (!visible) return;
-    // Seed empty pickers with the current local time; never overwrite an existing/user-chosen value.
     const seed = value ?? nowTimeOfDay();
     const [hh, mm] = seed.split(':').map(Number);
-    setH(hh);
-    setM(mm);
+    const h24 = hh ?? 9;
+    setPm(h24 >= 12);
+    setHour12(((h24 + 11) % 12) + 1);
+    const snapped = MINUTES_5.includes(mm) ? mm : Math.round(mm / 5) * 5 % 60;
+    setM(snapped);
   }, [visible, value]);
-  const minuteOptions = MINUTES.includes(m) ? MINUTES : [...MINUTES, m].sort((a, b) => a - b);
+
+  function to24(h12: number, isPm: boolean): number {
+    if (h12 === 12) return isPm ? 12 : 0;
+    return isPm ? h12 + 12 : h12;
+  }
+
   return (
     <Sheet visible={visible} onClose={onClose} title={title}>
-      <AppText variant="display" style={{ textAlign: 'center' }}>
-        {`${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`}
-      </AppText>
-      <View style={{ flexDirection: 'row', gap: spacing.md, height: 240 }}>
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 4 }}>
-          {HOURS.map((x) => (
-            <Pressable key={x} testID={`hour-${x}`} onPress={() => setH(x)} style={[styles.option, x === h && { backgroundColor: p.primarySoft }]}>
-              <AppText color={x === h ? p.primary : p.text}>{label12(x)}</AppText>
-            </Pressable>
-          ))}
-        </ScrollView>
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 4 }}>
-          {minuteOptions.map((x) => (
-            <Pressable key={x} testID={`minute-${x}`} onPress={() => setM(x)} style={[styles.option, x === m && { backgroundColor: p.primarySoft }]}>
-              <AppText color={x === m ? p.primary : p.text}>{`:${String(x).padStart(2, '0')}`}</AppText>
-            </Pressable>
-          ))}
-        </ScrollView>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm }}>
+        <WheelColumn testID="hour-wheel" items={HOURS_12} value={hour12} onChange={setHour12} />
+        <AppText variant="display" color={p.primary}>
+          :
+        </AppText>
+        <WheelColumn
+          testID="minute-wheel"
+          items={MINUTES_5}
+          value={m}
+          format={(x) => String(x).padStart(2, '0')}
+          onChange={setM}
+        />
+        <WheelColumn
+          testID="ampm-wheel"
+          items={['AM', 'PM']}
+          value={pm ? 'PM' : 'AM'}
+          onChange={(v) => setPm(v === 'PM')}
+        />
       </View>
       <View style={styles.row}>
         <Button label="Cancel" tone="ghost" compact onPress={onClose} />
@@ -267,7 +351,8 @@ export function TimePickerModal({
           label="Set time"
           compact
           onPress={() => {
-            onChange(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
+            const h24 = to24(hour12, pm);
+            onChange(`${String(h24).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
             onClose();
           }}
         />

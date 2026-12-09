@@ -5,13 +5,15 @@ function stub(opts: {
   id: string;
   kind?: 'task' | 'event';
   status?: Occurrence['status'];
+  priority?: Task['priority'];
+  startTime?: string | null;
   subtasks?: SubtaskNode[];
 }): Agenda {
   const occurrence: Occurrence = {
     id: opts.id,
     taskId: `t-${opts.id}`,
     date: '2026-12-08',
-    startTime: opts.kind === 'event' ? '10:00' : null,
+    startTime: opts.startTime !== undefined ? opts.startTime : opts.kind === 'event' ? '10:00' : null,
     endTime: opts.kind === 'event' ? '11:00' : null,
     status: opts.status ?? 'pending',
     completedAt: opts.status === 'completed' ? '2026-12-08T12:00:00.000Z' : null,
@@ -33,7 +35,7 @@ function stub(opts: {
     notes: '',
     categoryId: null,
     folderId: null,
-    priority: 'medium',
+    priority: opts.priority ?? 'medium',
     priorityExplicit: true,
     allDay: opts.kind !== 'event',
     defaultStartTime: null,
@@ -73,6 +75,17 @@ describe('splitDayAgendaSections', () => {
     expect(split.events.map((a) => a.occurrence.id)).toEqual(['meet']);
     expect(split.tasks.map((a) => a.occurrence.id)).toEqual(['open-task']);
     expect(split.completed.map((a) => a.occurrence.id)).toEqual(['done-task', 'past-event']);
+  });
+
+  it('sorts Events by start time and Tasks by priority', () => {
+    const split = splitDayAgendaSections([
+      stub({ id: 'late', kind: 'event', startTime: '15:00' }),
+      stub({ id: 'early', kind: 'event', startTime: '09:00' }),
+      stub({ id: 'low', priority: 'low' }),
+      stub({ id: 'urgent', priority: 'urgent' }),
+    ]);
+    expect(split.events.map((a) => a.occurrence.id)).toEqual(['early', 'late']);
+    expect(split.tasks.map((a) => a.occurrence.id)).toEqual(['urgent', 'low']);
   });
 
   it('treats all-subtasks-complete as Completed even when the parent is pending', () => {

@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { Agenda } from '@/domain/models';
+import { compareAgenda, sortAgendaItems } from '@/domain/services/agendaService';
 import { agendaAppearsCompleted } from '@/domain/services/subtaskService';
 import { AgendaRow } from '@/ui/components/AgendaRow';
 import { type ListLayout } from '@/ui/components/ViewLayoutToggle';
@@ -29,7 +30,12 @@ export function splitDayAgendaSections(items: readonly Agenda[]): {
     if (a.task.kind === 'event') events.push(a);
     else tasks.push(a);
   }
-  return { events, tasks, completed };
+  // Events by start time; Tasks by priority (then time); Completed keep time order.
+  return {
+    events: [...events].sort(compareAgenda),
+    tasks: sortAgendaItems(tasks, 'priority'),
+    completed: [...completed].sort(compareAgenda),
+  };
 }
 
 function CollapsibleSection({

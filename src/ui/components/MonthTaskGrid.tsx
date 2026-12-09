@@ -13,7 +13,8 @@ import { radius } from '../theme';
 import { monthMatrix, weekdayLabels } from './MonthGrid';
 import { AppText } from './primitives';
 
-const CELL_LIMIT = 3;
+/** Calendar cells show at most 1–2 items before “+N more” (calendarpage.jpeg). */
+const CELL_LIMIT = 2;
 const DOUBLE_TAP_MS = 280;
 
 export function MonthTaskGrid({

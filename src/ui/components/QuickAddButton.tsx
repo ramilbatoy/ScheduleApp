@@ -15,8 +15,9 @@ export function QuickAddButton({ date, kind, folderId }: { date?: DateKey; kind?
 
   function openQuickAdd(nextKind: 'task' | 'event') {
     setChoiceOpen(false);
+    // Full New Task / New Event sheets (mockups) — not the compact quick-add composer.
     router.push({
-      pathname: '/quick-add',
+      pathname: '/item/edit',
       params: {
         ...(date ? { date } : {}),
         kind: nextKind,
