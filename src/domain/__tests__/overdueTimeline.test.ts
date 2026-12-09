@@ -45,6 +45,7 @@ function agenda(opts: {
       seriesId: null,
       reminderOffsetMinutes: null,
       deadlineReminderOffsetMinutes: null,
+      reminderOffsets: null,
       location: null,
       attendees: null,
       createdAt: '2026-03-01T00:00:00.000Z',

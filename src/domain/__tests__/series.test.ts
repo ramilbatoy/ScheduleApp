@@ -23,6 +23,17 @@ describe.each(DRIVERS)('recurring series (%s)', (_name, open) => {
     expect(await dates('2026-03-01', '2026-03-31')).toEqual(['2026-03-10', '2026-03-11', '2026-03-12', '2026-03-13', '2026-03-14']);
   });
 
+  it('stops generating when Ends after N is reached', async () => {
+    await app.tasks.create(
+      item({
+        kind: 'event',
+        title: 'Sprint',
+        recurrence: { ...daily, endCount: 3, endDate: null },
+      }),
+    );
+    expect(await dates('2026-03-01', '2026-03-31', 'Sprint')).toEqual(['2026-03-10', '2026-03-11', '2026-03-12']);
+  });
+
   it('lazily generates far-future ranges for calendar navigation', async () => {
     await app.tasks.create(item({ kind: 'event', title: 'Rent', recurrence: { frequency: 'monthly', interval: 1, byWeekday: null, byMonthday: null, endDate: null } }));
     expect(await dates('2026-11-01', '2026-11-30')).toEqual(['2026-11-10']);

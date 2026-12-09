@@ -20,6 +20,7 @@ function stubAgenda(id: string, date: string, title: string): Agenda {
       seriesId: null,
       reminderOffsetMinutes: null,
       deadlineReminderOffsetMinutes: null,
+      reminderOffsets: null,
       location: null,
       attendees: null,
       createdAt: '2026-01-01T00:00:00.000Z',

@@ -1,6 +1,14 @@
 import { describeRule, expandRule, presetFor, type RecurrencePattern } from '../recurrence';
 
-const base: RecurrencePattern = { frequency: 'daily', interval: 1, byWeekday: null, byMonthday: null, startDate: '2026-03-02', endDate: null };
+const base: RecurrencePattern = {
+  frequency: 'daily',
+  interval: 1,
+  byWeekday: null,
+  byMonthday: null,
+  startDate: '2026-03-02',
+  endDate: null,
+  endCount: null,
+};
 
 describe('expandRule', () => {
   it('daily, every N days, respects start and inclusive end', () => {
@@ -42,9 +50,16 @@ describe('expandRule', () => {
     expect(expandRule({ ...base, startDate: '2026-03-07' }, '2026-03-07', '2026-03-10')).toEqual(['2026-03-07', '2026-03-08', '2026-03-09', '2026-03-10']);
   });
 
+  it('honors Ends after N from the series start', () => {
+    expect(expandRule({ ...base, endCount: 3 }, '2026-03-01', '2026-03-31')).toEqual(['2026-03-02', '2026-03-03', '2026-03-04']);
+    expect(expandRule({ ...base, endCount: 3 }, '2026-03-04', '2026-03-31')).toEqual(['2026-03-04']);
+    expect(expandRule({ ...base, endCount: 2 }, '2026-03-05', '2026-03-31')).toEqual([]);
+  });
+
   it('describes rules for display', () => {
     expect(describeRule(base)).toBe('Daily');
     expect(describeRule({ ...base, frequency: 'weekly', byWeekday: [1, 2, 3, 4, 5] })).toBe('Every weekday');
     expect(describeRule({ ...base, interval: 2, frequency: 'weekly', byWeekday: [2, 4], endDate: '2026-06-01' })).toBe('Every 2 weeks on Tue, Thu, until 2026-06-01');
+    expect(describeRule({ ...base, endCount: 5 })).toBe('Daily, 5 times');
   });
 });

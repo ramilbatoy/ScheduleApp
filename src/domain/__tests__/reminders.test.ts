@@ -64,4 +64,19 @@ describe.each(DRIVERS)('reminders (%s)', (_name, open) => {
     await app.reminders.requestPermission();
     expect(notifications.scheduled.size).toBe(1);
   });
+
+  it('schedules one notification per multi start-reminder offset', async () => {
+    await app.tasks.create(
+      item({
+        startTime: '15:00',
+        reminderOffsetMinutes: 10,
+        reminderOffsets: [10, 60],
+      }),
+    );
+    expect(triggers()).toEqual([
+      new Date('2026-03-10T14:00:00').getTime(),
+      new Date('2026-03-10T14:50:00').getTime(),
+    ]);
+    expect(await app.reminders.upcoming()).toHaveLength(2);
+  });
 });

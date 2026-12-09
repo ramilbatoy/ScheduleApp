@@ -29,6 +29,7 @@ function task(id: string): Row {
     series_id: null,
     reminder_offset_minutes: null,
     deadline_reminder_offset_minutes: null,
+    reminder_offsets: null,
     location: null,
     attendees: null,
     created_at: now,

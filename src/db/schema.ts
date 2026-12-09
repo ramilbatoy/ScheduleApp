@@ -45,6 +45,8 @@ export const SCHEMA: Record<string, TableDef> = {
       by_monthday: i(true),
       start_date: t(),
       end_date: t(true),
+      /** Optional max occurrence count from start_date (Ends after N). */
+      end_count: { type: 'integer', nullable: true, defaultValue: null },
       timezone: t(),
       generated_until: t(true),
       created_at: t(),
@@ -74,6 +76,8 @@ export const SCHEMA: Record<string, TableDef> = {
       location: { type: 'text', nullable: true, defaultValue: null },
       /** Optional attendees as a free-form string (emails / names). */
       attendees: { type: 'text', nullable: true, defaultValue: null },
+      /** JSON array of start-reminder offsets in minutes; null falls back to reminder_offset_minutes. */
+      reminder_offsets: { type: 'text', nullable: true, defaultValue: null },
       created_at: t(),
       updated_at: t(),
       deleted_at: t(true),

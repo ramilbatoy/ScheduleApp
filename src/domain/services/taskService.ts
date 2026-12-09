@@ -29,6 +29,8 @@ export interface RecurrenceInput {
   byWeekday: number[] | null;
   byMonthday: number | null;
   endDate: DateKey | null;
+  /** Ends after N occurrences; mutually exclusive with endDate in the editor. */
+  endCount?: number | null;
 }
 
 export interface ItemInput {
@@ -48,11 +50,24 @@ export interface ItemInput {
   deadlineAt: string | null;
   reminderOffsetMinutes: number | null;
   deadlineReminderOffsetMinutes: number | null;
+  /** Multi start-reminder offsets; kept in sync with reminderOffsetMinutes (min). */
+  reminderOffsets?: number[] | null;
   recurrence: RecurrenceInput | null;
   /** Optional place or meeting link. */
   location?: string | null;
   /** Optional attendees (emails / names). */
   attendees?: string | null;
+}
+
+/** Normalize start reminder offsets; keeps `reminderOffsetMinutes` as the min for legacy paths. */
+export function normalizeStartReminders(
+  offsets: number[] | null | undefined,
+  single: number | null,
+): { reminderOffsetMinutes: number | null; reminderOffsets: number[] | null } {
+  const raw = offsets?.length ? offsets : single !== null ? [single] : [];
+  const uniq = [...new Set(raw.filter((m) => Number.isInteger(m) && m >= 0))].sort((a, b) => a - b);
+  if (!uniq.length) return { reminderOffsetMinutes: null, reminderOffsets: null };
+  return { reminderOffsetMinutes: uniq[0], reminderOffsets: uniq };
 }
 
 /** `occurrence`: only this instance. `future`: this and following. `series`: every instance. */
@@ -69,6 +84,7 @@ function sameRule(a: RecurringRule, b: RecurrenceInput & { startDate: DateKey })
     JSON.stringify(a.byWeekday ?? null) === JSON.stringify(b.byWeekday ?? null) &&
     (a.byMonthday ?? null) === (b.byMonthday ?? null) &&
     (a.endDate ?? null) === (b.endDate ?? null) &&
+    (a.endCount ?? null) === (b.endCount ?? null) &&
     a.startDate === b.startDate
   );
 }
@@ -89,7 +105,8 @@ export function validateItemInput(input: ItemInput): ItemInput {
     throw new ValidationError('End time must be after the start time.');
   }
   if (input.deadlineAt && Number.isNaN(Date.parse(input.deadlineAt))) throw new ValidationError('Deadline is invalid.');
-  for (const m of [input.reminderOffsetMinutes, input.deadlineReminderOffsetMinutes]) {
+  const reminders = normalizeStartReminders(input.reminderOffsets, input.reminderOffsetMinutes);
+  for (const m of [...(reminders.reminderOffsets ?? []), input.deadlineReminderOffsetMinutes]) {
     if (m !== null && (!Number.isInteger(m) || m < 0 || m > 60 * 24 * 30)) {
       throw new ValidationError('Reminder offset must be between 0 minutes and 30 days.');
     }
@@ -98,6 +115,7 @@ export function validateItemInput(input: ItemInput): ItemInput {
     throw new ValidationError('Set a deadline before adding a deadline reminder.');
   }
   const r = input.recurrence;
+  let recurrence: RecurrenceInput | null = null;
   if (r) {
     if (!['daily', 'weekly', 'monthly', 'yearly'].includes(r.frequency)) throw new ValidationError('Unknown repeat frequency.');
     if (!Number.isInteger(r.interval) || r.interval < 1 || r.interval > 365) {
@@ -110,6 +128,14 @@ export function validateItemInput(input: ItemInput): ItemInput {
     if (r.endDate && (!isDateKey(r.endDate) || r.endDate < input.date)) {
       throw new ValidationError('Repeat end date must be on or after the start date.');
     }
+    const endCount = r.endCount ?? null;
+    if (endCount !== null && (!Number.isInteger(endCount) || endCount < 1 || endCount > 999)) {
+      throw new ValidationError('Ends after N must be between 1 and 999.');
+    }
+    if (endCount !== null && r.endDate) {
+      throw new ValidationError('Choose either an end date or an occurrence count, not both.');
+    }
+    recurrence = { ...r, endCount };
   }
   return {
     ...input,
@@ -119,6 +145,8 @@ export function validateItemInput(input: ItemInput): ItemInput {
     endTime,
     folderId: input.folderId || null,
     priorityExplicit: input.priorityExplicit !== false,
+    ...reminders,
+    recurrence,
     location: (input.location ?? '').trim() || null,
     attendees: (input.attendees ?? '').trim() || null,
   };
@@ -160,7 +188,20 @@ export class TaskService {
       const resolved = resolvePriority(input, folder);
       let rule: RecurringRule | null = null;
       if (input.recurrence) {
-        rule = { id: newId(), ...input.recurrence, startDate: input.date, timezone: deviceTimeZone(), generatedUntil: null, createdAt: now, updatedAt: now };
+        rule = {
+          id: newId(),
+          frequency: input.recurrence.frequency,
+          interval: input.recurrence.interval,
+          byWeekday: input.recurrence.byWeekday,
+          byMonthday: input.recurrence.byMonthday,
+          endDate: input.recurrence.endDate,
+          endCount: input.recurrence.endCount ?? null,
+          startDate: input.date,
+          timezone: deviceTimeZone(),
+          generatedUntil: null,
+          createdAt: now,
+          updatedAt: now,
+        };
         await repos.rules.insert(rule);
       }
       const task: Task = {
@@ -180,6 +221,7 @@ export class TaskService {
         seriesId: null,
         reminderOffsetMinutes: input.reminderOffsetMinutes,
         deadlineReminderOffsetMinutes: input.deadlineReminderOffsetMinutes,
+        reminderOffsets: input.reminderOffsets ?? null,
         location: input.location ?? null,
         attendees: input.attendees ?? null,
         createdAt: now,
@@ -233,10 +275,18 @@ export class TaskService {
       deadlineAt: task.deadlineAt,
       reminderOffsetMinutes: task.reminderOffsetMinutes,
       deadlineReminderOffsetMinutes: task.deadlineReminderOffsetMinutes,
+      reminderOffsets: task.reminderOffsets,
       location: task.location,
       attendees: task.attendees,
       recurrence: rule
-        ? { frequency: rule.frequency, interval: rule.interval, byWeekday: rule.byWeekday, byMonthday: rule.byMonthday, endDate: rule.endDate }
+        ? {
+            frequency: rule.frequency,
+            interval: rule.interval,
+            byWeekday: rule.byWeekday,
+            byMonthday: rule.byMonthday,
+            endDate: rule.endDate,
+            endCount: rule.endCount,
+          }
         : null,
     };
   }
@@ -304,6 +354,7 @@ export class TaskService {
         deadlineAt: input.deadlineAt,
         reminderOffsetMinutes: input.reminderOffsetMinutes,
         deadlineReminderOffsetMinutes: input.deadlineReminderOffsetMinutes,
+        reminderOffsets: input.reminderOffsets ?? null,
         location: input.location ?? null,
         attendees: input.attendees ?? null,
         updatedAt: now,
@@ -321,7 +372,20 @@ export class TaskService {
           updatedAt: now,
         });
         if (input.recurrence) {
-          const newRule: RecurringRule = { id: newId(), ...input.recurrence, startDate: input.date, timezone: deviceTimeZone(), generatedUntil: input.date, createdAt: now, updatedAt: now };
+          const newRule: RecurringRule = {
+            id: newId(),
+            frequency: input.recurrence.frequency,
+            interval: input.recurrence.interval,
+            byWeekday: input.recurrence.byWeekday,
+            byMonthday: input.recurrence.byMonthday,
+            endDate: input.recurrence.endDate,
+            endCount: input.recurrence.endCount ?? null,
+            startDate: input.date,
+            timezone: deviceTimeZone(),
+            generatedUntil: input.date,
+            createdAt: now,
+            updatedAt: now,
+          };
           await repos.rules.insert(newRule);
           await repos.occurrences.patch(occ.id, { recurrenceInstanceKey: input.date, source: 'recurrence' });
           const updated = { ...task, ...taskPatch, recurringRuleId: newRule.id, seriesId: task.id };
@@ -379,9 +443,22 @@ export class TaskService {
     }
     await recordHistory(repos, now, task.id, occ.id, 'deleted', { fromDate: cutoff, payload: { reason: 'series_split' } });
 
+    const recurrence = input.recurrence ?? {
+      frequency: rule.frequency,
+      interval: rule.interval,
+      byWeekday: rule.byWeekday,
+      byMonthday: rule.byMonthday,
+      endDate: rule.endDate,
+      endCount: rule.endCount,
+    };
     const newRule: RecurringRule = {
       id: newId(),
-      ...(input.recurrence ?? { frequency: rule.frequency, interval: rule.interval, byWeekday: rule.byWeekday, byMonthday: rule.byMonthday, endDate: rule.endDate }),
+      frequency: recurrence.frequency,
+      interval: recurrence.interval,
+      byWeekday: recurrence.byWeekday,
+      byMonthday: recurrence.byMonthday,
+      endDate: recurrence.endDate,
+      endCount: recurrence.endCount ?? null,
       startDate: input.date,
       timezone: deviceTimeZone(),
       generatedUntil: null,
@@ -406,6 +483,7 @@ export class TaskService {
       deadlineAt: input.deadlineAt,
       reminderOffsetMinutes: input.reminderOffsetMinutes,
       deadlineReminderOffsetMinutes: input.deadlineReminderOffsetMinutes,
+      reminderOffsets: input.reminderOffsets ?? null,
       location: input.location ?? null,
       attendees: input.attendees ?? null,
       recurringRuleId: newRule.id,

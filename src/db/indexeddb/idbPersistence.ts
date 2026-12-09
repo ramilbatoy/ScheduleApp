@@ -63,6 +63,15 @@ const IDB_UPGRADES: { version: number; apply: (db: IDBPDatabase) => void }[] = [
       }
     },
   },
+  {
+    // recurring_rules.end_count + tasks.reminder_offsets on row documents.
+    version: 7,
+    apply: (db) => {
+      for (const table of TABLES) {
+        if (!db.objectStoreNames.contains(table)) db.createObjectStore(table, { keyPath: 'id' });
+      }
+    },
+  },
 ];
 
 export const IDB_VERSION = IDB_UPGRADES[IDB_UPGRADES.length - 1].version;

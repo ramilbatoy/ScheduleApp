@@ -3,7 +3,10 @@ import { differenceInCalendarMonths, getDaysInMonth, startOfISOWeek } from 'date
 import { addDaysKey, diffDays, fromDateKey, isoWeekday, toDateKey } from './dates';
 import type { DateKey, Frequency, RecurringRule } from './models';
 
-export type RecurrencePattern = Pick<RecurringRule, 'frequency' | 'interval' | 'byWeekday' | 'byMonthday' | 'startDate' | 'endDate'>;
+export type RecurrencePattern = Pick<
+  RecurringRule,
+  'frequency' | 'interval' | 'byWeekday' | 'byMonthday' | 'startDate' | 'endDate' | 'endCount'
+>;
 
 /** UI presets that map onto the stored rule fields. */
 export type RecurrencePreset = 'daily' | 'weekdays' | 'weekends' | 'weekly' | 'monthly' | 'yearly' | 'custom';
@@ -45,13 +48,28 @@ function matches(rule: RecurrencePattern, date: DateKey): boolean {
 /**
  * Civil dates in [from, to] on which the rule produces an instance.
  * Monthly/yearly dates past the end of a short month clamp to its last day.
+ * When `endCount` is set, only the first N matches from `startDate` are kept.
  */
 export function expandRule(rule: RecurrencePattern, from: DateKey, to: DateKey): DateKey[] {
-  const start = from > rule.startDate ? from : rule.startDate;
   const end = rule.endDate && rule.endDate < to ? rule.endDate : to;
+  if (end < rule.startDate) return [];
   const out: DateKey[] = [];
-  for (let k = start; k <= end; k = addDaysKey(k, 1)) {
-    if (matches(rule, k)) out.push(k);
+  const windowStart = from > rule.startDate ? from : rule.startDate;
+
+  if (rule.endCount == null) {
+    for (let k = windowStart; k <= end; k = addDaysKey(k, 1)) {
+      if (matches(rule, k)) out.push(k);
+    }
+    return out;
+  }
+
+  const limit = Math.max(0, rule.endCount);
+  let count = 0;
+  for (let k = rule.startDate; k <= end; k = addDaysKey(k, 1)) {
+    if (!matches(rule, k)) continue;
+    count++;
+    if (count > limit) break;
+    if (k >= windowStart) out.push(k);
   }
   return out;
 }
@@ -88,5 +106,6 @@ export function describeRule(rule: RecurrencePattern): string {
     }
     if (rule.frequency === 'monthly') base += ` on day ${rule.byMonthday ?? fromDateKey(rule.startDate).getDate()}`;
   }
+  if (rule.endCount != null) return `${base}, ${rule.endCount} time${rule.endCount === 1 ? '' : 's'}`;
   return rule.endDate ? `${base}, until ${rule.endDate}` : base;
 }

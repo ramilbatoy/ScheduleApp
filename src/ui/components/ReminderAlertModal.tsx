@@ -28,35 +28,45 @@ function alertLabel(minutes: number, kind: 'start' | 'deadline'): string {
 type Props = {
   visible: boolean;
   title?: string;
+  /** Single-select value (deadline alerts, or start when `multi` is false). */
   value: number | null;
+  /** Multi-select values for start alerts when `multi` is true. */
+  values?: number[];
+  /** Allow selecting several start offsets (reminder-new.jpeg). */
+  multi?: boolean;
   /** Full option set to preserve (including values not in the primary list). */
   offsets: number[];
   kind?: 'start' | 'deadline';
   /** Default offset when turning the master switch on with no prior value. */
   defaultOnOffset?: number;
   onChange: (v: number | null) => void;
+  onChangeValues?: (v: number[]) => void;
   onClose: () => void;
   testID?: string;
 };
 
 /**
  * Reminder / alert sheet matching the reference layout:
- * back + title, On/Off toggle, circular radio rows, Custom alert expander.
- * All `offsets` remain selectable; no duplicate notification scheduling.
+ * back + title, On/Off toggle, circular radio/checkbox rows, Custom alert expander.
+ * Multi mode schedules one notification per selected offset (no duplicate keys).
  */
 export function ReminderAlertModal({
   visible,
   title = 'Alert',
   value,
+  values,
+  multi = false,
   offsets,
   kind = 'start',
   defaultOnOffset = 10,
   onChange,
+  onChangeValues,
   onClose,
   testID = 'reminder-alert',
 }: Props) {
   const p = useTheme();
-  const enabled = value !== null;
+  const selected = multi ? (values ?? []) : value !== null ? [value] : [];
+  const enabled = selected.length > 0;
   /** User expanded Custom; null means derive from whether the current value is a custom offset. */
   const [customForced, setCustomForced] = useState<boolean | null>(null);
 
@@ -66,26 +76,43 @@ export function ReminderAlertModal({
     () => offsets.filter((m) => !primary.includes(m)).sort((a, b) => a - b),
     [offsets, primary],
   );
-  const valueInCustom = value !== null && customRows.includes(value);
+  const valueInCustom = selected.some((m) => customRows.includes(m));
   const customOpen = customForced ?? valueInCustom;
+
+  function commit(next: number[]) {
+    const uniq = [...new Set(next)].sort((a, b) => a - b);
+    if (multi && onChangeValues) {
+      onChangeValues(uniq);
+      onChange(uniq.length ? uniq[0] : null);
+      return;
+    }
+    onChange(uniq[0] ?? null);
+  }
 
   function turnOn(next: boolean) {
     if (!next) {
-      onChange(null);
+      commit([]);
       setCustomForced(null);
       return;
     }
-    if (value !== null) return;
+    if (selected.length) return;
     const fallback = offsets.includes(defaultOnOffset)
       ? defaultOnOffset
       : offsets.includes(10)
         ? 10
         : (offsets[0] ?? 0);
-    onChange(fallback);
+    commit([fallback]);
   }
 
   function pick(minutes: number) {
-    onChange(minutes);
+    if (multi) {
+      const set = new Set(selected);
+      if (set.has(minutes)) set.delete(minutes);
+      else set.add(minutes);
+      commit([...set]);
+    } else {
+      commit([minutes]);
+    }
     if (!primary.includes(minutes)) setCustomForced(true);
   }
 
@@ -124,13 +151,13 @@ export function ReminderAlertModal({
           <View style={[styles.listCard, { backgroundColor: p.surface, borderColor: p.border }]}>
             <ScrollView style={{ maxHeight: 420 }} bounces={false}>
               {primaryRows.map((m, i) => {
-                const selected = value === m;
+                const isOn = selected.includes(m);
                 return (
                   <Pressable
                     key={m}
                     testID={`${testID}-option-${m}`}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected }}
+                    accessibilityRole={multi ? 'checkbox' : 'radio'}
+                    accessibilityState={{ checked: isOn, selected: isOn }}
                     onPress={() => pick(m)}
                     style={[
                       styles.row,
@@ -139,13 +166,13 @@ export function ReminderAlertModal({
                     ]}>
                     <View
                       style={[
-                        styles.radio,
+                        multi ? styles.check : styles.radio,
                         {
-                          borderColor: selected ? p.primary : p.border,
-                          backgroundColor: selected ? p.primary : 'transparent',
+                          borderColor: isOn ? p.primary : p.border,
+                          backgroundColor: isOn ? p.primary : 'transparent',
                         },
                       ]}>
-                      {selected ? <Icon name="checkmark" size={14} color="#fff" /> : null}
+                      {isOn ? <Icon name="checkmark" size={14} color="#fff" /> : null}
                     </View>
                     <AppText color={p.text}>{alertLabel(m, kind)}</AppText>
                   </Pressable>
@@ -163,19 +190,19 @@ export function ReminderAlertModal({
                     <AppText color={p.text}>Custom alert</AppText>
                     {valueInCustom ? (
                       <AppText variant="caption" muted style={{ marginLeft: 'auto' }}>
-                        {describeOffset(value!)}
+                        {selected.filter((m) => customRows.includes(m)).map(describeOffset).join(', ')}
                       </AppText>
                     ) : null}
                   </Pressable>
                   {customOpen
                     ? customRows.map((m, i) => {
-                        const selected = value === m;
+                        const isOn = selected.includes(m);
                         return (
                           <Pressable
                             key={m}
                             testID={`${testID}-custom-${m}`}
-                            accessibilityRole="radio"
-                            accessibilityState={{ selected }}
+                            accessibilityRole={multi ? 'checkbox' : 'radio'}
+                            accessibilityState={{ checked: isOn, selected: isOn }}
                             onPress={() => pick(m)}
                             style={[
                               styles.row,
@@ -185,13 +212,13 @@ export function ReminderAlertModal({
                             ]}>
                             <View
                               style={[
-                                styles.radio,
+                                multi ? styles.check : styles.radio,
                                 {
-                                  borderColor: selected ? p.primary : p.border,
-                                  backgroundColor: selected ? p.primary : 'transparent',
+                                  borderColor: isOn ? p.primary : p.border,
+                                  backgroundColor: isOn ? p.primary : 'transparent',
                                 },
                               ]}>
-                              {selected ? <Icon name="checkmark" size={14} color="#fff" /> : null}
+                              {isOn ? <Icon name="checkmark" size={14} color="#fff" /> : null}
                             </View>
                             <AppText color={p.text}>{alertLabel(m, kind)}</AppText>
                           </Pressable>
@@ -204,7 +231,9 @@ export function ReminderAlertModal({
           </View>
         ) : (
           <AppText muted style={{ paddingHorizontal: spacing.lg }}>
-            Turn on to choose when you are notified. Only one alert is scheduled per reminder.
+            {multi
+              ? 'Turn on to choose one or more alert times. Each offset schedules its own notification.'
+              : 'Turn on to choose when you are notified. Only one alert is scheduled per reminder.'}
           </AppText>
         )}
       </View>
@@ -250,6 +279,14 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 12,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  check: {
+    width: 24,
+    height: 24,
+    borderRadius: 6,
     borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',

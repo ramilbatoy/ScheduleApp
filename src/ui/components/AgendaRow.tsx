@@ -14,6 +14,14 @@ import { radius, spacing, TOUCH } from '../theme';
 import { AppText, Badge, Icon } from './primitives';
 import { AgendaSubtasks, SubtaskProgressBadge } from './SubtaskList';
 
+function openAgendaItem(a: Agenda) {
+  if (a.task.kind === 'event') {
+    useAppStore.getState().openEventSheet(a.occurrence.id);
+    return;
+  }
+  router.push({ pathname: '/item/[id]', params: { id: a.occurrence.id } });
+}
+
 export const PRIORITY_LABEL = { low: 'Low', medium: 'Medium', high: 'High', urgent: 'Urgent' } as const;
 
 export function ItemBadges({
@@ -171,7 +179,7 @@ export function AgendaRow({
           </Pressable>
           <Pressable
             testID={testID}
-            onPress={() => router.push({ pathname: '/item/[id]', params: { id: o.id } })}
+            onPress={() => openAgendaItem(a)}
             // A folder chip inside this row is its own <button>. Omit the button role then so
             // RN-web renders a <div> (still pressable) instead of nesting buttons.
             accessibilityRole={a.folder && !compact ? undefined : 'button'}

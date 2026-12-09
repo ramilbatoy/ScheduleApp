@@ -208,6 +208,15 @@ export const SQLITE_MIGRATIONS: SqlMigration[] = [
       `ALTER TABLE tasks ADD COLUMN attendees TEXT`,
     ],
   },
+  {
+    version: 7,
+    name: '007_end_count_reminder_offsets',
+    statements: [
+      // Additive only — Ends after N + multi start-reminder offsets.
+      `ALTER TABLE recurring_rules ADD COLUMN end_count INTEGER`,
+      `ALTER TABLE tasks ADD COLUMN reminder_offsets TEXT`,
+    ],
+  },
 ];
 
 export const LATEST_SCHEMA_VERSION = SQLITE_MIGRATIONS[SQLITE_MIGRATIONS.length - 1].version;

@@ -30,6 +30,20 @@ const UNITS: { value: Frequency; label: string }[] = [
   { value: 'yearly', label: 'Years' },
 ];
 
+type EndMode = 'never' | 'on' | 'after';
+
+function endModeOf(value: RecurrenceInput): EndMode {
+  if (value.endCount != null) return 'after';
+  if (value.endDate) return 'on';
+  return 'never';
+}
+
+function endLabel(value: RecurrenceInput): string | null {
+  if (value.endCount != null) return `After ${value.endCount} time${value.endCount === 1 ? '' : 's'}`;
+  if (value.endDate) return `On ${formatDateKey(value.endDate, 'EEE, MMM d, yyyy')}`;
+  return null;
+}
+
 export function RecurrenceEditor({
   value,
   startDate,
@@ -50,11 +64,25 @@ export function RecurrenceEditor({
   const [customOpen, setCustomOpen] = useState(preset === 'custom');
   const shown = customOpen && value ? 'custom' : preset;
   const presetLabel = PRESETS.find((o) => o.value === shown)?.label ?? 'Never';
+  const mode = value ? endModeOf(value) : 'never';
+
+  function withEnds(partial: Partial<RecurrenceInput>): RecurrenceInput {
+    const base = value ?? {
+      frequency: 'daily' as const,
+      interval: 1,
+      byWeekday: null,
+      byMonthday: null,
+      endDate: null,
+      endCount: null,
+    };
+    return { ...base, ...partial };
+  }
 
   function choose(next: RecurrencePreset | 'none') {
     setCustomOpen(next === 'custom');
     const endDate = value?.endDate ?? null;
-    const base = { interval: 1, byMonthday: null, endDate };
+    const endCount = value?.endCount ?? null;
+    const base = { interval: 1, byMonthday: null, endDate, endCount };
     switch (next) {
       case 'none':
         return onChange(null);
@@ -87,6 +115,15 @@ export function RecurrenceEditor({
     if (days.has(d)) days.delete(d);
     else days.add(d);
     onChange({ ...value, byWeekday: [...days].sort() });
+  }
+
+  function setEndMode(next: EndMode) {
+    if (!value) return;
+    if (next === 'never') onChange({ ...value, endDate: null, endCount: null });
+    else if (next === 'on') {
+      onChange({ ...value, endCount: null, endDate: value.endDate ?? startDate });
+      setEndPicker(true);
+    } else onChange({ ...value, endDate: null, endCount: value.endCount && value.endCount > 0 ? value.endCount : 10 });
   }
 
   return (
@@ -148,15 +185,38 @@ export function RecurrenceEditor({
         </View>
       ) : null}
       {value ? (
-        <Field label="Ends" hint="Leave empty to repeat indefinitely.">
-          <SelectButton
-            testID="repeat-end"
-            icon="flag-outline"
-            placeholder="Never"
-            value={value.endDate ? `On ${formatDateKey(value.endDate, 'EEE, MMM d, yyyy')}` : null}
-            onPress={() => setEndPicker(true)}
-            onClear={() => onChange({ ...value, endDate: null })}
-          />
+        <Field label="Ends" hint="Never, on a date, or after a fixed number of occurrences.">
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.sm }}>
+            <Chip testID="repeat-end-never" label="Never" selected={mode === 'never'} onPress={() => setEndMode('never')} />
+            <Chip testID="repeat-end-on" label="On date" selected={mode === 'on'} onPress={() => setEndMode('on')} />
+            <Chip testID="repeat-end-after" label="After N" selected={mode === 'after'} onPress={() => setEndMode('after')} />
+          </View>
+          {mode === 'on' ? (
+            <SelectButton
+              testID="repeat-end"
+              icon="flag-outline"
+              placeholder="Pick a date"
+              value={endLabel(value)}
+              onPress={() => setEndPicker(true)}
+              onClear={() => onChange({ ...value, endDate: null, endCount: null })}
+            />
+          ) : null}
+          {mode === 'after' ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+              <AppText>After</AppText>
+              <Input
+                testID="repeat-end-count"
+                keyboardType="number-pad"
+                value={String(value.endCount ?? 10)}
+                onChangeText={(t) => {
+                  const n = Number(t.replace(/\D/g, ''));
+                  onChange(withEnds({ endDate: null, endCount: Number.isFinite(n) && n > 0 ? Math.min(n, 999) : 1 }));
+                }}
+                style={{ width: 72, textAlign: 'center' }}
+              />
+              <AppText color={p.textSecondary}>occurrences</AppText>
+            </View>
+          ) : null}
         </Field>
       ) : null}
       <DatePickerModal
@@ -164,7 +224,7 @@ export function RecurrenceEditor({
         value={value?.endDate ?? null}
         today={startDate > today ? startDate : today}
         title="Repeat until"
-        onChange={(d) => value && onChange({ ...value, endDate: d })}
+        onChange={(d) => value && onChange({ ...value, endDate: d, endCount: null })}
         onClose={() => setEndPicker(false)}
       />
       {disabled ? (

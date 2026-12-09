@@ -102,7 +102,7 @@ export function MonthTaskGrid({
                 testID={`month-cell-${d}`}
                 accessibilityRole={presentation === 'folders' ? 'button' : undefined}
                 accessibilityLabel={`${format(fromDateKey(d), 'EEEE, MMMM d')}${presentation === 'folders' ? folderLabel : dayItems.length ? `, ${dayItems.length} items` : ''}`}
-                accessibilityHint={onDoubleSelectDay ? 'Double tap to quick add' : undefined}
+                accessibilityHint={onDoubleSelectDay ? 'Double tap to view all items for this day' : undefined}
                 accessibilityState={{ selected: isSel }}
                 onPress={() => handleCellPress(d)}
                 style={[

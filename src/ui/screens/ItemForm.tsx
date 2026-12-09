@@ -4,8 +4,8 @@ import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 
 import { combineDateTime, deadlineHasClockTime, formatDateKey, formatTime, toDateKey, todayKey } from '@/domain/dates';
 import { isNamedPriority, type DateKey, type ItemKind, type SubtaskNode } from '@/domain/models';
-import { describeOffset } from '@/domain/services/reminderService';
-import type { EditScope, ItemInput } from '@/domain/services/taskService';
+import { describeOffset, describeOffsets, startReminderOffsets } from '@/domain/services/reminderService';
+import { normalizeStartReminders, type EditScope, type ItemInput } from '@/domain/services/taskService';
 import { useAppStore, useServices, useSettings } from '@/state/appStore';
 
 import { FolderForm } from '../components/FolderForm';
@@ -84,6 +84,10 @@ function ItemFormReady({
           deadlineAt: null,
           reminderOffsetMinutes: params.kind === 'event' ? settings.defaultReminderOffsetMinutes : null,
           deadlineReminderOffsetMinutes: null,
+          reminderOffsets:
+            params.kind === 'event' && settings.defaultReminderOffsetMinutes !== null
+              ? [settings.defaultReminderOffsetMinutes]
+              : null,
           location: null,
           attendees: null,
           recurrence: null,
@@ -376,7 +380,20 @@ function Form({
           <Field
             label="Reminder"
             hint={settings.notificationsEnabled ? (v.allDay || !v.startTime ? 'Without a start time, reminders use 9:00 AM on the day.' : undefined) : 'Notifications are turned off in Settings.'}>
-            <SelectButton testID="input-reminder" icon="notifications-outline" placeholder="No reminder" value={v.reminderOffsetMinutes !== null ? describeOffset(v.reminderOffsetMinutes) : null} onPress={() => setPicker('reminder')} onClear={() => set({ reminderOffsetMinutes: null })} />
+            <SelectButton
+              testID="input-reminder"
+              icon="notifications-outline"
+              placeholder="No reminder"
+              value={(() => {
+                const offs = startReminderOffsets({
+                  reminderOffsetMinutes: v.reminderOffsetMinutes,
+                  reminderOffsets: v.reminderOffsets ?? null,
+                });
+                return offs.length ? describeOffsets(offs) : null;
+              })()}
+              onPress={() => setPicker('reminder')}
+              onClear={() => set({ reminderOffsetMinutes: null, reminderOffsets: null })}
+            />
           </Field>
 
           {v.deadlineAt ? (
@@ -415,7 +432,7 @@ function Form({
             ...(v.endTime && v.endTime <= startTime ? { endTime: null } : {}),
             // First time a start clock is chosen, apply the Settings default reminder so an OS alarm is scheduled.
             ...(v.reminderOffsetMinutes === null && settings.defaultReminderOffsetMinutes !== null
-              ? { reminderOffsetMinutes: settings.defaultReminderOffsetMinutes }
+              ? normalizeStartReminders([settings.defaultReminderOffsetMinutes], settings.defaultReminderOffsetMinutes)
               : {}),
           })
         }
@@ -463,10 +480,16 @@ function Form({
         visible={picker === 'reminder'}
         title="Alert"
         kind="start"
+        multi
         value={v.reminderOffsetMinutes}
+        values={startReminderOffsets({
+          reminderOffsetMinutes: v.reminderOffsetMinutes,
+          reminderOffsets: v.reminderOffsets ?? null,
+        })}
         offsets={START_OFFSETS}
         defaultOnOffset={settings.defaultReminderOffsetMinutes ?? 10}
         onChange={(reminderOffsetMinutes) => set({ reminderOffsetMinutes })}
+        onChangeValues={(offsets) => set(normalizeStartReminders(offsets, null))}
         onClose={() => setPicker(null)}
         testID="reminder-alert"
       />

@@ -11,21 +11,18 @@ import {
   projectOverdueOntoToday,
   type ListFilter,
 } from '@/domain/services/agendaService';
-import { groupWeekByFolder } from '@/domain/plannerGroups';
-import { selectEmptyFoldersForTasks } from '@/domain/taskListFolders';
 import { AgendaFilterBar, useAgendaFilterState } from '@/ui/components/AgendaFilterBar';
 import { WeekDayStrip } from '@/ui/components/DateStrip';
 import { DatePickerModal } from '@/ui/components/Pickers';
 import { MonthTaskGrid } from '@/ui/components/MonthTaskGrid';
 import { DayAgendaSections } from '@/ui/components/DayAgendaSections';
-import { PlannerWeekGroups } from '@/ui/components/PlannerFolderGroups';
 import { useWeekFilterState, WeekFilterBar } from '@/ui/components/WeekFilterBar';
 import { type ListLayout } from '@/ui/components/ViewLayoutToggle';
 import { AppText, Button, Card, ErrorState, IconButton, LoadingState } from '@/ui/components/primitives';
 import { useFolderGridColumns } from '@/ui/hooks/useFolderGridColumns';
 import { FOLDER_GRID_GUTTER } from '@/ui/layout/folderGrid';
 import { useQuery, useTheme } from '@/ui/hooks';
-import { useServices, useSettings } from '@/state/appStore';
+import { useAppStore, useServices } from '@/state/appStore';
 import { radius, spacing } from '@/ui/theme';
 
 /** Notion weekly planner: Monday–Sunday. */
@@ -58,23 +55,6 @@ function applyPlannerFilter(items: Agenda[], filter: ListFilter, today: DateKey,
   return filterAgendaItems(items, filter, today, now);
 }
 
-function usePlannerFolderContext(today: DateKey, filter: { text: string; status?: ListFilter['status']; hasPriority: boolean; hasCategory: boolean }) {
-  const showEmpty = useSettings().showEmptyFoldersOnTasks;
-  const cards = useQuery((s) => s.folders.cards(), []);
-  const overall = new Map((cards.data ?? []).map((c) => [c.id, c.progress]));
-  const effective = new Map((cards.data ?? []).map((c) => [c.id, c.effectivePriority]));
-  const emptyFolders = selectEmptyFoldersForTasks(cards.data ?? [], {
-    enabled: showEmpty,
-    search: filter.text,
-    status: filter.status,
-    hasPriority: filter.hasPriority,
-    hasCategory: filter.hasCategory,
-    includeOnThisKind: true,
-    today,
-  });
-  return { overall, emptyFolders, effective };
-}
-
 export function DashboardWeekView({
   anchor,
   today,
@@ -88,6 +68,7 @@ export function DashboardWeekView({
 }) {
   const p = useTheme();
   const services = useServices();
+  const openDayItems = useAppStore((s) => s.openDayItemsPopup);
   const [layout, setLayout] = useState<ListLayout>('grid');
   const { onGridLayout, gridAllowed, showGrid, windowWidth } = useFolderGridColumns(layout);
   const listingLayout: ListLayout = showGrid ? 'grid' : 'list';
@@ -97,26 +78,15 @@ export function DashboardWeekView({
   const overdue = useQuery((s) => s.agenda.pendingOverdueBeforeToday(), []);
   const filterCtl = useWeekFilterState({ status: 'all' });
   const now = services.clock.now();
-  const folderCtx = usePlannerFolderContext(today, {
-    text: filterCtl.state.text,
-    status: filterCtl.state.status,
-    hasPriority: filterCtl.hasPriority,
-    hasCategory: filterCtl.hasCategory,
-  });
   const overdueRaw = overdue.data ?? [];
   const filtered = items.data ? applyPlannerFilter(items.data, filterCtl.filter, today, now) : [];
   const overdueFiltered = applyPlannerFilter(overdueRaw, filterCtl.filter, today, now);
   const days = Array.from({ length: 7 }, (_, i) => addDaysKey(start, i));
   const earlier = overdueFiltered.filter((a) => a.occurrence.date < start);
-  const grouped = groupWeekByFolder(days, [...filtered, ...earlier], {
-    today,
-    now,
-    sort: filterCtl.filter.sort,
-    ...folderCtx,
-  });
+  const listedIds = new Set(filtered.map((a) => a.occurrence.id));
+  const weekSlice = [...filtered, ...earlier.filter((a) => !listedIds.has(a.occurrence.id))];
   const title = formatWeekTitle(start, end);
-  const weekLoose = grouped.unassignedByDay.reduce((n, d) => n + d.tasks.length, 0);
-  const weekListed = grouped.folders.length > 0 || weekLoose > 0;
+  const weekListed = weekSlice.length > 0;
   const weekQuery = filterCtl.state.text.trim().length > 0;
   const weekFiltered = filterCtl.filtersDirty;
 
@@ -134,7 +104,7 @@ export function DashboardWeekView({
         selected={today}
         today={today}
         showTodayDot
-        onSelect={(d) => router.push({ pathname: '/quick-add', params: { date: d } })}
+        onSelect={(d) => openDayItems(d)}
         onPrev={() => onShiftWeek(-1)}
         onNext={() => onShiftWeek(1)}
         prevLabel="Previous week"
@@ -153,8 +123,8 @@ export function DashboardWeekView({
         onPriority={filterCtl.setPriority}
         onCategoryId={filterCtl.setCategoryId}
         onFolder={filterCtl.setFolder}
-        searchCount={filterCtl.state.text.trim() && items.data ? filtered.length + earlier.length : undefined}
-        filterResultCount={items.data ? filtered.length + earlier.length : undefined}
+        searchCount={filterCtl.state.text.trim() && items.data ? weekSlice.length : undefined}
+        filterResultCount={items.data ? weekSlice.length : undefined}
         layout={gridAllowed ? layout : undefined}
         onLayoutChange={gridAllowed ? setLayout : undefined}
         leading={
@@ -176,14 +146,12 @@ export function DashboardWeekView({
       />
       {items.error ? <ErrorState message={items.error} onRetry={items.reload} /> : null}
       {!items.data && !items.error ? <LoadingState /> : null}
-      {items.data ? (
-        <PlannerWeekGroups
-          groups={grouped}
-          today={today}
+      {items.data && weekListed ? (
+        <DayAgendaSections
+          items={weekSlice}
           layout={listingLayout}
-          testID="dash-week-groups"
-          emptyText=""
-          effectiveOf={(folder) => folderCtx.effective.get(folder.id) ?? folder.priority}
+          showDate={() => true}
+          testID="dash-week-sections"
         />
       ) : null}
       {items.data && !weekListed && !weekQuery && !weekFiltered ? (
@@ -211,6 +179,7 @@ export function DashboardMonthView({
   onJumpThisMonth: () => void;
 }) {
   const services = useServices();
+  const openDayItems = useAppStore((s) => s.openDayItemsPopup);
   const [goToOpen, setGoToOpen] = useState(false);
   const [layout, setLayout] = useState<ListLayout>('grid');
   const { onGridLayout, gridAllowed, showGrid, windowWidth } = useFolderGridColumns(layout);
@@ -258,7 +227,7 @@ export function DashboardMonthView({
       {range.error ? <ErrorState message={range.error} onRetry={range.reload} /> : null}
       {!range.data && !range.error ? <LoadingState /> : null}
       {range.data ? (
-        <Card style={{ padding: spacing.sm }}>
+        <Card style={{ padding: spacing.sm }} testID="dash-month-full-grid">
           <MonthTaskGrid
             month={anchor}
             selected={anchor}
@@ -267,7 +236,10 @@ export function DashboardMonthView({
             now={now}
             presentation="folders"
             onSelectDay={onSelectDay}
-            onDoubleSelectDay={(d) => router.push({ pathname: '/quick-add', params: { date: d } })}
+            onDoubleSelectDay={(d) => {
+              onSelectDay(d);
+              openDayItems(d);
+            }}
           />
         </Card>
       ) : null}

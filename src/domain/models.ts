@@ -99,6 +99,8 @@ export interface RecurringRule {
   byMonthday: number | null;
   startDate: DateKey;
   endDate: DateKey | null;
+  /** Max occurrences from startDate (Ends after N). Null = no count limit. */
+  endCount: number | null;
   timezone: string;
   /** Last civil date for which instances have been generated. */
   generatedUntil: DateKey | null;
@@ -149,6 +151,12 @@ export interface Task {
   seriesId: string | null;
   reminderOffsetMinutes: number | null;
   deadlineReminderOffsetMinutes: number | null;
+  /**
+   * Multiple start-reminder offsets in minutes.
+   * Null falls back to `reminderOffsetMinutes` alone.
+   * When set, `reminderOffsetMinutes` stays the minimum for legacy readers.
+   */
+  reminderOffsets: number[] | null;
   /** Place or meeting link (optional; used heavily by events). */
   location: string | null;
   /** Free-form attendees list (optional). */
