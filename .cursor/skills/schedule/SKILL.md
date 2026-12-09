@@ -55,7 +55,7 @@ Use this skill for **any** work on `ramilbatoy/ScheduleApp` (display name NeoPla
 
 ## Layout (key paths)
 
-- `src/db/` — drivers, migrations, types (schema through **v5** folder priority `none`; v4 subtask deadlines)
+- `src/db/` — drivers, migrations, types (schema through **v6** event `location`/`attendees`; v5 folder priority `none`; v4 subtask deadlines)
 - `src/domain/` — models, repos, services (Task, CarryForward, Recurrence, Reminder, Stats, Backup, Settings, Category, Folder, agenda, `plannerGroups`)
 - `src/app/` — Expo Router (tabs, projects/folders, theme-settings, about, item edit, quick-add, categories)
 - `src/theme/` — semantic tokens, presets, ThemeProvider, Paper bridge
@@ -96,7 +96,7 @@ Use this skill for **any** work on `ramilbatoy/ScheduleApp` (display name NeoPla
 
 ## Accomplishments (keep current)
 
-**Last skill refresh:** 2026-12-04 Asia/Manila — `main` through merged **#48** (Completed states + title abbreviate). NeoPlanner **1.4.2** / versionCode **10** sideload APK at `Finalinstall/1.4.2/NeoPlanner-1.4.2-release.apk` (same package `com.dayplanner.app` + debug keystore SHA-1 as 1.4.1). Schema stays v5; `schedule.db` migrates forward only. Always read this skill before any future ScheduleApp prompt.  
+**Last skill refresh:** 2026-12-10 Asia/Manila — NeoPlanner **2.0** Phase 1–12 slice on `cursor/neoplanner-2.0-ui-8c6a` (Day Events/Tasks/Completed, strip swipe, create choice, schema **v6** location/attendees, duplicate/share). Audit + deliverables in Project docs. **266** tests. No APK bump yet. Always read this skill before any future ScheduleApp prompt.  
 Update this section whenever a phase finishes, a PR merges, or acceptance status changes. Date entries in Asia/Manila.
 
 ### Done
@@ -151,11 +151,14 @@ Update this section whenever a phase finishes, a PR merges, or acceptance status
 | Folder, Day, search, and filter polish | Merged to main (2026-12-03 Asia/Manila) | https://github.com/ramilbatoy/ScheduleApp/pull/47 — branch `cursor/folder-day-search-filter-1093`. Subtasks start collapsed in their own bordered boxes (completed ones grey only). Folder **Quick edit** is the short sheet; **Full edit** opens `/item/edit?…` with Repeat (folder pre-filled). Back is the header `<` upper right. Advance priority is a lavender pill; folder rows hide the folder chip. Overdue/task/folder meta wraps 2–3 lines (no clip at 320). Day title `Dec 3 - Thurs`. Day/Week drop match counts; empty copy sits lower mid-center. Search caption `Search results: N` and outside click closes. Filter sheet shows `Filter result: N` plus Clear Filter. Statistics tile **Carries Over**. Item-detail info rows are 14px caption rows. Tasks/Events completed rows are grey and say Completed. APK stays 1.4.1 / versionCode 9. **258** tests. Report: `/cursor/stores/self/docs/folder-day-search-filter-polish.md` |
 | Completed states + title abbreviate | Merged to main (2026-12-04 Asia/Manila) | https://github.com/ramilbatoy/ScheduleApp/pull/48 — branch `cursor/completed-states-title-abbrev-b0a5`. Week `Nov 30 - Dec 6`; Month selected day `Fri, Dec 4`. Folder cards show upper-right **Completed** when every task and subtask is done (`allWorkComplete` / `agendasAllAppearCompleted`). Agenda rows show Completed (not Overdue/Past deadline), grey background, and check when all subtasks are done; a new incomplete subtask clears that look. Quick-add Folder, Priority, and Repeat are icon-only (Repeat opens Never/Daily/…). No APK bump in that PR (stayed 1.4.1 / versionCode 9 until 1.4.2). **262** tests. Report: `/cursor/stores/self/docs/completed-states-title-abbreviate.md` |
 | NeoPlanner 1.4.2 upgrade APK | Open (2026-12-04 Asia/Manila) | https://github.com/ramilbatoy/ScheduleApp/pull/49 — branch `cursor/neoplanner-1.4.2-d244` from `origin/main` (includes #48). `versionName` 1.4.2 / `versionCode` 10; same package `com.dayplanner.app` + debug keystore SHA-1 `5E:8F:16:06:…:F6:25` (matches 1.4.1). Android APK: `~/Desktop/git/ScheduleApp/Finalinstall/1.4.2/NeoPlanner-1.4.2-release.apk`. Schema stays v5; `schedule.db` is only opened and migrated forward. Report: `/cursor/stores/self/docs/neoplanner-1.4.2-build-report.md` |
+| NeoPlanner 2.0 Phase 1 audit | Done (2026-12-10 Asia/Manila) | Branch `cursor/neoplanner-2.0-ui-8c6a`. Architecture + all `changes/` mockups + schema plan + risks. Doc: `/cursor/stores/self/docs/neoplanner-2.0-phase1-audit.md`. `.gitignore` adds `changes/` and `Finalinstall/` (no deletes). |
+| NeoPlanner 2.0 UI slice (Phases 2–12) | Open PR (2026-12-10 Asia/Manila) | Branch `cursor/neoplanner-2.0-ui-8c6a`. Day Events→Tasks→Completed; strip swipe; Create New; schema v6 location/attendees; duplicate/share; Month sections + options filter icon. **266** tests / typecheck green. Deliverables: `/cursor/stores/self/docs/neoplanner-2.0-deliverables.md`. No APK until further polish if needed. |
 
 ### In progress / remaining
 
 | Item | Status | Notes |
 | --- | --- | --- |
+| NeoPlanner 2.0 mockup polish | Optional follow-up | Custom recurrence end-count UI; multi-reminder push/alarm sheet; event bottom-sheet chrome; Tasks-tab stats cards; Week section parity |
 | Device re-verify | Optional | Physical phone smoke: install-over Finalinstall 1.4.2 APK (data keep from 1.0–1.4.1), alarms, clipping |
 | iOS signed IPA | Blocked | Needs Apple Developer team / certificates; see `Finalinstall/1.2.0/ios/README.md` |
 | Production signing | Optional | Replace debug-keystore release with Play/EAS credentials when publishing |
