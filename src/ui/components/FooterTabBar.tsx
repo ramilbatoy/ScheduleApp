@@ -12,16 +12,19 @@ const FOOTER_EXTRA_BOTTOM = Platform.OS === 'android' ? 14 : 8;
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
 
-type FooterItem =
-  | { kind: 'route'; name: 'index' | 'tasks' | 'events'; title: string; icon: IconName; iconActive: IconName }
-  | { kind: 'calendar'; title: string; icon: IconName; iconActive: IconName };
+type FooterItem = {
+  name: 'index' | 'calendar' | 'tasks' | 'events';
+  title: string;
+  icon: IconName;
+  iconActive: IconName;
+};
 
-/** Day / Calendar / Tasks / Events. Calendar is not a route — it focuses Month on Day. */
+/** Day / Calendar / Tasks / Events. Calendar is its own route (`/calendar`). */
 const FOOTER: FooterItem[] = [
-  { kind: 'route', name: 'index', title: 'Day', icon: 'sunny-outline', iconActive: 'sunny' },
-  { kind: 'calendar', title: 'Calendar', icon: 'calendar-outline', iconActive: 'calendar' },
-  { kind: 'route', name: 'tasks', title: 'Tasks', icon: 'checkbox-outline', iconActive: 'checkbox' },
-  { kind: 'route', name: 'events', title: 'Events', icon: 'ticket-outline', iconActive: 'ticket' },
+  { name: 'index', title: 'Day', icon: 'sunny-outline', iconActive: 'sunny' },
+  { name: 'calendar', title: 'Calendar', icon: 'calendar-outline', iconActive: 'calendar' },
+  { name: 'tasks', title: 'Tasks', icon: 'checkbox-outline', iconActive: 'checkbox' },
+  { name: 'events', title: 'Events', icon: 'ticket-outline', iconActive: 'ticket' },
 ];
 
 /**
@@ -32,11 +35,8 @@ export function FooterTabBar() {
   const p = useTheme();
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
-  const dashMode = useAppStore((s) => s.dashMode);
   const requestDayFocus = useAppStore((s) => s.requestDayFocus);
-  const requestMonthFocus = useAppStore((s) => s.requestMonthFocus);
   const path = (pathname.split('?')[0].replace(/\/+$/, '') || '/').replace('/(tabs)', '') || '/';
-  const onDayRoute = path === '/' || path === '/index';
 
   return (
     <View
@@ -53,34 +53,27 @@ export function FooterTabBar() {
       testID="footer-tabs">
       {FOOTER.map((item) => {
         const focused =
-          item.kind === 'calendar'
-            ? onDayRoute && dashMode === 'month'
-            : item.name === 'index'
-              ? onDayRoute && dashMode !== 'month'
-              : path === `/${item.name}` || path.startsWith(`/${item.name}/`);
+          item.name === 'index'
+            ? path === '/' || path === '/index'
+            : path === `/${item.name}` || path.startsWith(`/${item.name}/`);
         const color = focused ? p.primary : p.textSecondary;
         const icon = focused ? item.iconActive : item.icon;
-        const testID = item.kind === 'calendar' ? 'tab-calendar' : `tab-${item.name === 'index' ? 'index' : item.name}`;
+        const testID = item.name === 'index' ? 'tab-index' : `tab-${item.name}`;
 
         return (
           <Pressable
-            key={item.kind === 'calendar' ? 'calendar' : item.name}
+            key={item.name}
             testID={testID}
             accessibilityRole="tab"
             accessibilityState={{ selected: focused }}
             accessibilityLabel={item.title}
             onPress={() => {
-              if (item.kind === 'calendar') {
-                requestMonthFocus();
-                router.navigate('/');
-                return;
-              }
               if (item.name === 'index') {
                 requestDayFocus();
                 router.navigate('/');
                 return;
               }
-              router.navigate(`/${item.name}` as '/tasks' | '/events');
+              router.navigate(`/${item.name}` as '/calendar' | '/tasks' | '/events');
             }}
             style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 4 }}>
             <Ionicons name={icon} color={String(color)} size={24} />

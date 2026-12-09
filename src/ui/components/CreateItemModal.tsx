@@ -6,9 +6,11 @@ import { ItemForm } from '@/ui/screens/ItemForm';
 
 import { useTheme } from '../hooks';
 import { radius, spacing } from '../theme';
-import { IconButton } from './primitives';
 
-/** Overlay create/edit form so Day/Week/Month stay mounted after save. */
+/**
+ * Overlay create sheet (day-create-ui.jpeg / day-eventadd.jpeg).
+ * Stays on the calling Day/Week/Month/Calendar page after save/cancel.
+ */
 export function CreateItemModal({
   visible,
   kind,
@@ -26,33 +28,46 @@ export function CreateItemModal({
   const insets = useSafeAreaInsets();
   if (!visible) return null;
   return (
-    <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose} testID="create-item-modal">
-      <View style={[styles.root, { backgroundColor: p.background, paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-        <View style={[styles.header, { borderBottomColor: p.border }]}>
-          <View style={{ width: 44 }} />
-          <View style={{ flex: 1 }} />
-          <IconButton icon="close" label="Close" onPress={onClose} testID="create-item-close" />
+    <Modal visible transparent animationType="slide" onRequestClose={onClose} testID="create-item-modal">
+      <View style={[styles.backdrop, { backgroundColor: p.overlay }]}>
+        <View
+          style={[
+            styles.sheet,
+            {
+              backgroundColor: p.background,
+              paddingBottom: Math.max(insets.bottom, spacing.md),
+              borderColor: p.border,
+              maxHeight: '92%',
+            },
+          ]}>
+          <View style={[styles.handle, { backgroundColor: p.border }]} />
+          <ItemForm
+            key={`create:${kind}:${date ?? ''}:${folderId ?? ''}`}
+            params={{ kind, ...(date ? { date } : {}), ...(folderId ? { folderId } : {}) }}
+            embedded
+            onDone={onClose}
+          />
         </View>
-        <ItemForm
-          key={`create:${kind}:${date ?? ''}:${folderId ?? ''}`}
-          params={{ kind, ...(date ? { date } : {}), ...(folderId ? { folderId } : {}) }}
-          embedded
-          onDone={onClose}
-        />
       </View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1 },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+  backdrop: { flex: 1, justifyContent: 'flex-end' },
+  sheet: {
     borderTopLeftRadius: radius.xl,
     borderTopRightRadius: radius.xl,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+    flexGrow: 1,
+  },
+  handle: {
+    alignSelf: 'center',
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    marginTop: spacing.sm,
+    marginBottom: spacing.xs,
   },
 });

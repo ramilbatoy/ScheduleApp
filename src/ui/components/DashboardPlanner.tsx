@@ -1,25 +1,19 @@
 import { addDays, addMonths, endOfWeek, format, startOfWeek } from 'date-fns';
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { addDaysKey, formatDateKey, formatWeekTitle, fromDateKey, toDateKey } from '@/domain/dates';
+import { addDaysKey, formatWeekTitle, fromDateKey, toDateKey } from '@/domain/dates';
 import type { Agenda, DateKey } from '@/domain/models';
-import { groupAgendaByDate, isSameMonth } from '@/domain/monthTable';
-import {
-  filterAgendaItems,
-  projectOverdueOntoToday,
-  type ListFilter,
-} from '@/domain/services/agendaService';
+import { isSameMonth } from '@/domain/monthTable';
+import { filterAgendaItems, type ListFilter } from '@/domain/services/agendaService';
 import { AgendaFilterBar, useAgendaFilterState } from '@/ui/components/AgendaFilterBar';
 import { WeekDayStrip } from '@/ui/components/DateStrip';
 import { DatePickerModal } from '@/ui/components/Pickers';
-import { MonthTaskGrid } from '@/ui/components/MonthTaskGrid';
 import { MonthWeekSections } from '@/ui/components/MonthWeekSections';
 import { DayAgendaSections } from '@/ui/components/DayAgendaSections';
 import { useWeekFilterState, WeekFilterBar } from '@/ui/components/WeekFilterBar';
 import { type ListLayout } from '@/ui/components/ViewLayoutToggle';
-import { AppText, Button, Card, ErrorState, LoadingState } from '@/ui/components/primitives';
+import { AppText, Button, ErrorState, LoadingState } from '@/ui/components/primitives';
 import { agendaAppearsCompleted } from '@/domain/services/subtaskService';
 import { useFolderGridColumns } from '@/ui/hooks/useFolderGridColumns';
 import { FOLDER_GRID_GUTTER } from '@/ui/layout/folderGrid';
@@ -177,38 +171,19 @@ export function DashboardMonthView({
 }) {
   const p = useTheme();
   const services = useServices();
-  const openDayItems = useAppStore((s) => s.openDayItemsPopup);
-  const openEventSheet = useAppStore((s) => s.openEventSheet);
   const [goToOpen, setGoToOpen] = useState(false);
   const [layout, setLayout] = useState<ListLayout>('list');
-  const { onGridLayout, gridAllowed, showGrid, windowWidth } = useFolderGridColumns(layout);
+  const { onGridLayout, gridAllowed, windowWidth } = useFolderGridColumns(layout);
   const monthStart = `${anchor.slice(0, 7)}-01` as DateKey;
   const monthEnd = toDateKey(addDays(addMonths(fromDateKey(monthStart), 1), -1));
-  const gridFirst = toDateKey(startOfWeek(fromDateKey(monthStart), { weekStartsOn: 0 }));
-  const gridLast = toDateKey(endOfWeek(fromDateKey(monthEnd), { weekStartsOn: 0 }));
-  const range = useQuery((s) => s.agenda.range(gridFirst, gridLast), [gridFirst, gridLast]);
-  const overdue = useQuery((s) => s.agenda.pendingOverdueBeforeToday(), []);
+  const range = useQuery((s) => s.agenda.range(monthStart, monthEnd), [monthStart, monthEnd]);
   const filterCtl = useAgendaFilterState({ sort: 'date', status: 'all' });
   const now = services.clock.now();
-  const monthItems = range.data
-    ? applyPlannerFilter(
-        range.data.filter((a) => a.occurrence.date >= monthStart && a.occurrence.date <= monthEnd),
-        filterCtl.filter,
-        today,
-        now,
-      )
-    : [];
-  const overdueFiltered = applyPlannerFilter(overdue.data ?? [], filterCtl.filter, today, now);
-  const itemsByDate = projectOverdueOntoToday(groupAgendaByDate(monthItems), overdueFiltered, today);
+  const monthItems = range.data ? applyPlannerFilter(range.data, filterCtl.filter, today, now) : [];
   const progressTotal = monthItems.filter((a) => a.task.kind === 'task' && a.occurrence.status !== 'cancelled').length;
   const progressDone = monthItems.filter(
     (a) => a.task.kind === 'task' && a.occurrence.status !== 'cancelled' && (agendaAppearsCompleted(a) || a.occurrence.status === 'completed'),
   ).length;
-
-  function openAgenda(a: Agenda) {
-    if (a.task.kind === 'event') openEventSheet(a.occurrence.id);
-    else router.push({ pathname: '/item/[id]', params: { id: a.occurrence.id } });
-  }
 
   return (
     <View style={{ gap: spacing.md }} testID="dashboard-month">
@@ -219,7 +194,7 @@ export function DashboardMonthView({
         onLayout={onGridLayout}
         style={{ height: 0, marginHorizontal: -FOLDER_GRID_GUTTER, overflow: 'hidden' }}
       />
-      {/* Month title → Go To Date; search + filter (monthview.jpeg / calendarpage.jpeg). */}
+      {/* Month tab = week accordion only (monthview.jpeg). Full-month grid lives on Calendar tab. */}
       <AgendaFilterBar
         testID="dash-month-filter"
         state={filterCtl.state}
@@ -273,22 +248,6 @@ export function DashboardMonthView({
               />
             </View>
           </View>
-          <Card style={{ padding: spacing.sm }} testID="dash-month-full-grid">
-            <MonthTaskGrid
-              month={anchor}
-              selected={anchor}
-              today={today}
-              itemsByDate={itemsByDate}
-              now={now}
-              presentation="tasks"
-              onSelectDay={onSelectDay}
-              onSelectTask={openAgenda}
-              onDoubleSelectDay={(d) => {
-                onSelectDay(d);
-                openDayItems(d);
-              }}
-            />
-          </Card>
           <MonthWeekSections month={anchor} today={today} items={monthItems} testID="dash-month-weeks" />
         </>
       ) : null}

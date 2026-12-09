@@ -5,7 +5,7 @@ import type { AppServices } from '../domain/services/container';
 
 type Status = 'loading' | 'ready' | 'error';
 
-/** Day tab Day|Week|Month segment. Footer Calendar focuses Month on the Day route. */
+/** Day tab Day|Week|Month segment. Footer Calendar is the separate `/calendar` route. */
 export type DashMode = 'today' | 'week' | 'month';
 
 interface AppState {
@@ -36,7 +36,7 @@ interface AppState {
   setDashMode(mode: DashMode): void;
   /** Footer Day tab: Month/Week → Day segment and jump the date strip to today. */
   requestDayFocus(): void;
-  /** Footer Calendar icon: Day route with Month segment (no `/calendar` route). */
+  /** @deprecated Prefer navigating to `/calendar`. Kept for older call sites. */
   requestMonthFocus(): void;
   requestSettingsBackup(): void;
   openEventSheet(occurrenceId: string): void;

@@ -41,7 +41,7 @@ Use this skill for **any** work on `ramilbatoy/ScheduleApp` (display name NeoPla
 | Layer | Choice |
 | --- | --- |
 | App | Expo SDK 58 + TypeScript strict; package `com.dayplanner.app`; launcher and header display name **NeoPlanner** (was NeoOrganizer; was DayPlanner in 1.0.0) |
-| Nav | Expo Router; tabs **Day** (route `index` / nav id `today`) / **Calendar** (footer only — same route as Day with Month segment; no `/calendar` screen) / Tasks / Events (`/events`); Statistics and Settings via drawer; Folders via drawer → `/projects` (hidden tab, `tabBarButton: () => null`) |
+| Nav | Expo Router; tabs **Day** (route `index` / nav id `today`) / **Calendar** (`/calendar` full-month grid) / Tasks / Events (`/events`); Day tab Month segment is week accordion only; Statistics and Settings via drawer; Folders via drawer → `/projects` (hidden tab, `tabBarButton: () => null`) |
 | State | Zustand (UI only) |
 | Android DB | expo-sqlite |
 | Web DB | MemoryDatabase + IndexedDB persistence (`idb`/atomic commit) behind same interface |
@@ -96,7 +96,7 @@ Use this skill for **any** work on `ramilbatoy/ScheduleApp` (display name NeoPla
 
 ## Accomplishments (keep current)
 
-**Last skill refresh:** 2026-12-10 Asia/Manila — NeoPlanner **2.0** UX fix pass on `cursor/neoplanner-2.0-ui-8c6a` / PR #50: visible time wheel + wrap; remove dead pre-search icon; Ends date picker + schema v8 `end_date`; Month week accordion + progress; FAB create as modal (stay on page); default **list** view. **272** tests / typecheck green. No APK. Always read this skill before any future ScheduleApp prompt.  
+**Last skill refresh:** 2026-12-10 Asia/Manila — NeoPlanner **2.0** on `cursor/neoplanner-2.0-ui-8c6a` / PR #50: new item priority defaults **Low**; subtask expand via `subtask-progress-pill` only; Day Month = week accordion (no grid); create Task/Event overlay sheets; footer **Calendar** = separate `/calendar` module. **272** tests / typecheck green. No APK. Always read this skill before any future ScheduleApp prompt.  
 Update this section whenever a phase finishes, a PR merges, or acceptance status changes. Date entries in Asia/Manila.
 
 ### Done

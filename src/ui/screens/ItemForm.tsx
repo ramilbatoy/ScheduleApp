@@ -80,7 +80,7 @@ function ItemFormReady({
           notes: '',
           categoryId: null,
           folderId: params.folderId ?? null,
-          priority: 'medium',
+          priority: 'low',
           priorityExplicit: params.folderId ? false : true,
           date: params.date ?? today,
           allDay: false,
@@ -285,9 +285,20 @@ function Form({
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: p.background }} behavior="padding" keyboardVerticalOffset={Platform.OS === 'ios' ? 64 : 0}>
       {embedded ? null : <Stack.Screen options={{ title }} />}
       {embedded ? (
-        <AppText variant="title" style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.md }}>
-          {title}
-        </AppText>
+        <View style={[styles.sheetHeader, { borderBottomColor: p.border }]}>
+          <Button label="Cancel" tone="ghost" compact onPress={finish} testID="cancel-item-top" />
+          <AppText variant="title" style={{ flex: 1, textAlign: 'center' }} numberOfLines={1}>
+            {title}
+          </AppText>
+          <Button
+            testID="save-item-top"
+            label={editing ? 'Save' : 'Create'}
+            compact
+            onPress={save}
+            loading={saving}
+            disabled={!v.title.trim()}
+          />
+        </View>
       ) : null}
       <ScrollView
         ref={scrollRef}
@@ -502,7 +513,7 @@ function Form({
                       if (!folderId) {
                         set({
                           folderId: null,
-                          ...(inheriting ? { priorityExplicit: true, priority: 'medium' } : {}),
+                          ...(inheriting ? { priorityExplicit: true, priority: 'low' } : {}),
                         });
                         return;
                       }
@@ -604,17 +615,19 @@ function Form({
           </Card>
         ) : null}
 
-        <View style={{ flexDirection: 'row', gap: spacing.md }}>
-          <Button label="Cancel" tone="secondary" onPress={finish} style={{ flex: 1 }} testID="cancel-item" />
-          <Button
-            testID="save-item"
-            label={editing ? 'Save' : 'Create'}
-            onPress={save}
-            loading={saving}
-            disabled={!v.title.trim()}
-            style={{ flex: 2 }}
-          />
-        </View>
+        {embedded ? null : (
+          <View style={{ flexDirection: 'row', gap: spacing.md }}>
+            <Button label="Cancel" tone="secondary" onPress={finish} style={{ flex: 1 }} testID="cancel-item" />
+            <Button
+              testID="save-item"
+              label={editing ? 'Save' : 'Create'}
+              onPress={save}
+              loading={saving}
+              disabled={!v.title.trim()}
+              style={{ flex: 2 }}
+            />
+          </View>
+        )}
       </ScrollView>
 
       <DatePickerModal
@@ -708,7 +721,7 @@ function Form({
           folderCards.reload();
           if (!priorityTouched || inheriting) {
             const named = isNamedPriority(created.priority) ? created.priority : null;
-            set({ folderId: created.id, priorityExplicit: named !== null ? false : true, priority: named ?? 'medium' });
+            set({ folderId: created.id, priorityExplicit: named !== null ? false : true, priority: named ?? 'low' });
           } else {
             set({ folderId: created.id });
           }
@@ -815,3 +828,15 @@ function CategoryQuickCreate({
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  sheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+});

@@ -11,7 +11,7 @@ import { useAppStore } from '@/state/appStore';
 
 import { useAction, useTheme } from '../hooks';
 import { radius, spacing, TOUCH } from '../theme';
-import { AppText, Badge, Icon } from './primitives';
+import { AppText, Badge } from './primitives';
 import { AgendaSubtasks, SubtaskProgressBadge } from './SubtaskList';
 
 function openAgendaItem(a: Agenda) {
@@ -177,58 +177,51 @@ export function AgendaRow({
               color={appearCompleted ? p.success : p.textSecondary}
             />
           </Pressable>
-          <Pressable
-            testID={testID}
-            onPress={() => openAgendaItem(a)}
-            // Never use accessibilityRole="button" here: ItemBadges may nest a folder <button>.
-            // RN-web then maps this Pressable to a <div> instead of nesting buttons.
-            accessibilityRole={undefined}
-            accessibilityLabel={`${title}${appearCompleted ? ', completed' : ''}`}
-            style={({ pressed }) => [
-              {
-                flex: 1,
-                minWidth: 0,
-                gap: compact ? 2 : 4,
-                paddingVertical: compact ? spacing.xs : spacing.md,
-                paddingRight: compact ? spacing.xs : spacing.md,
-              },
-              pressed && { opacity: 0.7 },
-            ]}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: compact ? spacing.xs : spacing.sm, minWidth: 0 }}>
-              {a.task.kind === 'event' ? <Ionicons name="calendar" size={14} color={p.textSecondary} /> : null}
-              <AppText
-                variant={compact ? 'label' : 'heading'}
-                numberOfLines={2}
-                style={[{ flex: 1, minWidth: 0 }, appearCompleted && { textDecorationLine: 'line-through' }]}
-                color={appearCompleted ? p.textSecondary : p.text}>
-                {title}
-              </AppText>
-            </View>
-            {time ? (
-              <AppText variant="caption" muted numberOfLines={3}>
-                {time}
-              </AppText>
-            ) : null}
-            {!compact ? <SubtaskProgressBadge nodes={a.subtasks} /> : null}
-            <ItemBadges a={a} showDate={showDate} hideFolder={hideFolder || compact} compact={compact} asCompleted={appearCompleted} />
-          </Pressable>
-          {hasSubtasks ? (
+          <View style={{ flex: 1, minWidth: 0 }}>
             <Pressable
-              testID={testID ? `${testID}-subs-toggle` : undefined}
-              accessibilityRole="button"
-              accessibilityState={{ expanded: subsOpen }}
-              accessibilityLabel={subsOpen ? 'Collapse subtasks' : 'Expand subtasks'}
-              onPress={() => setSubsOpen((v) => !v)}
-              hitSlop={6}
-              style={{
-                width: compact ? 28 : 36,
-                alignItems: 'center',
-                justifyContent: 'center',
-                paddingTop: compact ? spacing.sm : spacing.md,
-              }}>
-              <Icon name={subsOpen ? 'chevron-up' : 'chevron-down'} size={18} color={p.primary} />
+              testID={testID}
+              onPress={() => openAgendaItem(a)}
+              // Never use accessibilityRole="button" here: ItemBadges may nest a folder <button>.
+              accessibilityRole={undefined}
+              accessibilityLabel={`${title}${appearCompleted ? ', completed' : ''}`}
+              style={({ pressed }) => [
+                {
+                  minWidth: 0,
+                  gap: compact ? 2 : 4,
+                  paddingVertical: compact ? spacing.xs : spacing.md,
+                  paddingRight: compact ? spacing.xs : spacing.md,
+                },
+                pressed && { opacity: 0.7 },
+              ]}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: compact ? spacing.xs : spacing.sm, minWidth: 0 }}>
+                {a.task.kind === 'event' ? <Ionicons name="calendar" size={14} color={p.textSecondary} /> : null}
+                <AppText
+                  variant={compact ? 'label' : 'heading'}
+                  numberOfLines={2}
+                  style={[{ flex: 1, minWidth: 0 }, appearCompleted && { textDecorationLine: 'line-through' }]}
+                  color={appearCompleted ? p.textSecondary : p.text}>
+                  {title}
+                </AppText>
+              </View>
+              {time ? (
+                <AppText variant="caption" muted numberOfLines={3}>
+                  {time}
+                </AppText>
+              ) : null}
+              <ItemBadges a={a} showDate={showDate} hideFolder={hideFolder || compact} compact={compact} asCompleted={appearCompleted} />
             </Pressable>
-          ) : null}
+            {/* Expand/collapse only via n/m pill (sibling of row pressable — no nested web buttons). */}
+            {!compact && hasSubtasks ? (
+              <View style={styles.pillRow}>
+                <SubtaskProgressBadge
+                  nodes={a.subtasks}
+                  expanded={subsOpen}
+                  onPress={() => setSubsOpen((v) => !v)}
+                  testID={testID ? `${testID}-subs-toggle` : 'subtask-progress-pill'}
+                />
+              </View>
+            ) : null}
+          </View>
         </View>
         {hasSubtasks && subsOpen ? (
           <View
@@ -256,6 +249,13 @@ const styles = StyleSheet.create({
   badges: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 4, width: '100%', minWidth: 0 },
   /** Full-width basis so overdue lines wrap below other chips instead of clipping beside them. */
   overdueStack: { flexBasis: '100%', width: '100%', maxWidth: '100%', minWidth: 0, gap: 4, alignItems: 'stretch' },
+  pillRow: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    paddingRight: spacing.md,
+    paddingBottom: spacing.sm,
+    marginTop: -spacing.xs,
+  },
   subtaskRail: {
     marginLeft: TOUCH,
     marginRight: spacing.md,
