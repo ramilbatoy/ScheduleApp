@@ -66,6 +66,8 @@ export type HistoryEventType =
   | 'restored';
 
 export const PRIORITIES: Priority[] = ['low', 'medium', 'high', 'urgent'];
+/** Select Priority modal order (day-new-prio.jpeg): Urgent → Low. Sort still uses PRIORITY_RANK. */
+export const PRIORITY_SELECT_ORDER: Priority[] = ['urgent', 'high', 'medium', 'low'];
 export const FOLDER_PRIORITIES: FolderPriority[] = ['none', 'low', 'medium', 'high', 'urgent'];
 export const PRIORITY_RANK: Record<Priority, number> = { urgent: 4, high: 3, medium: 2, low: 1 };
 export const FOLDER_PRIORITY_RANK: Record<FolderPriority, number> = { none: 0, low: 1, medium: 2, high: 3, urgent: 4 };

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { PRIORITIES, type Priority } from '@/domain/models';
+import { PRIORITY_SELECT_ORDER, type Priority } from '@/domain/models';
 import { PRIORITY_LABEL } from '@/ui/components/AgendaRow';
 import { useTheme } from '@/ui/hooks';
 import { radius, spacing } from '@/ui/theme';
@@ -102,7 +102,7 @@ export function PrioritySelectDropdown({
               </AppText>
             ) : null}
             <ScrollView style={{ maxHeight: 360 }} contentContainerStyle={{ gap: spacing.sm }}>
-              {PRIORITIES.map((pr) => {
+              {PRIORITY_SELECT_ORDER.map((pr) => {
                 const selected = draft === pr;
                 const color = p.priority[pr];
                 return (

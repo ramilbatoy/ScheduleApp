@@ -180,9 +180,9 @@ export function AgendaRow({
           <Pressable
             testID={testID}
             onPress={() => openAgendaItem(a)}
-            // A folder chip inside this row is its own <button>. Omit the button role then so
-            // RN-web renders a <div> (still pressable) instead of nesting buttons.
-            accessibilityRole={a.folder && !compact ? undefined : 'button'}
+            // Never use accessibilityRole="button" here: ItemBadges may nest a folder <button>.
+            // RN-web then maps this Pressable to a <div> instead of nesting buttons.
+            accessibilityRole={undefined}
             accessibilityLabel={`${title}${appearCompleted ? ', completed' : ''}`}
             style={({ pressed }) => [
               {

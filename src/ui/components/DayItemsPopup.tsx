@@ -26,11 +26,15 @@ export function DayItemsPopup() {
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={close}>
-      <Pressable testID="day-items-backdrop" style={styles.backdrop} onPress={close} accessibilityRole="button" accessibilityLabel="Dismiss">
+      <View style={styles.backdrop}>
         <Pressable
-          testID="day-items-popup"
-          onPress={(e) => e.stopPropagation()}
-          style={[styles.card, { backgroundColor: p.surface, borderColor: p.border }]}>
+          testID="day-items-backdrop"
+          style={StyleSheet.absoluteFill}
+          onPress={close}
+          accessibilityRole="button"
+          accessibilityLabel="Dismiss"
+        />
+        <View testID="day-items-popup" style={[styles.card, { backgroundColor: p.surface, borderColor: p.border }]}>
           <View style={styles.header}>
             <AppText variant="title" style={{ flex: 1 }} testID="day-items-title">
               {formatDateKey(date, 'EEE, MMM d')}
@@ -54,13 +58,13 @@ export function DayItemsPopup() {
               style={{ flex: 1 }}
               onPress={() => {
                 close();
-                router.push({ pathname: '/quick-add', params: { date } });
+                router.push({ pathname: '/item/edit', params: { date, kind: 'task' } });
               }}
             />
             <Button testID="day-items-done" label="Done" tone="secondary" style={{ flex: 1 }} onPress={close} />
           </View>
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }

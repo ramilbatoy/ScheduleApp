@@ -13,6 +13,8 @@ type Props = {
   onChange: (folderId: string | null) => void;
   /** Include archived folders that match the current value. */
   includeArchivedId?: string | null;
+  /** Optional open-task counts per folder id (day-folder-select.jpeg). */
+  taskCounts?: Record<string, number>;
   /** Shown after the list — opens create-folder flow in the parent. */
   onAddNewFolder?: () => void;
   /** Icon-only trigger (Quick Add). Accessibility label still names the folder. */
@@ -24,7 +26,7 @@ type Props = {
  * Select Folder modal (day-folder-select.jpeg): search under title,
  * ~4 visible scrollable rows, New Folder, Cancel / Apply.
  */
-export function FolderSelectDropdown({ folders, value, onChange, includeArchivedId, onAddNewFolder, iconOnly, testID = 'folder-select' }: Props) {
+export function FolderSelectDropdown({ folders, value, onChange, includeArchivedId, taskCounts, onAddNewFolder, iconOnly, testID = 'folder-select' }: Props) {
   const p = useTheme();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -130,6 +132,9 @@ export function FolderSelectDropdown({ folders, value, onChange, includeArchived
               </Pressable>
               {matches.map((f) => {
                 const selectedRow = f.id === draft;
+                const count = taskCounts?.[f.id];
+                const name = f.status === 'archived' ? `${f.name} (archived)` : f.name;
+                const label = typeof count === 'number' ? `${name} (${count})` : name;
                 return (
                   <Pressable
                     key={f.id}
@@ -147,7 +152,7 @@ export function FolderSelectDropdown({ folders, value, onChange, includeArchived
                       <Icon name={f.icon as IconName} size={16} color={selectedRow ? p.primary : f.color} />
                     </View>
                     <AppText color={selectedRow ? p.primary : p.text} numberOfLines={1} style={{ flex: 1 }}>
-                      {f.status === 'archived' ? `${f.name} (archived)` : f.name}
+                      {label}
                     </AppText>
                     {selectedRow ? <Icon name="checkmark" size={18} color={p.primary} /> : null}
                   </Pressable>

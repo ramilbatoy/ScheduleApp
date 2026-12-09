@@ -149,6 +149,7 @@ export function RecurrenceEditor({
         options={PRESETS}
         onChange={choose}
         onClose={() => setPresetOpen(false)}
+        confirmLabel="Done"
       />
       {value && shown === 'custom' ? (
         <View style={{ gap: spacing.sm }}>

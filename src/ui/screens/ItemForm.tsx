@@ -157,7 +157,7 @@ function Form({
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [picker, setPicker] = useState<
-    null | 'date' | 'start' | 'end' | 'endDate' | 'deadlineDate' | 'deadlineTime' | 'category' | 'reminder' | 'deadlineReminder' | 'draftSubDate' | 'draftSubTime'
+    null | 'date' | 'start' | 'end' | 'deadlineDate' | 'deadlineTime' | 'category' | 'reminder' | 'deadlineReminder' | 'draftSubDate' | 'draftSubTime'
   >(null);
   const [makingFolder, setMakingFolder] = useState(false);
   const [makingCategory, setMakingCategory] = useState(false);
@@ -168,6 +168,12 @@ function Form({
   const [priorityTouched, setPriorityTouched] = useState(editing ? initial.priorityExplicit !== false : false);
   const categories = useQuery((s) => s.categories.list(), []);
   const folders = useQuery((s) => s.folders.list(), []);
+  const folderCards = useQuery((s) => s.folders.cards(), []);
+  const folderTaskCounts = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const c of folderCards.data ?? []) map[c.id] = c.taskCount;
+    return map;
+  }, [folderCards.data]);
   const subtasks = useQuery(
     async (s): Promise<SubtaskNode[]> => (occurrenceId && v.kind === 'task' ? s.subtasks.treeForOccurrence(occurrenceId) : []),
     [occurrenceId, v.kind],
@@ -348,12 +354,8 @@ function Form({
                 Ends
               </AppText>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.xs }}>
-                <Chip
-                  testID="input-end-date"
-                  label={formatDateKey(v.date, 'EEE, MMM d')}
-                  selected
-                  onPress={() => setPicker('endDate')}
-                />
+                {/* Same-day events only for now — date is display-only so Ends cannot rewrite Starts. */}
+                <Chip testID="input-end-date" label={formatDateKey(v.date, 'EEE, MMM d')} selected />
                 {!v.allDay ? (
                   <Chip
                     testID="input-end"
@@ -474,7 +476,7 @@ function Form({
                   testID="input-deadline-reminder"
                   icon="notifications-outline"
                   placeholder="+ Add reminder"
-                  value={v.deadlineReminderOffsetMinutes !== null ? describeOffset(v.deadlineReminderOffsetMinutes) : null}
+                  value={v.deadlineReminderOffsetMinutes !== null ? describeOffset(v.deadlineReminderOffsetMinutes, 'deadline') : null}
                   onPress={() => setPicker('deadlineReminder')}
                   onClear={() => set({ deadlineReminderOffsetMinutes: null })}
                 />
@@ -489,6 +491,7 @@ function Form({
                     folders={folders.data ?? []}
                     value={v.folderId ?? null}
                     includeArchivedId={v.folderId ?? null}
+                    taskCounts={folderTaskCounts}
                     onAddNewFolder={() => setMakingFolder(true)}
                     onChange={(folderId) => {
                       if (!folderId) {
@@ -609,7 +612,7 @@ function Form({
         </View>
       </ScrollView>
 
-      <DatePickerModal visible={picker === 'date' || picker === 'endDate'} value={v.date} today={today} onChange={(date) => set({ date })} onClose={() => setPicker(null)} />
+      <DatePickerModal visible={picker === 'date'} value={v.date} today={today} onChange={(date) => set({ date })} onClose={() => setPicker(null)} />
       <TimePickerModal
         visible={picker === 'start'}
         value={v.startTime}
@@ -676,9 +679,11 @@ function Form({
       />
       <FolderForm
         visible={makingFolder}
+        mode="quick"
         onClose={() => setMakingFolder(false)}
         onSaved={(created) => {
           folders.reload();
+          folderCards.reload();
           if (!priorityTouched || inheriting) {
             const named = isNamedPriority(created.priority) ? created.priority : null;
             set({ folderId: created.id, priorityExplicit: named !== null ? false : true, priority: named ?? 'medium' });
@@ -689,11 +694,12 @@ function Form({
       />
       <OptionsModal<string | null>
         visible={picker === 'category'}
-        title="Category"
+        title="Select Category"
         value={v.categoryId}
         options={[{ value: null, label: 'No category' }, ...(categories.data ?? []).map((c) => ({ value: c.id, label: c.name, color: c.color }))]}
         onChange={(categoryId) => set({ categoryId })}
         onClose={() => setPicker(null)}
+        confirmLabel="Done"
       />
       <ReminderAlertModal
         visible={picker === 'reminder'}

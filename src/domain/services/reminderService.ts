@@ -24,15 +24,16 @@ interface Desired {
 
 const keyOf = (r: { occurrenceId: string | null; kind: string; triggerAt: string }) => `${r.occurrenceId ?? '-'}|${r.kind}|${r.triggerAt}`;
 
-export function describeOffset(minutes: number): string {
-  if (minutes === 0) return 'At time';
+export function describeOffset(minutes: number, kind: 'start' | 'deadline' = 'start'): string {
+  if (minutes === 0) return kind === 'deadline' ? 'At due time' : 'At start time';
   if (minutes % 1440 === 0) return `${minutes / 1440} day${minutes === 1440 ? '' : 's'} before`;
   if (minutes % 60 === 0) return `${minutes / 60} hour${minutes === 60 ? '' : 's'} before`;
-  return `${minutes} min before`;
+  if (minutes === 1) return '1 min before';
+  return `${minutes} mins before`;
 }
 
-export function describeOffsets(minutes: number[]): string {
-  return minutes.map(describeOffset).join(', ');
+export function describeOffsets(minutes: number[], kind: 'start' | 'deadline' = 'start'): string {
+  return minutes.map((m) => describeOffset(m, kind)).join(', ');
 }
 
 /** Effective start-reminder offsets for a task (multi or legacy single). */

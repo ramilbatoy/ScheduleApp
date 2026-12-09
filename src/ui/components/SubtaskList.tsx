@@ -294,6 +294,7 @@ export function SubtaskEditor({
                 <View style={styles.rowActions}>
                   <Pressable
                     testID={`${testID}-nest-${n.id}`}
+                    accessibilityRole="button"
                     accessibilityLabel={`Add nested under ${n.title}`}
                     hitSlop={8}
                     onPress={() => {
@@ -305,6 +306,7 @@ export function SubtaskEditor({
                   </Pressable>
                   <Pressable
                     testID={`${testID}-edit-${n.id}`}
+                    accessibilityRole="button"
                     accessibilityLabel={`Edit ${n.title}`}
                     hitSlop={8}
                     onPress={() => {
@@ -319,6 +321,7 @@ export function SubtaskEditor({
                   </Pressable>
                   <Pressable
                     testID={`${testID}-delete-${n.id}`}
+                    accessibilityRole="button"
                     accessibilityLabel={`Delete ${n.title}`}
                     hitSlop={8}
                     onPress={() => remove(n.id, n.title)}

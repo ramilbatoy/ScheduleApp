@@ -23,16 +23,15 @@ export function CreateChoiceModal({
   const p = useTheme();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable
-        testID={`${testID}-backdrop`}
-        accessibilityRole="button"
-        accessibilityLabel="Dismiss"
-        onPress={onClose}
-        style={[styles.backdrop, { backgroundColor: 'rgba(15,18,32,0.35)' }]}>
+      <View style={[styles.backdrop, { backgroundColor: 'rgba(15,18,32,0.35)' }]}>
         <Pressable
-          testID={testID}
-          onPress={(e) => e.stopPropagation()}
-          style={[styles.sheet, { backgroundColor: p.surface, borderColor: p.border }]}>
+          testID={`${testID}-backdrop`}
+          accessibilityRole="button"
+          accessibilityLabel="Dismiss"
+          onPress={onClose}
+          style={StyleSheet.absoluteFill}
+        />
+        <View testID={testID} style={[styles.sheet, { backgroundColor: p.surface, borderColor: p.border }]}>
           <View style={[styles.handle, { backgroundColor: p.border }]} />
           <View style={styles.header}>
             <AppText variant="title" style={{ flex: 1, textAlign: 'center' }}>
@@ -64,8 +63,8 @@ export function CreateChoiceModal({
             subtitle="Schedule a meeting, date, or time block"
             onPress={() => onChoose('event')}
           />
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }

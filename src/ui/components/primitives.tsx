@@ -236,26 +236,38 @@ export function Chip({
 }) {
   const p = useTheme();
   const accent = color ?? p.primary;
+  const chipStyle = [
+    styles.chip,
+    flexible && { flexShrink: 1, minWidth: 0, maxWidth: 120 },
+    {
+      borderColor: selected ? accent : p.border,
+      backgroundColor: selected ? `${accent}22` : p.surface,
+    },
+  ];
+  const body = (
+    <>
+      {icon ? <Ionicons name={icon} size={14} color={selected ? accent : p.textSecondary} /> : null}
+      {color && !icon ? <View style={[styles.dot, { backgroundColor: color }]} /> : null}
+      <AppText variant="label" color={selected ? accent : p.text} numberOfLines={1} style={[styles.chipLabel, flexible && { flexShrink: 1 }]}>
+        {label}
+      </AppText>
+    </>
+  );
+  if (!onPress) {
+    return (
+      <View testID={testID} style={chipStyle} accessibilityState={{ selected: !!selected }}>
+        {body}
+      </View>
+    );
+  }
   return (
     <Pressable
       testID={testID}
       accessibilityRole="button"
       accessibilityState={{ selected: !!selected }}
       onPress={onPress}
-      disabled={!onPress}
-      style={[
-        styles.chip,
-        flexible && { flexShrink: 1, minWidth: 0, maxWidth: 120 },
-        {
-          borderColor: selected ? accent : p.border,
-          backgroundColor: selected ? `${accent}22` : p.surface,
-        },
-      ]}>
-      {icon ? <Ionicons name={icon} size={14} color={selected ? accent : p.textSecondary} /> : null}
-      {color && !icon ? <View style={[styles.dot, { backgroundColor: color }]} /> : null}
-      <AppText variant="label" color={selected ? accent : p.text} numberOfLines={1} style={[styles.chipLabel, flexible && { flexShrink: 1 }]}>
-        {label}
-      </AppText>
+      style={chipStyle}>
+      {body}
     </Pressable>
   );
 }
@@ -373,16 +385,21 @@ export function SelectButton({ value, placeholder, icon, onPress, onClear, testI
 
 export function SwitchRow({ label, description, value, onChange, testID }: { label: string; description?: string; value: boolean; onChange: (v: boolean) => void; testID?: string }) {
   const p = useTheme();
+  // Label Pressable + Switch as siblings — Switch is its own control (avoids nested buttons on web).
   return (
-    <Pressable style={styles.row} onPress={() => onChange(!value)} accessibilityRole="switch" accessibilityState={{ checked: value }} testID={testID}>
-      <View style={{ flex: 1, gap: 2 }}>
+    <View style={styles.row} testID={testID} accessibilityRole="switch" accessibilityState={{ checked: value }}>
+      <Pressable
+        onPress={() => onChange(!value)}
+        style={{ flex: 1, gap: 2 }}
+        accessibilityRole="button"
+        accessibilityLabel={label}>
         <AppText>{label}</AppText>
         {description ? (
           <AppText variant="caption" muted>
             {description}
           </AppText>
         ) : null}
-      </View>
+      </Pressable>
       <Switch
         value={value}
         onValueChange={onChange}
@@ -390,7 +407,7 @@ export function SwitchRow({ label, description, value, onChange, testID }: { lab
         thumbColor={p.onPrimary}
         {...({ activeThumbColor: p.onPrimary } as object)}
       />
-    </Pressable>
+    </View>
   );
 }
 

@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 
-import { formatAssignedOrDate, formatTime, todayKey } from '@/domain/dates';
+import { combineDateTime, formatAssignedOrDate, formatTime, todayKey } from '@/domain/dates';
 import { describeRule } from '@/domain/recurrence';
 import { displayTitle } from '@/domain/services/agendaService';
 import { describeOffsets, startReminderOffsets } from '@/domain/services/reminderService';
@@ -99,13 +99,38 @@ export function EventViewSheet() {
         : 'Anytime'
     : '';
 
+  const startsInLabel = (() => {
+    if (!d || d.task.allDay || !d.occurrence.startTime || d.occurrence.date !== today) return null;
+    const start = combineDateTime(d.occurrence.date, d.occurrence.startTime);
+    const mins = Math.round((start.getTime() - Date.now()) / 60000);
+    if (mins < 0 || mins > 24 * 60) return null;
+    if (mins === 0) return 'Starting now';
+    if (mins === 1) return 'Starts in 1 min';
+    if (mins < 60) return `Starts in ${mins} mins`;
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    if (m === 0) return `Starts in ${h} hour${h === 1 ? '' : 's'}`;
+    return `Starts in ${h}h ${m}m`;
+  })();
+
+  const attendeeList = d?.task.attendees
+    ? d.task.attendees
+        .split(/[,;\n]+/)
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : [];
+
   return (
     <Modal visible transparent animationType="slide" onRequestClose={close}>
-      <Pressable testID="event-sheet-backdrop" style={styles.backdrop} onPress={close} accessibilityRole="button" accessibilityLabel="Dismiss">
+      <View style={styles.backdrop}>
         <Pressable
-          testID="event-sheet"
-          onPress={(e) => e.stopPropagation()}
-          style={[styles.sheet, { backgroundColor: p.surface, borderColor: p.border }]}>
+          testID="event-sheet-backdrop"
+          style={StyleSheet.absoluteFill}
+          onPress={close}
+          accessibilityRole="button"
+          accessibilityLabel="Dismiss"
+        />
+        <View testID="event-sheet" style={[styles.sheet, { backgroundColor: p.surface, borderColor: p.border }]}>
           <View style={[styles.handle, { backgroundColor: p.border }]} />
           <View style={styles.header}>
             <IconButton testID="event-sheet-close" icon="close" label="Close" onPress={close} />
@@ -159,7 +184,9 @@ export function EventViewSheet() {
                   {timeLabel !== 'Anytime' && timeLabel !== 'All day' ? ` • ${timeLabel}` : timeLabel === 'All day' ? ' • All day' : ''}
                 </AppText>
               </View>
-              {d.occurrence.date === today && d.occurrence.startTime ? (
+              {startsInLabel ? (
+                <Badge label={startsInLabel} color={p.success} background={p.successSoft} icon="flash-outline" />
+              ) : d.occurrence.date === today && d.occurrence.startTime ? (
                 <Badge label="Today" color={p.success} background={p.successSoft} icon="flash-outline" />
               ) : null}
               {d.rule ? <Badge label={describeRule(d.rule)} color={p.primary} background={`${p.primary}18`} icon="repeat" /> : null}
@@ -177,10 +204,17 @@ export function EventViewSheet() {
                   <AppText style={{ flex: 1 }}>{d.task.location}</AppText>
                 </View>
               ) : null}
-              {d.task.attendees ? (
+              {attendeeList.length ? (
                 <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' }}>
                   <Icon name="people-outline" size={16} color={p.textSecondary} />
-                  <AppText style={{ flex: 1 }}>{d.task.attendees}</AppText>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <AppText>
+                      {attendeeList.length} Attendee{attendeeList.length === 1 ? '' : 's'}
+                    </AppText>
+                    <AppText variant="caption" muted>
+                      {attendeeList.join(', ')}
+                    </AppText>
+                  </View>
                 </View>
               ) : null}
               {d.occurrence.notesOverride ?? d.task.notes ? (
@@ -205,8 +239,8 @@ export function EventViewSheet() {
               </Pressable>
             </ScrollView>
           ) : null}
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }

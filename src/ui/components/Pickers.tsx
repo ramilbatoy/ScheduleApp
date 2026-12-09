@@ -28,14 +28,21 @@ const MONTH_OPTIONS = [
 
 export function Sheet({ visible, onClose, children, title }: { visible: boolean; onClose: () => void; children: React.ReactNode; title: string }) {
   const p = useTheme();
+  // Backdrop and sheet are siblings — never nest Pressables (web <button> inside <button>).
   return (
     <Modal transparent visible={visible} animationType="fade" onRequestClose={onClose}>
-      <Pressable style={[styles.backdrop, { backgroundColor: p.overlay }]} onPress={onClose}>
-        <Pressable style={[styles.sheet, { backgroundColor: p.surface }]} onPress={() => undefined}>
+      <View style={[styles.backdrop, { backgroundColor: p.overlay }]}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Dismiss"
+          onPress={onClose}
+          style={StyleSheet.absoluteFill}
+        />
+        <View style={[styles.sheet, { backgroundColor: p.surface }]}>
           <AppText variant="title">{title}</AppText>
           {children}
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }
@@ -368,6 +375,8 @@ export function OptionsModal<T extends string | number | null>({
   value,
   onChange,
   onClose,
+  /** When set, selection drafts until this footer button commits (Cancel / Done). */
+  confirmLabel,
 }: {
   visible: boolean;
   title: string;
@@ -375,8 +384,14 @@ export function OptionsModal<T extends string | number | null>({
   value: T;
   onChange: (v: T) => void;
   onClose: () => void;
+  confirmLabel?: string;
 }) {
   const p = useTheme();
+  const [draft, setDraft] = useState(value);
+  useEffect(() => {
+    if (visible) setDraft(value);
+  }, [visible, value]);
+  const selected = confirmLabel ? draft : value;
   return (
     <Sheet visible={visible} onClose={onClose} title={title}>
       <ScrollView style={{ maxHeight: 380 }} contentContainerStyle={{ gap: 4 }}>
@@ -384,17 +399,35 @@ export function OptionsModal<T extends string | number | null>({
           <Pressable
             key={String(o.value)}
             testID={`option-${o.label}`}
+            accessibilityRole="button"
             onPress={() => {
-              onChange(o.value);
-              onClose();
+              if (confirmLabel) setDraft(o.value);
+              else {
+                onChange(o.value);
+                onClose();
+              }
             }}
-            style={[styles.option, { flexDirection: 'row', gap: spacing.md }, o.value === value && { backgroundColor: p.primarySoft }]}>
+            style={[styles.option, { flexDirection: 'row', gap: spacing.md }, o.value === selected && { backgroundColor: p.primarySoft }]}>
             {o.color ? <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: o.color }} /> : null}
-            <AppText color={o.value === value ? p.primary : p.text}>{o.label}</AppText>
+            <AppText color={o.value === selected ? p.primary : p.text}>{o.label}</AppText>
           </Pressable>
         ))}
       </ScrollView>
-      <Button label="Cancel" tone="ghost" compact onPress={onClose} />
+      {confirmLabel ? (
+        <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm }}>
+          <Button label="Cancel" tone="ghost" compact onPress={onClose} />
+          <Button
+            label={confirmLabel}
+            compact
+            onPress={() => {
+              onChange(draft);
+              onClose();
+            }}
+          />
+        </View>
+      ) : (
+        <Button label="Cancel" tone="ghost" compact onPress={onClose} />
+      )}
     </Sheet>
   );
 }
