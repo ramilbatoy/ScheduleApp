@@ -609,6 +609,19 @@ function Form({
               </View>
             </View>
 
+            <View style={{ opacity: occurrenceOnly ? 0.5 : 1 }} pointerEvents={occurrenceOnly ? 'none' : 'auto'}>
+              <Field label={editing ? 'REPEAT' : 'Repeat:'}>
+                <RecurrenceEditor
+                  value={v.recurrence}
+                  startDate={v.date}
+                  today={today}
+                  onChange={(recurrence) => set({ recurrence })}
+                  disabled={occurrenceOnly}
+                  compact={!!embedded}
+                />
+              </Field>
+            </View>
+
             {editing && occurrenceId ? (
               <SubtaskEditor occurrenceId={occurrenceId} nodes={subtasks.data ?? []} testID="edit-subtasks" scrollRef={scrollRef} sheet={!!embedded} />
             ) : (
@@ -658,14 +671,6 @@ function Form({
         <Field label={editing && !isEvent ? 'NOTES' : 'Notes (optional)'}>
           <Input testID="input-notes" value={v.notes} onChangeText={(notes) => set({ notes })} placeholder="Add notes..." multiline />
         </Field>
-
-        {!isEvent && editing && !embedded ? (
-          <View style={{ opacity: occurrenceOnly ? 0.5 : 1 }} pointerEvents={occurrenceOnly ? 'none' : 'auto'}>
-            <Field label="Repeat">
-              <RecurrenceEditor value={v.recurrence} startDate={v.date} today={today} onChange={(recurrence) => set({ recurrence })} disabled={occurrenceOnly} />
-            </Field>
-          </View>
-        ) : null}
 
         {error ? (
           <Card style={{ backgroundColor: p.errorSoft, borderColor: p.errorSoft }}>

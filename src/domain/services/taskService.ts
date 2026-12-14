@@ -13,6 +13,7 @@ import {
   type Occurrence,
   type Priority,
   type RecurringRule,
+  type Subtask,
   type SubtaskNode,
   type Task,
   type TimeOfDay,
@@ -316,11 +317,49 @@ export class TaskService {
 
   /** Clone this occurrence as a new independent item (no series link). */
   async duplicate(occurrenceId: string): Promise<Occurrence> {
+    const detail = await this.getDetail(occurrenceId);
     const values = await this.formValues(occurrenceId, 'occurrence');
-    return this.create({
+    const created = await this.create({
       ...values,
       title: `${values.title} (copy)`,
       recurrence: null,
+    });
+    // Checklist rides with the copy. Each subtask keeps its own completed flag;
+    // a completed parent does not mark the copy's open steps done.
+    if (detail.task.kind === 'task' && detail.subtasks.length) {
+      await this.copySubtasks(created.id, detail.subtasks);
+      await this.onChanged([created.taskId]);
+    }
+    return created;
+  }
+
+  /** Copy a checklist onto another occurrence. Completion is per subtask, never inherited from the parent. */
+  private async copySubtasks(occurrenceId: string, nodes: SubtaskNode[]): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      const repos = createRepos(tx);
+      const now = nowIso(this.clock);
+      const walk = async (list: SubtaskNode[], parentId: string | null) => {
+        for (const n of list) {
+          const id = newId();
+          const row: Subtask = {
+            id,
+            occurrenceId,
+            parentSubtaskId: parentId,
+            title: n.title,
+            notes: n.notes,
+            sortOrder: n.sortOrder,
+            completed: n.completed,
+            completedAt: n.completed ? (n.completedAt ?? now) : null,
+            deadlineAt: n.deadlineAt,
+            createdAt: now,
+            updatedAt: now,
+            deletedAt: null,
+          };
+          await repos.subtasks.insert(row);
+          if (n.children.length) await walk(n.children, id);
+        }
+      };
+      await walk(nodes, null);
     });
   }
 

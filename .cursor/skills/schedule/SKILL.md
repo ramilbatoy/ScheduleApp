@@ -55,7 +55,7 @@ Use this skill for **any** work on `ramilbatoy/ScheduleApp` (display name NeoPla
 
 ## Layout (key paths)
 
-- `src/db/` — drivers, migrations, types (schema through **v8** occurrence `end_date`; v7 end_count/reminder_offsets; v6 location/attendees; v5 folder priority `none`; v4 subtask deadlines)
+- `src/db/` — drivers, migrations, types (schema through **v9** `reminder_modes`; v8 occurrence `end_date`; v7 end_count/reminder_offsets; v6 location/attendees; v5 folder priority `none`; v4 subtask deadlines). Migrations after the 1.4.2 schema (v5) only `ADD COLUMN`
 - `src/domain/` — models, repos, services (Task, CarryForward, Recurrence, Reminder, Stats, Backup, Settings, Category, Folder, agenda, `plannerGroups`)
 - `src/app/` — Expo Router (tabs, projects/folders, theme-settings, about, item edit, quick-add, categories)
 - `src/theme/` — semantic tokens, presets, ThemeProvider, Paper bridge
@@ -92,11 +92,11 @@ Use this skill for **any** work on `ramilbatoy/ScheduleApp` (display name NeoPla
 - Subtask optional `deadline_at` (schema v4); rides with carry-forward on the occurrence
 - Android button/chip/segment labels: `includeFontPadding: false` + vertical padding; EmptyState labels use `flexShrink: 0` + `textBreakStrategy: simple` (Phase 5 clipping fix)
 - Web: never nest `<button>` (Pressable / Paper `accessibilityRole="button"`). Outer cards that wrap chips use non-button parents
-- Sideload APKs: same `com.dayplanner.app` + debug keystore for upgrade path; versioned `Finalinstall/<ver>/NeoPlanner-<ver>-release.apk` from **1.3.1** (earlier builds keep `NeoOrganizer-` filenames). Latest built: **1.4.2** (versionCode 10) at `Finalinstall/1.4.2/NeoPlanner-1.4.2-release.apk`
+- Sideload APKs: same `com.dayplanner.app` + debug keystore for upgrade path; versioned `Finalinstall/<ver>/NeoPlanner-<ver>-release.apk` from **1.3.1** (earlier builds keep `NeoOrganizer-` filenames). Latest built: **2.0.0** (versionCode 11) at `Finalinstall/2.0.0/NeoPlanner-2.0.0-release.apk`
 
 ## Accomplishments (keep current)
 
-**Last skill refresh:** 2026-12-14 Asia/Manila — PR #51 follow-up on `cursor/day-week-month-refine-02ea`: Week is list-only (no grid toggle, no This Week control); event cards use a grey border and a time divider; Completed rows grey the carry badge and subtask dropdown; Events tab is the hub (Today, This Week, This Month, Recurring, category, filter sheet). **278** tests / typecheck green. No schema change. No APK. Always read this skill before any future ScheduleApp prompt.  
+**Last skill refresh:** 2026-12-14 Asia/Manila — Functional review on `cursor/review-fixes-apk-2-0-0-02ea`. Month weeks keep a Completed section. Duplicate copies the checklist and each subtask’s own completed flag. Completing a parent never completes its subtasks. New and quick-edit tasks can set Repeat. Schema stays v9; migrations after v5 only add columns. **281** tests / typecheck green. Release APK **2.0.0** / versionCode **11** (not committed). No device was attached, so the install-over of 1.4.2 was not run. Always read this skill before any future ScheduleApp prompt.  
 Update this section whenever a phase finishes, a PR merges, or acceptance status changes. Date entries in Asia/Manila.
 
 ### Done
@@ -153,14 +153,15 @@ Update this section whenever a phase finishes, a PR merges, or acceptance status
 | NeoPlanner 1.4.2 upgrade APK | Open (2026-12-04 Asia/Manila) | https://github.com/ramilbatoy/ScheduleApp/pull/49 — branch `cursor/neoplanner-1.4.2-d244` from `origin/main` (includes #48). `versionName` 1.4.2 / `versionCode` 10; same package `com.dayplanner.app` + debug keystore SHA-1 `5E:8F:16:06:…:F6:25` (matches 1.4.1). Android APK: `~/Desktop/git/ScheduleApp/Finalinstall/1.4.2/NeoPlanner-1.4.2-release.apk`. Schema stays v5; `schedule.db` is only opened and migrated forward. Report: `/cursor/stores/self/docs/neoplanner-1.4.2-build-report.md` |
 | NeoPlanner 2.0 Phase 1 audit | Done (2026-12-10 Asia/Manila) | Branch `cursor/neoplanner-2.0-ui-8c6a`. Architecture + all `changes/` mockups + schema plan + risks. Doc: `/cursor/stores/self/docs/neoplanner-2.0-phase1-audit.md`. `.gitignore` adds `changes/` and `Finalinstall/` (no deletes). |
 | NeoPlanner 2.0 UI slice (Phases 2–12) | Merged to main (2026-12-14 Asia/Manila) | https://github.com/ramilbatoy/ScheduleApp/pull/50 — branch `cursor/neoplanner-2.0-ui-8c6a`. Schema v6–**v8** (`end_date`). Time wheel; FAB create modal; Month week accordion + grid ≤2; default list; Ends date picker; Day sections/checklist. Deliverables: `/cursor/stores/self/docs/neoplanner-2.0-deliverables.md`. **272** tests. No APK. |
-| Day / Week / Month sheet refinement | Open (2026-12-14 Asia/Manila) | https://github.com/ramilbatoy/ScheduleApp/pull/51 — branch `cursor/day-week-month-refine-02ea`. Task radio matches the left border; one meta line (folder, due, subtask pill at the far right), no priority; expanded subtasks have a top rule. Finished subtasks are grey and struck through; unfinished subtasks in the Completed section are grey too, and the carry badge plus subtask dropdown are grey there as well. Time wheel commits the scrolled or tapped time on Set (create event, edit task, edit event). New events open at 9:00–10:00. Event rows show time spent (end date/time minus start), with a grey card border and a divider beside the time (no time fill). Week tab is Sunday–Saturday, list only (no grid toggle, no This Week control), one block per day. Events tab is the hub: search, category chips, Today / This Week / Recurring / This Month cards, category list, and today’s events, plus drill-downs and a Filter & Sort sheet. No schema change. **278** tests. No APK. |
+| Day / Week / Month sheet refinement | Merged to main (2026-12-14 Asia/Manila) | https://github.com/ramilbatoy/ScheduleApp/pull/51 — branch `cursor/day-week-month-refine-02ea`. Task radio matches the left border; one meta line (folder, due, subtask pill at the far right), no priority; expanded subtasks have a top rule. Finished subtasks are grey and struck through; unfinished subtasks in the Completed section are grey too, and the carry badge plus subtask dropdown are grey there as well. Time wheel commits the scrolled or tapped time on Set (create event, edit task, edit event). New events open at 9:00–10:00. Event rows show time spent (end date/time minus start), with a grey card border and a divider beside the time (no time fill). Week tab is Sunday–Saturday, list only (no grid toggle, no This Week control), one block per day. Events tab is the hub: search, category chips, Today / This Week / Recurring / This Month cards, category list, and today’s events, plus drill-downs and a Filter & Sort sheet. No schema change. **278** tests. No APK. |
+| Functional review + NeoPlanner 2.0.0 APK | Open (2026-12-14 Asia/Manila) | Branch `cursor/review-fixes-apk-2-0-0-02ea`. Month weeks list Completed items instead of dropping them. Duplicate copies the checklist; each subtask keeps its own completed flag, so a done parent does not complete open steps. New Task and quick edit include Repeat. Completing a parent still only updates that occurrence. Schema stays v9; v6–v9 are `ADD COLUMN` only (upgrade from 1.4.2 / v5). **281** tests / typecheck green. APK `~/Desktop/git/ScheduleApp/Finalinstall/2.0.0/NeoPlanner-2.0.0-release.apk` (versionName 2.0.0, versionCode 11, `com.dayplanner.app`, debug keystore SHA-1 `5E:8F:16:06:…:F6:25`). Not committed. No device attached, so install-over was not run. |
 
 ### In progress / remaining
 
 | Item | Status | Notes |
 | --- | --- | --- |
 | NeoPlanner 2.0 mockup polish | Optional follow-up | Tasks-tab stats cards (`task.jpeg`); per-reminder push vs alarm delivery mode; Custom Recurrence sheet pixel chrome |
-| Device re-verify | Optional | Physical phone smoke: install-over Finalinstall 1.4.2 APK (data keep from 1.0–1.4.1), alarms, clipping |
+| Device re-verify | Not run (2026-12-14 Asia/Manila) | No emulator or device was attached. 2.0.0 APK is versionCode 11, package `com.dayplanner.app`, debug keystore SHA-1 `5E:8F:16:06:…:F6:25`. Install-over of 1.4.2 was not executed. |
 | iOS signed IPA | Blocked | Needs Apple Developer team / certificates; see `Finalinstall/1.2.0/ios/README.md` |
 | Production signing | Optional | Replace debug-keystore release with Play/EAS credentials when publishing |
 | Project templates | Optional | Spec mentioned Website Launch / etc.; not required for core folders |
@@ -203,7 +204,7 @@ Update this section whenever a phase finishes, a PR merges, or acceptance status
 ## How to work
 
 0. **Always** open this skill (and any other relevant Project skills) before planning or coding a change; treat skill rules as binding for this thread.
-1. Branch from updated `main` (through **#48**; NeoPlanner **1.4.2**; #43 not continued; #29 superseded). Prefer the Mac local checkout for all new work.
+1. Branch from updated `main` (through **#51**; NeoPlanner **2.0.0** / versionCode **11**; #43 not continued; #29 superseded). Prefer the Mac local checkout for all new work.
 2. Keep domain services pure of UI; add tests on **both** SQLite and IndexedDB drivers for storage-touching logic.
 3. Run `npm test` and `npm run typecheck` before declaring a slice done. Avoid nested web buttons.
 4. After each completed phase or merged PR: **update Accomplishments above** and `project-context.md`.
@@ -224,7 +225,8 @@ cd android && ./gradlew assembleDebug assembleRelease
 
 APK / iOS artifacts:  
 - Sideload Android (preferred, versioned): `~/Desktop/git/ScheduleApp/Finalinstall/<version>/NeoPlanner-<version>-release.apk` (from 1.3.1)  
-  - `…/Finalinstall/1.4.2/NeoPlanner-1.4.2-release.apk` (current; versionName 1.4.2, versionCode 10)  
+  - `…/Finalinstall/2.0.0/NeoPlanner-2.0.0-release.apk` (current; versionName 2.0.0, versionCode 11)  
+  - `…/Finalinstall/1.4.2/NeoPlanner-1.4.2-release.apk` (versionName 1.4.2, versionCode 10)  
   - `…/Finalinstall/1.4.1/NeoPlanner-1.4.1-release.apk` (versionName 1.4.1, versionCode 9)  
   - `…/Finalinstall/1.4/NeoPlanner-1.4-release.apk` (versionName 1.4.0, versionCode 8)  
   - `…/Finalinstall/1.3.3/NeoPlanner-1.3.3-release.apk` (versionCode 7)  

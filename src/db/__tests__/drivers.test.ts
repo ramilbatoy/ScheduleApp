@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 
 import { IndexedDbPersistence } from '../indexeddb/idbPersistence';
 import { MemoryDatabase } from '../memory/memoryDriver';
-import { LATEST_SCHEMA_VERSION } from '../sqlite/migrations';
+import { LATEST_SCHEMA_VERSION, SQLITE_MIGRATIONS } from '../sqlite/migrations';
 import { SqliteDatabase } from '../sqlite/sqliteDriver';
 import { ConstraintError, type Database, type Row } from '../types';
 import { DRIVERS, nodeSqliteExecutor } from '../../test/databases';
@@ -151,6 +151,18 @@ describe('sqlite migrations', () => {
     await db.insert('categories', category('a', 'A'));
     const again = await SqliteDatabase.open(ex);
     expect(await again.count('categories')).toBe(1);
+  });
+
+  it('only adds columns after the 1.4.2 schema (v5)', () => {
+    const later = SQLITE_MIGRATIONS.filter((m) => m.version > 5);
+    expect(later.map((m) => m.version)).toEqual([6, 7, 8, 9]);
+    for (const migration of later) {
+      for (const sql of migration.statements) {
+        const normalized = sql.replace(/\s+/g, ' ').trim().toUpperCase();
+        expect(normalized.startsWith('ALTER TABLE ') && normalized.includes(' ADD COLUMN ')).toBe(true);
+        expect(normalized).not.toMatch(/\b(DROP|DELETE|CREATE TABLE|RENAME)\b/);
+      }
+    }
   });
 
   it('refuses to open a database from a newer app version', async () => {

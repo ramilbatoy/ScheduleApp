@@ -78,7 +78,7 @@ function weekSummary(items: Agenda[]): { done: number; total: number; events: nu
 }
 
 /** monthview.jpeg event card: lavender block with date/time then calendar + title. */
-function MonthEventCard({ a, testID }: { a: Agenda; testID?: string }) {
+function MonthEventCard({ a, testID, muted = false }: { a: Agenda; testID?: string; muted?: boolean }) {
   const p = useTheme();
   const when = [
     formatDateKey(a.occurrence.date, 'EEE, MMM d'),
@@ -87,19 +87,22 @@ function MonthEventCard({ a, testID }: { a: Agenda; testID?: string }) {
     .filter(Boolean)
     .join(' • ');
   const meta = [a.task.location, a.category?.name].filter(Boolean).join(' • ');
+  const ink = muted ? (p.scheme === 'dark' ? '#A8AEBE' : '#8A91A4') : p.primary;
+  const cardBg = muted ? (p.scheme === 'dark' ? '#2C3348' : '#E6E8EE') : p.primarySoft;
+  const cardBorder = muted ? (p.scheme === 'dark' ? '#3A4158' : '#D0D4DE') : `${p.primary}33`;
   return (
     <Pressable
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={displayTitle(a)}
       onPress={() => useAppStore.getState().openEventSheet(a.occurrence.id)}
-      style={[styles.eventCard, { backgroundColor: p.primarySoft, borderColor: `${p.primary}33` }]}>
-      <AppText variant="caption" color={p.primary} style={{ fontWeight: '600' }}>
+      style={[styles.eventCard, { backgroundColor: cardBg, borderColor: cardBorder }]}>
+      <AppText variant="caption" color={ink} style={{ fontWeight: '600' }}>
         {when}
       </AppText>
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xs }}>
-        <Icon name="calendar-outline" size={14} color={p.primary} />
-        <AppText style={{ flex: 1, fontWeight: '600' }} numberOfLines={2}>
+        <Icon name="calendar-outline" size={14} color={ink} />
+        <AppText style={[{ flex: 1, fontWeight: '600' }, muted ? { textDecorationLine: 'line-through' } : null]} color={muted ? ink : p.text} numberOfLines={2}>
           {displayTitle(a)}
           {meta ? (
             <AppText muted style={{ fontWeight: '400' }}>
@@ -137,7 +140,7 @@ export function MonthWeekSections({
       {weeks.map((w) => {
         const open = openKey === w.key;
         const summary = weekSummary(w.items);
-        const { events, tasks } = splitDayAgendaSections(w.items.filter((a) => !agendaAppearsCompleted(a) && a.occurrence.status !== 'completed'));
+        const { events, tasks, completed } = splitDayAgendaSections(w.items);
         return (
           <View
             key={w.key}
@@ -195,8 +198,29 @@ export function MonthWeekSections({
                       ))}
                     </View>
                   ) : null}
-                  {!events.length && !tasks.length ? (
-                    <AppText muted>Nothing pending in this week.</AppText>
+                  {completed.length ? (
+                    <View style={{ gap: spacing.sm }} testID={`${testID}-${w.key}-completed`}>
+                      <AppText variant="caption" muted>
+                        Completed ({completed.length})
+                      </AppText>
+                      {completed.map((a, i) =>
+                        a.task.kind === 'event' ? (
+                          <MonthEventCard key={a.occurrence.id} a={a} muted testID={`${testID}-${w.key}-done-${i}`} />
+                        ) : (
+                          <AgendaRow
+                            key={a.occurrence.id}
+                            a={a}
+                            showDate
+                            lineMeta
+                            completedTone
+                            testID={`${testID}-${w.key}-done-${i}`}
+                          />
+                        ),
+                      )}
+                    </View>
+                  ) : null}
+                  {!events.length && !tasks.length && !completed.length ? (
+                    <AppText muted>Nothing in this week.</AppText>
                   ) : null}
                 </View>
               ) : (

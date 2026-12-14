@@ -116,6 +116,25 @@ describe.each(DRIVERS)('nested subtasks (%s)', (_name, open) => {
     expect(flat.find((n) => n.id === b.id)?.completed).toBe(false);
   });
 
+  it('copies each subtask’s own completed flag and does not complete open steps from a done parent', async () => {
+    const occ = await app.tasks.create(item({ title: 'Parent with checklist' }));
+    const done = await app.subtasks.add(occ.id, { title: 'Step A' });
+    await app.subtasks.add(occ.id, { title: 'Step B', parentSubtaskId: done.id });
+    await app.subtasks.toggleComplete(done.id);
+    await app.tasks.complete(occ.id);
+
+    const copy = await app.tasks.duplicate(occ.id);
+    const detail = await app.tasks.getDetail(copy.id);
+    expect(detail.occurrence.status).toBe('pending');
+    expect(detail.task.title).toBe('Parent with checklist (copy)');
+    const flat = flattenSubtaskTree(detail.subtasks);
+    expect(flat.find((n) => n.title === 'Step A')).toMatchObject({ completed: true, depth: 0 });
+    const open = flat.find((n) => n.title === 'Step B');
+    expect(open).toMatchObject({ completed: false, depth: 1 });
+    expect(open?.parentSubtaskId).toBe(flat.find((n) => n.title === 'Step A')?.id);
+    expect(open?.parentSubtaskId).not.toBe(done.id);
+  });
+
   it('keeps subtasks on one recurring instance without copying them to the next', async () => {
     const first = await app.tasks.create(
       item({
