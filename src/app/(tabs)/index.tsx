@@ -248,10 +248,6 @@ function TodayScreenReady() {
               setWeekNavigated(true);
               setWeekAnchor((a) => shiftWeekAnchor(a, dir));
             }}
-            onJumpThisWeek={() => {
-              setWeekNavigated(false);
-              setWeekAnchor(currentWeekAnchor(today, 0));
-            }}
           />
         ) : null}
         {mode === 'month' ? (

@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { combineDateTime, formatTime } from '@/domain/dates';
 import type { Agenda } from '@/domain/models';
 import { displayTitle } from '@/domain/services/agendaService';
+import { agendaAppearsCompleted } from '@/domain/services/subtaskService';
 import { useAppStore } from '@/state/appStore';
 import { AppText, Icon } from '@/ui/components/primitives';
 import { useTheme } from '@/ui/hooks';
@@ -49,8 +50,9 @@ function TimeStack({ label, color }: { label: string; color: string }) {
 }
 
 /**
- * Day/Week event row (day-ui.jpeg / completed.jpeg): lavender card with
- * time block on the left, title + location/duration meta, calendar icon.
+ * Day/Week/Month event row (eventlist.png): grey card border, time with no
+ * fill, and a vertical rule between the time and the rest of the row.
+ * Completed events are grey throughout.
  */
 export function EventDayCard({ a, testID }: { a: Agenda; testID?: string }) {
   const p = useTheme();
@@ -60,7 +62,13 @@ export function EventDayCard({ a, testID }: { a: Agenda; testID?: string }) {
   const place = a.task.location?.trim() || null;
   const meta = [place, dur].filter(Boolean).join(' • ');
   const meet = !!place && /https?:|meet\.google|zoom\.us|teams\.microsoft/i.test(place);
-  const tint = a.category?.color ?? p.primary;
+  const done = a.occurrence.status === 'completed' || agendaAppearsCompleted(a);
+  const grey = p.scheme === 'dark' ? '#A8AEBE' : '#8A91A4';
+  const timeColor = done ? grey : p.primary;
+  const ink = done ? grey : p.text;
+  const metaInk = done ? grey : p.textSecondary;
+  const cardBg = done ? (p.scheme === 'dark' ? '#2C3348' : '#E6E8EE') : p.surface;
+  const cardBorder = done ? (p.scheme === 'dark' ? '#3A4158' : '#D0D4DE') : p.border;
 
   return (
     <Pressable
@@ -71,35 +79,35 @@ export function EventDayCard({ a, testID }: { a: Agenda; testID?: string }) {
       style={({ pressed }) => [
         styles.card,
         {
-          backgroundColor: `${tint}14`,
-          borderColor: `${tint}40`,
+          backgroundColor: cardBg,
+          borderColor: cardBorder,
           opacity: pressed ? 0.85 : 1,
         },
       ]}>
-      <View style={[styles.timeBlock, { backgroundColor: `${tint}22` }]}>
-        <TimeStack label={timeBlock} color={tint} />
+      <View style={[styles.timeCol, { borderRightColor: cardBorder }]}>
+        <TimeStack label={timeBlock} color={timeColor} />
       </View>
       <View style={styles.body}>
-        <AppText variant="heading" numberOfLines={2} style={{ fontWeight: '700' }}>
+        <AppText variant="heading" numberOfLines={2} color={ink} style={{ fontWeight: '700' }}>
           {title}
         </AppText>
         {meta ? (
           <View style={styles.metaRow}>
-            <Icon name={place ? (meet ? 'videocam-outline' : 'location-outline') : 'time-outline'} size={14} color={p.textSecondary} />
-            <AppText variant="caption" muted numberOfLines={2} style={{ flex: 1 }}>
+            <Icon name={place ? (meet ? 'videocam-outline' : 'location-outline') : 'time-outline'} size={14} color={metaInk} />
+            <AppText variant="caption" color={metaInk} numberOfLines={2} style={{ flex: 1 }}>
               {meta}
             </AppText>
           </View>
         ) : a.category ? (
           <View style={styles.metaRow}>
-            <View style={[styles.dot, { backgroundColor: a.category.color }]} />
-            <AppText variant="caption" muted>
+            <View style={[styles.dot, { backgroundColor: done ? grey : a.category.color }]} />
+            <AppText variant="caption" color={metaInk}>
               {a.category.name}
             </AppText>
           </View>
         ) : null}
       </View>
-      <Icon name="calendar-outline" size={18} color={tint} />
+      <Icon name="calendar-outline" size={18} color={metaInk} />
     </Pressable>
   );
 }
@@ -110,17 +118,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
     borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     paddingVertical: spacing.sm,
     paddingRight: spacing.md,
-    paddingLeft: spacing.xs,
+    paddingLeft: spacing.sm,
     minHeight: 64,
   },
-  timeBlock: {
-    width: 56,
-    borderRadius: radius.md,
-    paddingVertical: spacing.xs,
-    paddingHorizontal: 2,
+  timeCol: {
+    width: 58,
+    paddingRight: spacing.sm,
+    marginRight: spacing.xs,
+    borderRightWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
     alignSelf: 'stretch',

@@ -71,21 +71,15 @@ export function DashboardWeekView({
   anchor,
   today,
   onShiftWeek,
-  onJumpThisWeek,
 }: {
   anchor: DateKey;
   today: DateKey;
   onShiftWeek: (dir: 1 | -1) => void;
-  onJumpThisWeek: () => void;
 }) {
   const p = useTheme();
   const services = useServices();
-  const [layout, setLayout] = useState<ListLayout>('list');
   const [picked, setPicked] = useState<DateKey | null>(null);
-  const { onGridLayout, gridAllowed, showGrid, windowWidth } = useFolderGridColumns(layout);
-  const listingLayout: ListLayout = showGrid ? 'grid' : 'list';
   const [start, end] = sundayWeekRange(anchor);
-  const thisWeekStart = weekStartKey(today, 0);
   const items = useQuery((s) => s.agenda.range(start, end), [start, end]);
   const overdue = useQuery((s) => s.agenda.pendingOverdueBeforeToday(), []);
   const filterCtl = useWeekFilterState({ status: 'all' });
@@ -113,13 +107,6 @@ export function DashboardWeekView({
 
   return (
     <View style={{ gap: spacing.sm }} testID="dashboard-week">
-      <View
-        key={windowWidth}
-        collapsable={false}
-        pointerEvents="none"
-        onLayout={onGridLayout}
-        style={{ height: 0, marginHorizontal: -FOLDER_GRID_GUTTER, overflow: 'hidden' }}
-      />
       <WeekFilterBar
         testID="dash-week-filter"
         state={filterCtl.state}
@@ -130,23 +117,10 @@ export function DashboardWeekView({
         onFolder={filterCtl.setFolder}
         searchCount={filterCtl.state.text.trim() && items.data ? weekSlice.length : undefined}
         filterResultCount={items.data ? weekSlice.length : undefined}
-        layout={gridAllowed ? layout : undefined}
-        onLayoutChange={gridAllowed ? setLayout : undefined}
         leading={
-          <View style={styles.weekHeading} testID="dash-week-title-row">
-            <AppText variant="title" style={{ flexShrink: 1 }} numberOfLines={1} testID="dash-week-title">
-              {title}
-            </AppText>
-            {start === thisWeekStart ? (
-              <View style={[styles.thisWeek, { backgroundColor: `${p.primary}18` }]} testID="dash-week-this-badge">
-                <AppText variant="caption" color={p.primary} style={{ fontWeight: '700' }}>
-                  This Week
-                </AppText>
-              </View>
-            ) : (
-              <Button label="This Week" compact tone="ghost" onPress={onJumpThisWeek} testID="dash-week-this" />
-            )}
-          </View>
+          <AppText variant="title" style={{ flexShrink: 1 }} numberOfLines={1} testID="dash-week-title">
+            {title}
+          </AppText>
         }
       />
       <WeekDayStrip
@@ -169,7 +143,7 @@ export function DashboardWeekView({
       {items.error ? <ErrorState message={items.error} onRetry={items.reload} /> : null}
       {!items.data && !items.error ? <LoadingState /> : null}
       {items.data && weekListed ? (
-        <WeekDayList items={weekSlice} start={start} today={today} layout={listingLayout} />
+        <WeekDayList items={weekSlice} start={start} today={today} />
       ) : null}
       {items.data && !weekListed && !weekQuery && !weekFiltered ? (
         <View style={{ minHeight: 280, alignItems: 'center', justifyContent: 'center', paddingTop: 36 }}>
@@ -302,12 +276,10 @@ function WeekDayList({
   items,
   start,
   today,
-  layout,
 }: {
   items: Agenda[];
   start: DateKey;
   today: DateKey;
-  layout: ListLayout;
 }) {
   const p = useTheme();
   const earlier = items.filter((a) => a.occurrence.date < start);
@@ -343,7 +315,6 @@ function WeekDayList({
                 a={a}
                 lineMeta
                 showDate={false}
-                compact={layout === 'grid'}
                 completedTone={a.occurrence.status === 'completed' || agendaAppearsCompleted(a)}
                 testID={`dash-week-sections-task-${g.key}-${i}`}
               />
@@ -358,8 +329,6 @@ function WeekDayList({
 const styles = StyleSheet.create({
   nav: { flexDirection: 'row', alignItems: 'center' },
   monthTitleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minWidth: 0, flex: 1 },
-  weekHeading: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minWidth: 0, flexWrap: 'wrap' },
-  thisWeek: { borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 3 },
   progressTrack: { height: 8, borderRadius: radius.pill, overflow: 'hidden' },
   weekStrip: { flexDirection: 'row', gap: spacing.xs },
   weekDayChip: {
@@ -371,7 +340,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 2,
   },
-  thisWeekBtn: { alignSelf: 'center' },
   dotSlot: { height: 6, justifyContent: 'center', alignItems: 'center' },
   dot: { width: 5, height: 5, borderRadius: 2.5 },
 });

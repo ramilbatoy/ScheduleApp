@@ -1,5 +1,5 @@
-import { ItemBrowseScreen } from '@/ui/screens/ItemBrowseScreen';
+import { EventsHomeScreen } from '@/ui/screens/EventsHomeScreen';
 
 export default function EventsScreen() {
-  return <ItemBrowseScreen kind="event" title="Events" />;
+  return <EventsHomeScreen />;
 }

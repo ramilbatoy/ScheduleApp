@@ -17,20 +17,25 @@ export function SubtaskProgressBadge({
   nodes,
   onPress,
   expanded,
+  muted = false,
   testID = 'subtask-progress-pill',
 }: {
   nodes: SubtaskNode[];
   /** When set, the pill toggles subtask expand/collapse (Day/Week/Month rows). */
   onPress?: () => void;
   expanded?: boolean;
+  /** Completed section: grey pill and chevron, including unfinished counts. */
+  muted?: boolean;
   testID?: string;
 }) {
   const p = useTheme();
   const { total, completed } = countSubtasks(nodes);
   if (!total) return null;
   const done = completed === total;
-  const color = done ? p.success : p.primary;
-  const bg = done ? `${p.success}22` : `${p.primary}18`;
+  const grey = p.scheme === 'dark' ? '#A8AEBE' : '#8A91A4';
+  const greyBg = p.scheme === 'dark' ? '#3A4158' : '#E4E6EE';
+  const color = muted ? grey : done ? p.success : p.primary;
+  const bg = muted ? greyBg : done ? `${p.success}22` : `${p.primary}18`;
   const body = (
     <>
       <Icon name="list-outline" size={12} color={color} />

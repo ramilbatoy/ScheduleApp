@@ -32,6 +32,8 @@ export function ItemBadges({
   compact = false,
   /** Completed look: badge instead of Overdue/Past deadline (parent done or all subtasks done). */
   asCompleted = false,
+  /** Completed row that still lists chips: paint them grey, including carry-over. */
+  muted = false,
 }: {
   a: Agenda;
   showDate?: boolean;
@@ -39,8 +41,13 @@ export function ItemBadges({
   hideFolder?: boolean;
   compact?: boolean;
   asCompleted?: boolean;
+  muted?: boolean;
 }) {
   const p = useTheme();
+  const grey = p.scheme === 'dark' ? '#C5C8D6' : '#5C6378';
+  const greyBg = p.scheme === 'dark' ? '#3A4158' : '#E4E6EE';
+  const chip = muted ? grey : null;
+  const chipBg = muted ? greyBg : null;
   const services = useAppStore((s) => s.services);
   const today = services ? todayKey(services.clock) : '';
   const now = services ? services.clock.now() : new Date();
@@ -52,11 +59,9 @@ export function ItemBadges({
   const overdueLabels = timeline ? formatOverdueLabels(timeline, today) : null;
   const deadlinePassed = !!a.task.deadlineAt && new Date(a.task.deadlineAt) < now && o.status === 'pending';
   if (asCompleted) {
-    const grey = p.scheme === 'dark' ? '#C5C8D6' : '#5C6378';
-    const greyBg = p.scheme === 'dark' ? '#3A4158' : '#E4E6EE';
     return (
       <View style={styles.badges}>
-        {showDate ? <Badge label={formatDateKey(o.date, 'MMM d')} color={p.textSecondary} background={p.surfaceVariant} icon="calendar-outline" /> : null}
+        {showDate ? <Badge label={formatDateKey(o.date, 'MMM d')} color={grey} background={greyBg} icon="calendar-outline" /> : null}
         <Badge label="Completed" color={grey} background={greyBg} icon="checkmark-circle" />
       </View>
     );
@@ -67,8 +72,8 @@ export function ItemBadges({
       {a.task.kind === 'task' && (priority !== 'medium' || inherited) ? (
         <Badge
           label={inherited && !compact ? `${PRIORITY_LABEL[priority]} · folder` : PRIORITY_LABEL[priority]}
-          color={p.priority[priority]}
-          background={`${p.priority[priority]}22`}
+          color={chip ?? p.priority[priority]}
+          background={chipBg ?? `${p.priority[priority]}22`}
           icon="flag"
         />
       ) : null}
@@ -82,27 +87,27 @@ export function ItemBadges({
             e.stopPropagation();
             router.push({ pathname: '/folder/[id]', params: { id: a.folder!.id } });
           }}>
-          <Badge label={a.folder.name} color={a.folder.color} background={`${a.folder.color}22`} icon="folder-outline" />
+          <Badge label={a.folder.name} color={chip ?? a.folder.color} background={chipBg ?? `${a.folder.color}22`} icon="folder-outline" />
         </Pressable>
       ) : null}
-      {!compact && a.category ? <Badge label={a.category.name} color={a.category.color} background={`${a.category.color}22`} /> : null}
-      {o.isCarriedForward && o.status === 'pending' ? (
+      {!compact && a.category ? <Badge label={a.category.name} color={chip ?? a.category.color} background={chipBg ?? `${a.category.color}22`} /> : null}
+      {o.isCarriedForward && (o.status === 'pending' || muted) ? (
         <Badge
           label={compact ? 'Carried' : `Carried over${o.carryForwardCount > 1 ? ` ×${o.carryForwardCount}` : ''}`}
-          color={p.warning}
-          background={p.warningSoft}
+          color={chip ?? p.warning}
+          background={chipBg ?? p.warningSoft}
           icon="return-down-forward"
         />
       ) : null}
       {overdueLabels ? (
         <View testID={`overdue-timeline-${o.id}`} style={styles.overdueStack}>
           {!compact ? <Badge label={overdueLabels.started} color={p.textSecondary} background={p.surfaceVariant} icon="play-outline" /> : null}
-          <Badge label={overdueLabels.overdue} color={p.overdue} background={p.errorSoft} icon="alert-circle" />
+          <Badge label={overdueLabels.overdue} color={chip ?? p.overdue} background={chipBg ?? p.errorSoft} icon="alert-circle" />
         </View>
       ) : overdue ? (
-        <Badge label={deadlinePassed ? 'Past deadline' : 'Overdue'} color={p.overdue} background={p.errorSoft} icon="alert-circle" />
+        <Badge label={deadlinePassed ? 'Past deadline' : 'Overdue'} color={chip ?? p.overdue} background={chipBg ?? p.errorSoft} icon="alert-circle" />
       ) : null}
-      {!compact && a.rule ? <Badge label="Repeats" color={p.info} background={p.infoSoft} icon="repeat" /> : null}
+      {!compact && a.rule ? <Badge label="Repeats" color={chip ?? p.info} background={chipBg ?? p.infoSoft} icon="repeat" /> : null}
       {!compact && a.task.deadlineAt && !deadlinePassed ? (
         <Badge label={`Due ${formatDeadline(a.task.deadlineAt)}`} color={p.textSecondary} background={p.surfaceVariant} icon="hourglass-outline" />
       ) : null}
@@ -136,19 +141,24 @@ function PlannerTaskMeta({
   subsOpen,
   onToggleSubs,
   testID,
+  muted = false,
 }: {
   a: Agenda;
   showDate?: boolean;
   subsOpen: boolean;
   onToggleSubs: () => void;
   testID?: string;
+  /** Completed section: carry badge and the subtask dropdown are grey. */
+  muted?: boolean;
 }) {
   const p = useTheme();
   const services = useAppStore((s) => s.services);
   const today = services ? todayKey(services.clock) : '';
   const due = plannerDueLabel(a, today, showDate);
-  const carried = a.occurrence.isCarriedForward && a.occurrence.status === 'pending';
-  const ink = p.textSecondary;
+  const carried = a.occurrence.isCarriedForward && (muted || a.occurrence.status === 'pending');
+  const grey = p.scheme === 'dark' ? '#A8AEBE' : '#8A91A4';
+  const greyBg = p.scheme === 'dark' ? '#3A4158' : '#E4E6EE';
+  const ink = muted ? grey : p.textSecondary;
   return (
     <View style={styles.metaLine}>
       {a.folder ? (
@@ -175,8 +185,8 @@ function PlannerTaskMeta({
       {carried ? (
         <Badge
           label={a.occurrence.carryForwardCount > 1 ? `×${a.occurrence.carryForwardCount}` : 'Carried'}
-          color={p.warning}
-          background={p.warningSoft}
+          color={muted ? grey : p.warning}
+          background={muted ? greyBg : p.warningSoft}
           icon="return-down-forward"
         />
       ) : null}
@@ -185,6 +195,7 @@ function PlannerTaskMeta({
           <SubtaskProgressBadge
             nodes={a.subtasks}
             expanded={subsOpen}
+            muted={muted}
             onPress={onToggleSubs}
             testID={testID ? `${testID}-subs-toggle` : 'subtask-progress-pill'}
           />
@@ -318,7 +329,14 @@ export function AgendaRow({
                 </AppText>
               ) : null}
               {plannerTask ? null : (
-                <ItemBadges a={a} showDate={showDate} hideFolder={hideFolder || compact} compact={compact} asCompleted={appearCompleted} />
+                <ItemBadges
+                  a={a}
+                  showDate={showDate}
+                  hideFolder={hideFolder || compact}
+                  compact={compact}
+                  asCompleted={appearCompleted}
+                  muted={lookDone && !appearCompleted}
+                />
               )}
             </Pressable>
             {plannerTask ? (
@@ -326,6 +344,7 @@ export function AgendaRow({
                 a={a}
                 showDate={showDate}
                 subsOpen={subsOpen}
+                muted={lookDone}
                 onToggleSubs={() => setSubsOpen((v) => !v)}
                 testID={testID}
               />
@@ -336,6 +355,7 @@ export function AgendaRow({
                 <SubtaskProgressBadge
                   nodes={a.subtasks}
                   expanded={subsOpen}
+                  muted={lookDone}
                   onPress={() => setSubsOpen((v) => !v)}
                   testID={testID ? `${testID}-subs-toggle` : 'subtask-progress-pill'}
                 />
@@ -352,7 +372,7 @@ export function AgendaRow({
                 marginRight: compact ? spacing.sm : spacing.md,
                 overflow: 'hidden',
                 borderTopWidth: StyleSheet.hairlineWidth,
-                borderTopColor: p.border,
+                borderTopColor: lookDone ? completedBorder : p.border,
                 marginTop: spacing.xs,
                 paddingTop: spacing.sm,
               },
@@ -382,9 +402,9 @@ export function AgendaRow({
                   accessibilityRole="button"
                   onPress={() => void addSubtask()}
                   style={{ paddingHorizontal: spacing.sm, paddingVertical: spacing.xs }}>
-                  <AppText color={p.primary} style={{ fontWeight: '600' }}>
-                    Add
-                  </AppText>
+                <AppText color={lookDone ? completedInk : p.primary} style={{ fontWeight: '600' }}>
+                  Add
+                </AppText>
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"
@@ -404,7 +424,7 @@ export function AgendaRow({
                 accessibilityLabel="Add subtask"
                 onPress={() => setAddingSub(true)}
                 style={styles.addSubBtn}>
-                <AppText color={p.primary} style={{ fontWeight: '600' }}>
+                <AppText color={lookDone ? completedInk : p.primary} style={{ fontWeight: '600' }}>
                   + Add subtask
                 </AppText>
               </Pressable>

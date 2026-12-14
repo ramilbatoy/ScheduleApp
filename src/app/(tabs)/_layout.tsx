@@ -4,6 +4,7 @@ import { Pressable } from 'react-native';
 
 import { useAppStore } from '@/state/appStore';
 import { AppHeader } from '@/ui/components/AppHeader';
+import { EventsDetailHeader } from '@/ui/components/EventsDetailHeader';
 import { FooterTabBar } from '@/ui/components/FooterTabBar';
 import { AppText } from '@/ui/components/primitives';
 import { useTheme } from '@/ui/hooks';
@@ -21,9 +22,12 @@ function TabsHeader() {
   const p = useTheme();
   const calendarMonthLabel = useAppStore((s) => s.calendarMonthLabel);
   const requestCalendarGoToDate = useAppStore((s) => s.requestCalendarGoToDate);
+  const eventsDetail = useAppStore((s) => s.eventsDetail);
   // Match FooterTabBar path normalization (strip group segments).
   const path = (pathname.split('?')[0].replace(/\/+$/, '') || '/').replace('/(tabs)', '') || '/';
   const onCalendar = path === '/calendar' || path.startsWith('/calendar/');
+  const onEvents = path === '/events' || path.startsWith('/events/');
+  if (onEvents && eventsDetail) return <EventsDetailHeader detail={eventsDetail} />;
   const right =
     onCalendar ? (
       <Pressable

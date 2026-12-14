@@ -70,7 +70,7 @@ function CollapsibleSection({
         <AppText variant="heading" color={muted ? p.textSecondary : p.text} testID={`${testID}-title`}>
           {title} ({count})
         </AppText>
-        <Icon name={open ? 'chevron-up' : 'chevron-down'} color={p.textSecondary} />
+        <Icon name={open ? 'chevron-up' : 'chevron-down'} color={muted ? (p.scheme === 'dark' ? '#A8AEBE' : '#8A91A4') : p.textSecondary} />
       </Pressable>
       {open ? children : null}
     </View>
