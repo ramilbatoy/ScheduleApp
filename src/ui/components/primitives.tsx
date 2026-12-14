@@ -363,7 +363,26 @@ export function Input(props: TextInputProps & { invalid?: boolean }) {
   );
 }
 
-export function SelectButton({ value, placeholder, icon, onPress, onClear, testID }: { value: string | null; placeholder: string; icon: IconName; onPress: () => void; onClear?: () => void; testID?: string }) {
+export function SelectButton({
+  value,
+  placeholder,
+  icon,
+  onPress,
+  onClear,
+  testID,
+  swatch,
+  chevron,
+}: {
+  value: string | null;
+  placeholder: string;
+  icon: IconName;
+  onPress: () => void;
+  onClear?: () => void;
+  testID?: string;
+  /** Category color dot (event-new.jpeg) in place of the leading icon. */
+  swatch?: string;
+  chevron?: boolean;
+}) {
   const p = useTheme();
   return (
     <View style={[styles.input, styles.select, { backgroundColor: p.surface, borderColor: p.border, paddingHorizontal: 0 }]}>
@@ -373,10 +392,11 @@ export function SelectButton({ value, placeholder, icon, onPress, onClear, testI
         accessibilityLabel={value ?? placeholder}
         onPress={onPress}
         style={[styles.select, { flex: 1, alignSelf: 'stretch', paddingLeft: spacing.md }]}>
-        <Ionicons name={icon} size={18} color={p.textSecondary} />
+        {swatch ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: swatch }} /> : <Ionicons name={icon} size={18} color={p.textSecondary} />}
         <AppText style={{ flex: 1 }} color={value ? p.text : p.textSecondary} numberOfLines={1}>
           {value ?? placeholder}
         </AppText>
+        {chevron ? <Ionicons name="chevron-down" size={16} color={p.textSecondary} style={{ marginRight: spacing.sm }} /> : null}
       </Pressable>
       {value && onClear ? <IconButton icon="close-circle" label={`Clear ${placeholder}`} size={18} color={p.textSecondary} onPress={onClear} /> : null}
     </View>

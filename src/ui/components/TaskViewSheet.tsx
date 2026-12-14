@@ -127,7 +127,7 @@ export function TaskViewSheet() {
             accessibilityRole="button"
             accessibilityLabel="Dismiss"
           />
-          <View testID="task-sheet" style={[styles.sheet, { backgroundColor: p.surface, borderColor: p.border }]}>
+          <View testID="task-sheet" style={[styles.sheet, { backgroundColor: p.surface }]}>
             <View style={[styles.handle, { backgroundColor: p.border }]} />
             <View style={[styles.header, { zIndex: 30 }]}>
               <IconButton testID="task-sheet-close" icon="close" label="Close" onPress={close} />
@@ -190,76 +190,82 @@ export function TaskViewSheet() {
             ) : null}
 
             {d ? (
-              <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.xl, gap: spacing.md }}>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
+              <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.xl, gap: spacing.sm }}>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs }}>
                   {d.folder ? (
                     <Badge label={d.folder.name} color={d.folder.color} background={`${d.folder.color}22`} icon="folder-outline" />
                   ) : null}
-                  <Badge
-                    label={PRIORITY_LABEL[d.task.priority]}
-                    color={p.priority[d.task.priority]}
-                    background={`${p.priority[d.task.priority]}22`}
-                  />
+                  <View style={[styles.priorityChip, { backgroundColor: `${p.priority[d.task.priority]}22` }]}>
+                    <View style={[styles.priorityDot, { backgroundColor: p.priority[d.task.priority] }]} />
+                    <AppText variant="caption" color={p.priority[d.task.priority]} style={{ fontWeight: '600' }}>
+                      {PRIORITY_LABEL[d.task.priority]}
+                    </AppText>
+                  </View>
                   {d.occurrence.isCarriedForward ? (
-                    <Badge
-                      label={d.occurrence.carryForwardCount > 1 ? `×${d.occurrence.carryForwardCount}` : 'Carried'}
-                      color={p.warning}
-                      background={p.warningSoft}
-                      icon="return-down-forward"
-                    />
+                    <View style={[styles.outlineChip, { borderColor: p.warning }]}>
+                      <Icon name="return-down-forward" size={12} color={p.warning} />
+                      <AppText variant="caption" color={p.warning} style={{ fontWeight: '600' }}>
+                        {d.occurrence.carryForwardCount > 1 ? `×${d.occurrence.carryForwardCount}` : 'Carried'}
+                      </AppText>
+                    </View>
                   ) : null}
-                  {d.rule ? <Badge label={describeRule(d.rule)} color={p.warning} background={p.warningSoft} icon="repeat" /> : null}
+                  {d.rule ? (
+                    <View style={[styles.outlineChip, { borderColor: p.border }]}>
+                      <Icon name="repeat" size={12} color={p.textSecondary} />
+                      <AppText variant="caption" color={p.textSecondary}>
+                        {describeRule(d.rule)}
+                      </AppText>
+                    </View>
+                  ) : null}
                 </View>
-                <AppText variant="display" testID="task-sheet-title">
+                <AppText testID="task-sheet-title" style={styles.sheetTitle}>
                   {displayTitle(d)}
                 </AppText>
-                <View style={{ alignItems: 'flex-start', gap: spacing.sm }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-                    <Icon name="time-outline" size={16} color={p.textSecondary} />
+                <View style={{ alignItems: 'flex-start', gap: spacing.xs }}>
+                  <View style={styles.infoRow}>
+                    <Icon name="time-outline" size={18} color={p.textSecondary} />
                     <AppText variant="body" style={{ flex: 1 }}>
                       {whenLabel}
                     </AppText>
                   </View>
                   {d.task.deadlineReminderOffsetMinutes !== null ? (
-                    <View style={{ marginLeft: 24 }}>
-                      <Badge
-                        label={describeOffsets([d.task.deadlineReminderOffsetMinutes], 'deadline')}
-                        color={p.textSecondary}
-                        background={p.surfaceVariant}
-                        icon="notifications-outline"
-                      />
+                    <View style={styles.reminderIndent}>
+                      <View style={[styles.outlineChip, { borderColor: p.border }]}>
+                        <Icon name="notifications-outline" size={14} color={p.text} />
+                        <AppText variant="caption">{describeOffsets([d.task.deadlineReminderOffsetMinutes], 'deadline')}</AppText>
+                      </View>
                     </View>
                   ) : startReminderOffsets(d.task).length ? (
-                    <View style={{ marginLeft: 24 }}>
-                      <Badge
-                        label={describeOffsets(startReminderOffsets(d.task))}
-                        color={p.textSecondary}
-                        background={p.surfaceVariant}
-                        icon="notifications-outline"
-                      />
+                    <View style={styles.reminderIndent}>
+                      <View style={[styles.outlineChip, { borderColor: p.border }]}>
+                        <Icon name="notifications-outline" size={14} color={p.text} />
+                        <AppText variant="caption">{describeOffsets(startReminderOffsets(d.task))}</AppText>
+                      </View>
                     </View>
                   ) : null}
                 </View>
                 {subCounts.total > 0 ? (
-                  <View style={{ gap: spacing.sm }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-                      <Icon name="list-outline" size={16} color={p.textSecondary} />
-                      <AppText variant="label">
+                  <View style={{ gap: spacing.xs, marginTop: spacing.xs }}>
+                    <View style={styles.infoRow}>
+                      <Icon name="list-outline" size={18} color={p.textSecondary} />
+                      <AppText style={{ fontSize: 15, fontWeight: '600' }}>
                         Subtasks ({subCounts.completed}/{subCounts.total})
                       </AppText>
                     </View>
-                    <AgendaSubtasks nodes={d.subtasks} testID="task-sheet-subs" />
+                    <View style={{ paddingLeft: 26 }}>
+                      <AgendaSubtasks nodes={d.subtasks} detail testID="task-sheet-subs" />
+                    </View>
                   </View>
                 ) : null}
                 {d.occurrence.notesOverride ?? d.task.notes ? (
-                  <View style={{ gap: spacing.xs }}>
-                    <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'center' }}>
-                      <Icon name="document-text-outline" size={16} color={p.textSecondary} />
-                      <AppText variant="label" muted>
-                        Notes
-                      </AppText>
+                  <View style={{ gap: spacing.xs, marginTop: spacing.xs }}>
+                    <View style={styles.infoRow}>
+                      <Icon name="document-text-outline" size={18} color={p.textSecondary} />
+                      <AppText style={{ fontSize: 15, fontWeight: '600' }}>Notes</AppText>
                     </View>
-                    <AppText>{d.occurrence.notesOverride ?? d.task.notes}</AppText>
+                    <AppText variant="body" style={{ paddingLeft: 26, lineHeight: 22 }}>
+                      {d.occurrence.notesOverride ?? d.task.notes}
+                    </AppText>
                   </View>
                 ) : null}
               </ScrollView>
@@ -371,10 +377,31 @@ const styles = StyleSheet.create({
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(15,18,32,0.4)' },
   sheet: {
     maxHeight: '88%',
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
     paddingBottom: spacing.lg,
+  },
+  sheetTitle: { fontSize: 22, lineHeight: 28, fontWeight: '700', marginTop: 2 },
+  infoRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 24 },
+  reminderIndent: { marginLeft: 26 },
+  priorityChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderRadius: radius.pill,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  priorityDot: { width: 7, height: 7, borderRadius: 4 },
+  outlineChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderWidth: 1,
+    borderRadius: radius.pill,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    backgroundColor: 'transparent',
   },
   handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, marginTop: spacing.sm },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.sm, minHeight: 48, position: 'relative' },

@@ -2,15 +2,16 @@ import { addDays, addMonths, endOfWeek, format, startOfWeek } from 'date-fns';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { addDaysKey, formatWeekTitle, fromDateKey, toDateKey } from '@/domain/dates';
+import { addDaysKey, formatDateKey, fromDateKey, toDateKey } from '@/domain/dates';
 import type { Agenda, DateKey } from '@/domain/models';
 import { isSameMonth } from '@/domain/monthTable';
-import { filterAgendaItems, type ListFilter } from '@/domain/services/agendaService';
+import { agendaPriority, filterAgendaItems, type ListFilter } from '@/domain/services/agendaService';
 import { AgendaFilterBar, useAgendaFilterState } from '@/ui/components/AgendaFilterBar';
 import { WeekDayStrip } from '@/ui/components/DateStrip';
 import { DatePickerModal } from '@/ui/components/Pickers';
 import { MonthWeekSections } from '@/ui/components/MonthWeekSections';
-import { DayAgendaSections } from '@/ui/components/DayAgendaSections';
+import { AgendaRow } from '@/ui/components/AgendaRow';
+import { EventDayCard } from '@/ui/components/EventDayCard';
 import { useWeekFilterState, WeekFilterBar } from '@/ui/components/WeekFilterBar';
 import { type ListLayout } from '@/ui/components/ViewLayoutToggle';
 import { AppText, Button, ErrorState, LoadingState } from '@/ui/components/primitives';
@@ -18,7 +19,7 @@ import { agendaAppearsCompleted } from '@/domain/services/subtaskService';
 import { useFolderGridColumns } from '@/ui/hooks/useFolderGridColumns';
 import { FOLDER_GRID_GUTTER } from '@/ui/layout/folderGrid';
 import { useQuery, useTheme } from '@/ui/hooks';
-import { useAppStore, useServices } from '@/state/appStore';
+import { useServices } from '@/state/appStore';
 import { radius, spacing } from '@/ui/theme';
 
 /** Notion weekly planner: Monday–Sunday. */
@@ -32,6 +33,21 @@ export function weekStartKey(day: DateKey, weekStartsOn: 0 | 1 = DASHBOARD_WEEK_
 export function mondayWeekRange(anchor: DateKey): [DateKey, DateKey] {
   const start = weekStartKey(anchor, DASHBOARD_WEEK_STARTS_ON);
   return [start, toDateKey(endOfWeek(fromDateKey(anchor), { weekStartsOn: DASHBOARD_WEEK_STARTS_ON }))];
+}
+
+/** Week tab (weekview.jpeg): Sunday–Saturday. */
+export function sundayWeekRange(anchor: DateKey): [DateKey, DateKey] {
+  const start = weekStartKey(anchor, 0);
+  return [start, addDaysKey(start, 6)];
+}
+
+function weekHeading(start: DateKey, end: DateKey): string {
+  return `${formatDateKey(start, 'MMM d')} – ${formatDateKey(end, 'MMM d')}, ${end.slice(0, 4)}`;
+}
+
+function weekDayLabel(day: DateKey, today: DateKey): string {
+  const line = day === today ? `Today • ${formatDateKey(day, 'EEE, MMM d')}` : `${formatDateKey(day, 'EEE')} • ${formatDateKey(day, 'MMM d')}`;
+  return line.toUpperCase();
 }
 
 /** Current-week anchor for first mount / switching into Week (before user prev/next). */
@@ -64,12 +80,12 @@ export function DashboardWeekView({
 }) {
   const p = useTheme();
   const services = useServices();
-  const openDayItems = useAppStore((s) => s.openDayItemsPopup);
   const [layout, setLayout] = useState<ListLayout>('list');
+  const [picked, setPicked] = useState<DateKey | null>(null);
   const { onGridLayout, gridAllowed, showGrid, windowWidth } = useFolderGridColumns(layout);
   const listingLayout: ListLayout = showGrid ? 'grid' : 'list';
-  const [start, end] = mondayWeekRange(anchor);
-  const thisWeekStart = mondayWeekRange(today)[0];
+  const [start, end] = sundayWeekRange(anchor);
+  const thisWeekStart = weekStartKey(today, 0);
   const items = useQuery((s) => s.agenda.range(start, end), [start, end]);
   const overdue = useQuery((s) => s.agenda.pendingOverdueBeforeToday(), []);
   const filterCtl = useWeekFilterState({ status: 'all' });
@@ -81,7 +97,16 @@ export function DashboardWeekView({
   const earlier = overdueFiltered.filter((a) => a.occurrence.date < start);
   const listedIds = new Set(filtered.map((a) => a.occurrence.id));
   const weekSlice = [...filtered, ...earlier.filter((a) => !listedIds.has(a.occurrence.id))];
-  const title = formatWeekTitle(start, end);
+  const title = weekHeading(start, end);
+  const selected = picked && picked >= start && picked <= end ? picked : today >= start && today <= end ? today : start;
+  const markers: Partial<Record<DateKey, string[]>> = {};
+  for (const a of weekSlice) {
+    if (a.occurrence.date < start || a.occurrence.date > end) continue;
+    const color = a.task.kind === 'event' ? (a.category?.color ?? p.primary) : p.priority[agendaPriority(a)];
+    const list = markers[a.occurrence.date] ?? [];
+    if (!list.includes(color) && list.length < 3) list.push(color);
+    markers[a.occurrence.date] = list;
+  }
   const weekListed = weekSlice.length > 0;
   const weekQuery = filterCtl.state.text.trim().length > 0;
   const weekFiltered = filterCtl.filtersDirty;
@@ -94,22 +119,6 @@ export function DashboardWeekView({
         pointerEvents="none"
         onLayout={onGridLayout}
         style={{ height: 0, marginHorizontal: -FOLDER_GRID_GUTTER, overflow: 'hidden' }}
-      />
-      <WeekDayStrip
-        days={days}
-        selected={today}
-        today={today}
-        showTodayDot
-        onSelect={(d) => openDayItems(d)}
-        onPrev={() => onShiftWeek(-1)}
-        onNext={() => onShiftWeek(1)}
-        prevLabel="Previous week"
-        nextLabel="Next week"
-        testID="dash-week-days"
-        prevTestID="dash-week-prev"
-        nextTestID="dash-week-next"
-        dayTestID={(d) => `dash-week-${d}`}
-        dotTestID={(d) => `dash-week-dot-${d}`}
       />
       <WeekFilterBar
         testID="dash-week-filter"
@@ -125,24 +134,42 @@ export function DashboardWeekView({
         onLayoutChange={gridAllowed ? setLayout : undefined}
         leading={
           <View style={styles.weekHeading} testID="dash-week-title-row">
-            <AppText variant="title" style={{ flex: 1, minWidth: 0 }} numberOfLines={2} testID="dash-week-title">
+            <AppText variant="title" style={{ flexShrink: 1 }} numberOfLines={1} testID="dash-week-title">
               {title}
             </AppText>
-            {start !== thisWeekStart ? (
-              <Button label="This week" compact tone="ghost" onPress={onJumpThisWeek} testID="dash-week-this" />
-            ) : null}
+            {start === thisWeekStart ? (
+              <View style={[styles.thisWeek, { backgroundColor: `${p.primary}18` }]} testID="dash-week-this-badge">
+                <AppText variant="caption" color={p.primary} style={{ fontWeight: '700' }}>
+                  This Week
+                </AppText>
+              </View>
+            ) : (
+              <Button label="This Week" compact tone="ghost" onPress={onJumpThisWeek} testID="dash-week-this" />
+            )}
           </View>
         }
+      />
+      <WeekDayStrip
+        days={days}
+        selected={selected}
+        today={today}
+        appearance="plain"
+        markerColors={markers}
+        onSelect={setPicked}
+        onPrev={() => onShiftWeek(-1)}
+        onNext={() => onShiftWeek(1)}
+        prevLabel="Previous week"
+        nextLabel="Next week"
+        testID="dash-week-days"
+        prevTestID="dash-week-prev"
+        nextTestID="dash-week-next"
+        dayTestID={(d) => `dash-week-${d}`}
+        dotTestID={(d) => `dash-week-dot-${d}`}
       />
       {items.error ? <ErrorState message={items.error} onRetry={items.reload} /> : null}
       {!items.data && !items.error ? <LoadingState /> : null}
       {items.data && weekListed ? (
-        <DayAgendaSections
-          items={weekSlice}
-          layout={listingLayout}
-          showDate={() => true}
-          testID="dash-week-sections"
-        />
+        <WeekDayList items={weekSlice} start={start} today={today} layout={listingLayout} />
       ) : null}
       {items.data && !weekListed && !weekQuery && !weekFiltered ? (
         <View style={{ minHeight: 280, alignItems: 'center', justifyContent: 'center', paddingTop: 36 }}>
@@ -263,10 +290,76 @@ export function DashboardMonthView({
   );
 }
 
+function weekRowRank(a: Agenda): number {
+  const done = a.occurrence.status === 'completed' || agendaAppearsCompleted(a);
+  if (a.task.kind === 'event' && !done) return 0;
+  if (!done) return 1;
+  return 2;
+}
+
+/** One block per day (weekview.jpeg): events, then open tasks, then completed. */
+function WeekDayList({
+  items,
+  start,
+  today,
+  layout,
+}: {
+  items: Agenda[];
+  start: DateKey;
+  today: DateKey;
+  layout: ListLayout;
+}) {
+  const p = useTheme();
+  const earlier = items.filter((a) => a.occurrence.date < start);
+  const dates = [...new Set(items.filter((a) => a.occurrence.date >= start).map((a) => a.occurrence.date))].sort();
+  const groups: { key: string; label: string; rows: Agenda[] }[] = [];
+  if (earlier.length) {
+    groups.push({
+      key: 'earlier',
+      label: 'EARLIER',
+      rows: [...earlier].sort((a, b) => weekRowRank(a) - weekRowRank(b) || a.occurrence.date.localeCompare(b.occurrence.date)),
+    });
+  }
+  for (const day of dates) {
+    groups.push({
+      key: day,
+      label: weekDayLabel(day, today),
+      rows: items.filter((a) => a.occurrence.date === day).sort((a, b) => weekRowRank(a) - weekRowRank(b)),
+    });
+  }
+  return (
+    <View style={{ gap: spacing.md }} testID="dash-week-sections">
+      {groups.map((g) => (
+        <View key={g.key} style={{ gap: spacing.sm }} testID={`dash-week-day-${g.key}`}>
+          <AppText variant="caption" color={p.textSecondary} style={{ fontWeight: '700', letterSpacing: 0.6 }}>
+            {g.label}
+          </AppText>
+          {g.rows.map((a, i) =>
+            a.task.kind === 'event' ? (
+              <EventDayCard key={a.occurrence.id} a={a} testID={`dash-week-sections-event-${g.key}-${i}`} />
+            ) : (
+              <AgendaRow
+                key={a.occurrence.id}
+                a={a}
+                lineMeta
+                showDate={false}
+                compact={layout === 'grid'}
+                completedTone={a.occurrence.status === 'completed' || agendaAppearsCompleted(a)}
+                testID={`dash-week-sections-task-${g.key}-${i}`}
+              />
+            ),
+          )}
+        </View>
+      ))}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   nav: { flexDirection: 'row', alignItems: 'center' },
   monthTitleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minWidth: 0, flex: 1 },
-  weekHeading: { flexDirection: 'row', alignItems: 'center', gap: 2, minWidth: 0 },
+  weekHeading: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minWidth: 0, flexWrap: 'wrap' },
+  thisWeek: { borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 3 },
   progressTrack: { height: 8, borderRadius: radius.pill, overflow: 'hidden' },
   weekStrip: { flexDirection: 'row', gap: spacing.xs },
   weekDayChip: {

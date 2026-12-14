@@ -2,7 +2,7 @@ import { router, Stack } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 
-import { combineDateTime, deadlineHasClockTime, formatDateKey, formatTime, nowTimeOfDay, toDateKey, todayKey } from '@/domain/dates';
+import { combineDateTime, deadlineHasClockTime, formatDateKey, formatTime, toDateKey, todayKey } from '@/domain/dates';
 import { isNamedPriority, type DateKey, type ItemKind, type SubtaskNode, type TimeOfDay } from '@/domain/models';
 import { CATEGORY_PALETTE } from '@/domain/services/categoryService';
 import { describeOffset, startReminderOffsets } from '@/domain/services/reminderService';
@@ -85,9 +85,9 @@ function ItemFormReady({
           priorityExplicit: params.folderId ? false : true,
           date: params.date ?? today,
           allDay: false,
-          // Events default to a start time so Create works without an extra Time tap (event-new.jpeg).
-          startTime: kind === 'event' ? nowTimeOfDay(s.clock) : null,
-          endTime: null,
+          // event-new.jpeg: new events open at 9:00–10:00 on the assigned day.
+          startTime: kind === 'event' ? '09:00' : null,
+          endTime: kind === 'event' ? '10:00' : null,
           endDate: null,
           deadlineAt: null,
           reminderOffsetMinutes: kind === 'event' ? settings.defaultReminderOffsetMinutes : null,
@@ -468,33 +468,24 @@ function Form({
                   <SelectButton
                     testID="input-category"
                     icon="pricetag-outline"
+                    swatch={category?.color}
+                    chevron
                     placeholder="Category"
                     value={category?.name ?? null}
                     onPress={() => setPicker('category')}
-                    onClear={() => set({ categoryId: null })}
+                    onClear={embedded ? undefined : () => set({ categoryId: null })}
                   />
-                  <Pressable
-                    testID="add-category"
-                    onPress={() => setMakingCategory(true)}
-                    style={{ marginTop: spacing.xs }}>
-                    <AppText color={p.primary}>+ New Category</AppText>
-                  </Pressable>
+                  {embedded ? null : (
+                    <Pressable
+                      testID="add-category"
+                      onPress={() => setMakingCategory(true)}
+                      style={{ marginTop: spacing.xs }}>
+                      <AppText color={p.primary}>+ New Category</AppText>
+                    </Pressable>
+                  )}
                 </Field>
               </View>
             </View>
-
-            <Field label="Location (optional)">
-              <View style={[styles.iconField, { borderColor: p.border }]}>
-                <Icon name="videocam-outline" size={18} color={p.textSecondary} />
-                <Input
-                  testID="input-location"
-                  value={v.location ?? ''}
-                  onChangeText={(location) => set({ location })}
-                  placeholder="Add location or meeting link..."
-                  style={styles.iconFieldInput}
-                />
-              </View>
-            </Field>
 
             <Field label="Attendees (optional)">
               <View style={[styles.iconField, { borderColor: p.border }]}>
@@ -503,7 +494,20 @@ function Form({
                   testID="input-attendees"
                   value={v.attendees ?? ''}
                   onChangeText={(attendees) => set({ attendees: attendees.length ? attendees : null })}
-                  placeholder="name@email.com, ..."
+                  placeholder="Add attendees or email..."
+                  style={styles.iconFieldInput}
+                />
+              </View>
+            </Field>
+
+            <Field label="Location (optional)">
+              <View style={[styles.iconField, { borderColor: p.border }]}>
+                <Icon name="location-outline" size={18} color={p.textSecondary} />
+                <Input
+                  testID="input-location"
+                  value={v.location ?? ''}
+                  onChangeText={(location) => set({ location })}
+                  placeholder="Add location or meeting link..."
                   style={styles.iconFieldInput}
                 />
               </View>
@@ -711,7 +715,7 @@ function Form({
         onChange={(startTime) =>
           set({
             startTime,
-            ...(v.endTime && v.endTime <= startTime ? { endTime: null } : {}),
+            ...(!v.endDate && v.endTime && v.endTime <= startTime ? { endTime: null } : {}),
             ...(v.reminderOffsetMinutes === null && settings.defaultReminderOffsetMinutes !== null
               ? normalizeStartReminders([settings.defaultReminderOffsetMinutes], settings.defaultReminderOffsetMinutes)
               : {}),

@@ -73,8 +73,23 @@ function subDueChip(iso: string, today: string): string {
   return `${day} · ${time}`;
 }
 
-/** Compact nested checklist under an agenda row. Ticked rows are grey and struck through, not a completed badge. */
-export function AgendaSubtasks({ nodes, testID }: { nodes: SubtaskNode[]; testID?: string }) {
+/**
+ * Compact nested checklist.
+ * Ticked rows are grey and struck through.
+ * `muted` (Completed section) greys unfinished rows too, without striking them.
+ * `detail` (task quick view) uses a primary check on finished rows.
+ */
+export function AgendaSubtasks({
+  nodes,
+  testID,
+  muted = false,
+  detail = false,
+}: {
+  nodes: SubtaskNode[];
+  testID?: string;
+  muted?: boolean;
+  detail?: boolean;
+}) {
   const p = useTheme();
   const run = useAction();
   const services = useServices();
@@ -84,43 +99,47 @@ export function AgendaSubtasks({ nodes, testID }: { nodes: SubtaskNode[]; testID
   if (!flat.length) return null;
   return (
     <View style={styles.agendaNest} testID={testID} accessibilityLabel="Subtasks">
-      {flat.map((n) => (
-        <View
-          key={n.id}
-          style={[
-            styles.agendaRow,
-            {
-              marginLeft: n.depth * INDENT,
-              borderColor: 'transparent',
-              backgroundColor: 'transparent',
-            },
-          ]}>
-          <Pressable
-            testID={testID ? `${testID}-toggle-${n.id}` : undefined}
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: n.completed }}
-            accessibilityLabel={n.completed ? `Mark ${n.title} not completed` : `Mark ${n.title} completed`}
-            hitSlop={6}
-            onPress={() => run((s) => s.subtasks.toggleComplete(n.id))}
-            style={styles.miniCheck}>
-            <Icon name={n.completed ? 'checkbox' : 'square-outline'} size={18} color={n.completed ? doneInk : p.textSecondary} />
-          </Pressable>
-          <AppText
-            variant="caption"
-            numberOfLines={1}
-            style={[{ flex: 1, minWidth: 0 }, n.completed ? { textDecorationLine: 'line-through' } : undefined]}
-            color={n.completed ? doneInk : p.text}>
-            {n.title}
-          </AppText>
-          {n.deadlineAt && !n.completed ? (
-            <View style={[styles.dueChip, { backgroundColor: `${p.primary}18` }]}>
-              <AppText variant="caption" color={p.primary} numberOfLines={1}>
-                {subDueChip(n.deadlineAt, today)}
-              </AppText>
-            </View>
-          ) : null}
-        </View>
-      ))}
+      {flat.map((n) => {
+        const ink = muted || n.completed ? doneInk : p.text;
+        const check = n.completed ? (detail && !muted ? p.primary : doneInk) : muted ? doneInk : p.textSecondary;
+        return (
+          <View
+            key={n.id}
+            style={[
+              styles.agendaRow,
+              {
+                marginLeft: n.depth * INDENT,
+                borderColor: 'transparent',
+                backgroundColor: 'transparent',
+              },
+            ]}>
+            <Pressable
+              testID={testID ? `${testID}-toggle-${n.id}` : undefined}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: n.completed }}
+              accessibilityLabel={n.completed ? `Mark ${n.title} not completed` : `Mark ${n.title} completed`}
+              hitSlop={6}
+              onPress={() => run((s) => s.subtasks.toggleComplete(n.id))}
+              style={styles.miniCheck}>
+              <Icon name={n.completed ? 'checkbox' : 'square-outline'} size={18} color={check} />
+            </Pressable>
+            <AppText
+              variant={detail ? 'body' : 'caption'}
+              numberOfLines={1}
+              style={[{ flex: 1, minWidth: 0, fontSize: detail ? 15 : 13 }, n.completed ? { textDecorationLine: 'line-through' } : undefined]}
+              color={ink}>
+              {n.title}
+            </AppText>
+            {n.deadlineAt && !n.completed && !muted ? (
+              <View style={[styles.dueChip, { backgroundColor: `${p.primary}18` }]}>
+                <AppText variant="caption" color={p.primary} numberOfLines={1}>
+                  {subDueChip(n.deadlineAt, today)}
+                </AppText>
+              </View>
+            ) : null}
+          </View>
+        );
+      })}
     </View>
   );
 }

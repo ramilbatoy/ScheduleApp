@@ -172,14 +172,6 @@ function PlannerTaskMeta({
           </AppText>
         </View>
       ) : null}
-      {a.task.kind === 'task' && a.subtasks.length > 0 ? (
-        <SubtaskProgressBadge
-          nodes={a.subtasks}
-          expanded={subsOpen}
-          onPress={onToggleSubs}
-          testID={testID ? `${testID}-subs-toggle` : 'subtask-progress-pill'}
-        />
-      ) : null}
       {carried ? (
         <Badge
           label={a.occurrence.carryForwardCount > 1 ? `×${a.occurrence.carryForwardCount}` : 'Carried'}
@@ -187,6 +179,16 @@ function PlannerTaskMeta({
           background={p.warningSoft}
           icon="return-down-forward"
         />
+      ) : null}
+      {a.task.kind === 'task' && a.subtasks.length > 0 ? (
+        <View style={styles.metaExpand}>
+          <SubtaskProgressBadge
+            nodes={a.subtasks}
+            expanded={subsOpen}
+            onPress={onToggleSubs}
+            testID={testID ? `${testID}-subs-toggle` : 'subtask-progress-pill'}
+          />
+        </View>
       ) : null}
     </View>
   );
@@ -223,6 +225,8 @@ export function AgendaRow({
   const o = a.occurrence;
   const done = o.status === 'completed';
   const appearCompleted = agendaAppearsCompleted(a);
+  /** Completed section keeps a checked parent grey even when subtasks are still open. */
+  const lookDone = appearCompleted || (completedTone && done);
   const title = displayTitle(a);
   const time = o.startTime ? `${formatTime(o.startTime)}${o.endTime ? ` – ${formatTime(o.endTime)}` : ''}` : a.task.allDay ? 'All day' : null;
   const accent = a.task.kind === 'event' ? (a.category?.color ?? p.primary) : p.priority[agendaPriority(a)];
@@ -248,8 +252,8 @@ export function AgendaRow({
   const completedGrey = p.scheme === 'dark' ? '#2C3348' : '#E6E8EE';
   const completedInk = p.scheme === 'dark' ? '#A8AEBE' : '#8A91A4';
   const completedBorder = p.scheme === 'dark' ? '#3A4158' : '#D0D4DE';
-  const rowAccent = appearCompleted ? completedInk : accent;
-  const rowBorder = appearCompleted ? completedBorder : p.border;
+  const rowAccent = lookDone ? completedInk : accent;
+  const rowBorder = lookDone ? completedBorder : p.border;
 
   return (
     <View
@@ -257,7 +261,7 @@ export function AgendaRow({
         styles.row,
         styles.mainTask,
         {
-          backgroundColor: appearCompleted ? completedGrey : p.surface,
+          backgroundColor: lookDone ? completedGrey : p.surface,
           borderColor: rowBorder,
           borderLeftColor: rowAccent,
           minWidth: 0,
@@ -271,13 +275,13 @@ export function AgendaRow({
           <Pressable
             testID={testID ? `${testID}-toggle` : undefined}
             accessibilityRole="checkbox"
-            accessibilityState={{ checked: appearCompleted }}
-            accessibilityLabel={appearCompleted ? `Mark ${title} not completed` : `Mark ${title} completed`}
+            accessibilityState={{ checked: lookDone }}
+            accessibilityLabel={lookDone ? `Mark ${title} not completed` : `Mark ${title} completed`}
             hitSlop={8}
             onPress={() => run((s) => s.tasks.toggleComplete(o.id), done ? 'Marked as not completed' : 'Completed')}
             style={{ width: checkW, alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons
-              name={appearCompleted ? 'checkmark-circle' : a.task.kind === 'event' ? 'ellipse-outline' : 'radio-button-off'}
+              name={lookDone ? 'checkmark-circle' : a.task.kind === 'event' ? 'ellipse-outline' : 'radio-button-off'}
               size={compact ? 22 : 26}
               color={a.task.kind === 'task' ? rowAccent : appearCompleted ? completedInk : p.textSecondary}
             />
@@ -288,7 +292,7 @@ export function AgendaRow({
               onPress={() => openAgendaItem(a)}
               // Never use accessibilityRole="button" here: ItemBadges may nest a folder <button>.
               accessibilityRole={undefined}
-              accessibilityLabel={`${title}${appearCompleted ? ', completed' : ''}`}
+              accessibilityLabel={`${title}${lookDone ? ', completed' : ''}`}
               style={({ pressed }) => [
                 {
                   minWidth: 0,
@@ -303,8 +307,8 @@ export function AgendaRow({
                 <AppText
                   variant={compact ? 'label' : 'heading'}
                   numberOfLines={2}
-                  style={[{ flex: 1, minWidth: 0 }, appearCompleted && { textDecorationLine: 'line-through' }]}
-                  color={appearCompleted ? completedInk : p.text}>
+                  style={[{ flex: 1, minWidth: 0 }, lookDone && { textDecorationLine: 'line-through' }]}
+                  color={lookDone ? completedInk : p.text}>
                   {title}
                 </AppText>
               </View>
@@ -347,9 +351,17 @@ export function AgendaRow({
                 marginLeft: checkW,
                 marginRight: compact ? spacing.sm : spacing.md,
                 overflow: 'hidden',
+                borderTopWidth: StyleSheet.hairlineWidth,
+                borderTopColor: p.border,
+                marginTop: spacing.xs,
+                paddingTop: spacing.sm,
               },
             ]}>
-            <AgendaSubtasks nodes={a.subtasks} testID={testID ? `${testID}-subs` : undefined} />
+            <AgendaSubtasks
+              nodes={a.subtasks}
+              muted={lookDone}
+              testID={testID ? `${testID}-subs` : undefined}
+            />
             {addingSub ? (
               <View style={styles.addSubRow}>
                 <TextInput
@@ -422,6 +434,7 @@ const styles = StyleSheet.create({
     flexWrap: 'nowrap',
   },
   metaBit: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1, minWidth: 0 },
+  metaExpand: { marginLeft: 'auto', flexShrink: 0 },
   pillRow: {
     flexDirection: 'row',
     justifyContent: 'flex-end',

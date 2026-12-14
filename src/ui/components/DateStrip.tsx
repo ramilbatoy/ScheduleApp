@@ -48,6 +48,10 @@ type StripProps = {
   summaries?: Partial<Record<DateKey, DaySummary>>;
   /** When summaries are omitted, draw a dot on today. */
   showTodayDot?: boolean;
+  /** Up to three colored dots under a day (weekview.jpeg). */
+  markerColors?: Partial<Record<DateKey, string[]>>;
+  /** `plain` is the Week tab: no cell chrome, selected number in a primary tile. */
+  appearance?: 'cells' | 'plain';
   onSelect: (date: DateKey) => void;
   onPrev: () => void;
   onNext: () => void;
@@ -70,6 +74,8 @@ export function WeekDayStrip({
   today,
   summaries,
   showTodayDot = false,
+  markerColors,
+  appearance = 'cells',
   onSelect,
   onPrev,
   onNext,
@@ -119,7 +125,9 @@ export function WeekDayStrip({
           const isSelected = d === selected;
           const isToday = d === today;
           const hasItems = (summaries?.[d]?.total ?? 0) > 0;
-          const dot = hasItems || (showTodayDot && isToday);
+          const colors = (markerColors?.[d] ?? []).slice(0, 3);
+          const dot = colors.length === 0 && (hasItems || (showTodayDot && isToday));
+          const plain = appearance === 'plain';
           return (
             <Pressable
               key={d}
@@ -129,19 +137,36 @@ export function WeekDayStrip({
               accessibilityLabel={formatDateKey(d, 'EEEE, MMMM d')}
               onPress={() => onSelect(d)}
               style={({ pressed }) => [
-                styles.cell,
-                {
+                plain ? styles.plainCell : styles.cell,
+                !plain && {
                   borderColor: isSelected ? p.primary : p.border,
                   backgroundColor: isSelected ? `${p.primary}22` : pressed ? p.surfaceVariant : p.surface,
                 },
               ]}>
-              <AppText variant="caption" color={isToday ? p.primary : p.textSecondary} numberOfLines={1} style={styles.weekday}>
-                {formatDateKey(d, narrow ? 'EEEEE' : 'EEE')}
+              <AppText
+                variant="caption"
+                color={plain ? (isSelected ? p.primary : p.textSecondary) : isToday ? p.primary : p.textSecondary}
+                numberOfLines={1}
+                style={styles.weekday}>
+                {formatDateKey(d, plain || narrow ? 'EEEEE' : 'EEE')}
               </AppText>
-              <AppText variant="label" color={isSelected ? p.primary : p.text} numberOfLines={1} style={styles.dayNum}>
-                {formatDateKey(d, 'd')}
-              </AppText>
-              <View style={styles.dotSlot}>
+              {plain ? (
+                <View style={[styles.plainNum, { backgroundColor: isSelected ? p.primary : 'transparent' }]}>
+                  <AppText variant="label" color={isSelected ? p.onPrimary : p.text} numberOfLines={1} style={styles.dayNum}>
+                    {formatDateKey(d, 'd')}
+                  </AppText>
+                </View>
+              ) : (
+                <AppText variant="label" color={isSelected ? p.primary : p.text} numberOfLines={1} style={styles.dayNum}>
+                  {formatDateKey(d, 'd')}
+                </AppText>
+              )}
+              <View style={[styles.dotSlot, colors.length > 1 && styles.dotRow]}>
+                {colors.length > 0
+                  ? colors.map((c, i) => (
+                      <View key={`${d}-${i}`} testID={i === 0 ? dotTestID?.(d) : undefined} style={[styles.dot, { backgroundColor: c }]} />
+                    ))
+                  : null}
                 {dot ? (
                   <View
                     testID={dotTestID?.(d)}
@@ -205,6 +230,17 @@ const styles = StyleSheet.create({
   },
   weekday: { fontSize: 12, lineHeight: 15, textAlign: 'center', width: '100%' },
   dayNum: { fontSize: 16, lineHeight: 20, textAlign: 'center' },
+  plainCell: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 64,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: spacing.xs,
+    gap: 2,
+  },
+  plainNum: { minWidth: 28, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   dotSlot: { height: 6, justifyContent: 'center', alignItems: 'center' },
+  dotRow: { flexDirection: 'row', gap: 2 },
   dot: { width: 5, height: 5, borderRadius: 2.5 },
 });

@@ -3,6 +3,7 @@ import {
   mondayWeekRange,
   shiftMonthAnchor,
   shiftWeekAnchor,
+  sundayWeekRange,
   weekStartKey,
 } from '@/ui/components/DashboardPlanner';
 
@@ -14,6 +15,12 @@ describe('dashboard planner ranges', () => {
     expect(mondayWeekRange('2026-11-16')).toEqual(['2026-11-16', '2026-11-22']);
     // Wednesday in the middle
     expect(mondayWeekRange('2026-11-18')).toEqual(['2026-11-16', '2026-11-22']);
+  });
+
+  it('week tab uses Sunday–Saturday (weekview.jpeg)', () => {
+    expect(sundayWeekRange('2026-12-08')).toEqual(['2026-12-06', '2026-12-12']);
+    expect(sundayWeekRange('2026-12-06')).toEqual(['2026-12-06', '2026-12-12']);
+    expect(sundayWeekRange('2026-12-12')).toEqual(['2026-12-06', '2026-12-12']);
   });
 
   it('weekStartKey respects Sunday vs Monday week starts', () => {

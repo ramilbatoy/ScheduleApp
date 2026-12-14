@@ -149,8 +149,9 @@ export function RecurrenceEditor({
       <SelectButton
         testID="repeat-preset"
         icon="repeat"
-        placeholder="Never"
-        value={presetLabel}
+        chevron
+        placeholder="Does not repeat"
+        value={value ? presetLabel : null}
         onPress={() => setPresetOpen(true)}
       />
       {shown === 'custom' && value ? (

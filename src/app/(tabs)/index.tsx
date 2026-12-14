@@ -192,7 +192,7 @@ function TodayScreenReady() {
   const dayFocusToken = useAppStore((s) => s.dayFocusToken);
   const today = todayKey(services.clock);
   const [selectedDate, setSelectedDate] = useState<DateKey>(today);
-  const [weekAnchor, setWeekAnchor] = useState<DateKey>(() => currentWeekAnchor(today));
+  const [weekAnchor, setWeekAnchor] = useState<DateKey>(() => currentWeekAnchor(today, 0));
   const [weekNavigated, setWeekNavigated] = useState(false);
   const [monthAnchor, setMonthAnchor] = useState<DateKey>(today);
   const [refreshing, setRefreshing] = useState(false);
@@ -206,7 +206,7 @@ function TodayScreenReady() {
   // Open Week on the current week unless the user already used prev/next this session.
   useEffect(() => {
     if (mode === 'week' && !weekNavigated) {
-      setWeekAnchor(currentWeekAnchor(today));
+      setWeekAnchor(currentWeekAnchor(today, 0));
     }
   }, [mode, today, weekNavigated]);
 
@@ -250,7 +250,7 @@ function TodayScreenReady() {
             }}
             onJumpThisWeek={() => {
               setWeekNavigated(false);
-              setWeekAnchor(currentWeekAnchor(today));
+              setWeekAnchor(currentWeekAnchor(today, 0));
             }}
           />
         ) : null}

@@ -225,18 +225,23 @@ function padLoop<T>(items: T[]): T[] {
   return out;
 }
 
+type WheelRead<T extends string | number> = { read: () => T };
+
 function WheelColumn<T extends string | number>({
   items,
   value,
   testID,
   format = String,
   onChange,
+  wheelRef,
 }: {
   items: T[];
   value: T;
   testID: string;
   format?: (v: T) => string;
   onChange: (v: T) => void;
+  /** Set time reads the wheel position here. Scroll-end state is often still the seed on web. */
+  wheelRef?: { current: WheelRead<T> | null };
 }) {
   const p = useTheme();
   const data = useMemo(() => padLoop(items), [items]);
@@ -244,21 +249,43 @@ function WheelColumn<T extends string | number>({
   const valueIndex = Math.max(0, items.indexOf(value));
   const startIndex = midBase + valueIndex;
   const ref = useRef<ComponentRef<typeof ScrollView>>(null);
+  const offsetRef = useRef(startIndex * WHEEL_ITEM);
   const [centerIndex, setCenterIndex] = useState(startIndex);
   const settling = useRef(false);
 
+  function itemAt(offsetY: number): T {
+    const raw = Math.round(offsetY / WHEEL_ITEM);
+    const clamped = Math.max(0, Math.min(data.length - 1, raw));
+    return (data[clamped] ?? items[0]) as T;
+  }
+
+  /** Last position from scroll, tap, or the initial snap. Set reads this, not React state. */
+  function liveOffset(): number {
+    return offsetRef.current;
+  }
+
   function scrollToIndex(index: number, animated: boolean) {
+    offsetRef.current = index * WHEEL_ITEM;
     ref.current?.scrollTo({ y: index * WHEEL_ITEM, animated });
+  }
+
+  function selectIndex(index: number, animated: boolean) {
+    const clamped = Math.max(0, Math.min(data.length - 1, index));
+    const item = data[clamped];
+    if (item !== undefined) onChange(item);
+    setCenterIndex(clamped);
+    scrollToIndex(clamped, animated);
   }
 
   function settle(offsetY: number) {
     if (settling.current) return;
-    const raw = Math.round(offsetY / WHEEL_ITEM);
+    const y = offsetY === 0 && offsetRef.current >= WHEEL_ITEM ? offsetRef.current : offsetY;
+    const raw = Math.round(y / WHEEL_ITEM);
     const clamped = Math.max(0, Math.min(data.length - 1, raw));
     const item = data[clamped];
+    offsetRef.current = clamped * WHEEL_ITEM;
     if (item !== undefined) onChange(item);
     setCenterIndex(clamped);
-    // Keep infinite wrap away from list edges by jumping to the middle copy.
     const edge = items.length * 2;
     if (clamped < edge || clamped > data.length - edge) {
       const recentered = midBase + (items.indexOf(item as T) >= 0 ? items.indexOf(item as T) : 0);
@@ -269,6 +296,14 @@ function WheelColumn<T extends string | number>({
         settling.current = false;
       });
     }
+  }
+
+  if (wheelRef) {
+    wheelRef.current = {
+      read() {
+        return itemAt(liveOffset());
+      },
+    };
   }
 
   useEffect(() => {
@@ -302,26 +337,34 @@ function WheelColumn<T extends string | number>({
         snapToInterval={WHEEL_ITEM}
         disableIntervalMomentum
         decelerationRate="fast"
+        scrollEventThrottle={16}
         contentContainerStyle={{ paddingVertical: WHEEL_ITEM * 2 }}
         onLayout={() => {
           scrollToIndex(startIndex, false);
           setCenterIndex(startIndex);
         }}
+        onScroll={(e) => {
+          offsetRef.current = e.nativeEvent.contentOffset.y;
+        }}
         onMomentumScrollEnd={(e) => settle(e.nativeEvent.contentOffset.y)}
         onScrollEndDrag={(e) => {
-          // Web often skips momentum; settle on drag end too.
           settle(e.nativeEvent.contentOffset.y);
         }}>
         {data.map((item, i) => {
           const selected = i === centerIndex;
           return (
-            <View key={`${String(item)}-${i}`} style={{ height: WHEEL_ITEM, alignItems: 'center', justifyContent: 'center' }}>
+            <Pressable
+              key={`${String(item)}-${i}`}
+              accessibilityRole="button"
+              accessibilityLabel={format(item)}
+              onPress={() => selectIndex(i, true)}
+              style={{ height: WHEEL_ITEM, alignItems: 'center', justifyContent: 'center' }}>
               <AppText
                 color={selected ? p.primary : p.textSecondary}
                 style={{ fontWeight: selected ? '700' : '400', fontSize: selected ? 22 : 16, lineHeight: selected ? 28 : 22 }}>
                 {format(item)}
               </AppText>
-            </View>
+            </Pressable>
           );
         })}
       </ScrollView>
@@ -347,6 +390,9 @@ export function TimePickerModal({
   const [hour12, setHour12] = useState(9);
   const [m, setM] = useState(0);
   const [pm, setPm] = useState(false);
+  const hourWheel = useRef<WheelRead<number> | null>(null);
+  const minuteWheel = useRef<WheelRead<number> | null>(null);
+  const ampmWheel = useRef<WheelRead<string> | null>(null);
   useEffect(() => {
     if (!visible) return;
     const seed = value ?? nowTimeOfDay();
@@ -375,7 +421,7 @@ export function TimePickerModal({
           gap: spacing.sm,
           minHeight: WHEEL_ITEM * WHEEL_VISIBLE,
         }}>
-        <WheelColumn testID="hour-wheel" items={HOURS_12} value={hour12} onChange={setHour12} />
+        <WheelColumn testID="hour-wheel" items={HOURS_12} value={hour12} onChange={setHour12} wheelRef={hourWheel} />
         <AppText variant="display" color={p.primary} style={{ marginBottom: 4 }}>
           :
         </AppText>
@@ -385,12 +431,14 @@ export function TimePickerModal({
           value={m}
           format={(x) => String(x).padStart(2, '0')}
           onChange={setM}
+          wheelRef={minuteWheel}
         />
         <WheelColumn
           testID="ampm-wheel"
           items={['AM', 'PM']}
           value={pm ? 'PM' : 'AM'}
           onChange={(v) => setPm(v === 'PM')}
+          wheelRef={ampmWheel}
         />
       </View>
       <View style={styles.row}>
@@ -400,8 +448,11 @@ export function TimePickerModal({
           label="Set time"
           compact
           onPress={() => {
-            const h24 = to24(hour12, pm);
-            onChange(`${String(h24).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
+            const h12 = hourWheel.current?.read() ?? hour12;
+            const minute = minuteWheel.current?.read() ?? m;
+            const ap = ampmWheel.current?.read() ?? (pm ? 'PM' : 'AM');
+            const h24 = to24(h12, ap === 'PM');
+            onChange(`${String(h24).padStart(2, '0')}:${String(minute).padStart(2, '0')}`);
             onClose();
           }}
         />
