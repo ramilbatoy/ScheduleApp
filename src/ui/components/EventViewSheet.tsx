@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { combineDateTime, formatAssignedOrDate, formatTime, todayKey } from '@/domain/dates';
 import { describeRule } from '@/domain/recurrence';
@@ -8,8 +8,10 @@ import { displayTitle } from '@/domain/services/agendaService';
 import { describeOffsets, startReminderOffsets } from '@/domain/services/reminderService';
 import type { EditScope } from '@/domain/services/taskService';
 import { useAppStore } from '@/state/appStore';
-import { choose, confirm } from '@/ui/components/dialogs';
+import { choose } from '@/ui/components/dialogs';
+import { DeleteConfirmDialog } from '@/ui/components/DeleteConfirmDialog';
 import { AppText, Badge, Icon, IconButton } from '@/ui/components/primitives';
+import { shareViaEmail } from '@/ui/components/TaskViewSheet';
 import { useAction, useQuery, useTheme } from '@/ui/hooks';
 import { radius, spacing } from '@/ui/theme';
 
@@ -25,12 +27,11 @@ export function EventViewSheet() {
   const openEventSheet = useAppStore((s) => s.openEventSheet);
   const run = useAction();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const detail = useQuery((s) => (occurrenceId ? s.tasks.getDetail(occurrenceId) : Promise.resolve(null)), [occurrenceId]);
   const visible = status === 'ready' && !!occurrenceId;
   const services = useAppStore((s) => s.services);
   const today = services ? todayKey(services.clock) : '';
-
-  if (!visible) return null;
 
   const d = detail.data;
   const loading = !!occurrenceId && !detail.data && !detail.error;
@@ -59,12 +60,11 @@ export function EventViewSheet() {
     router.push({ pathname: '/item/edit', params: { id: d.occurrence.id, scope } });
   }
 
-  async function onDelete() {
+  async function onDeleteConfirm() {
     if (!d) return;
-    setMenuOpen(false);
+    setDeleteOpen(false);
     const scope = await askScope('delete');
     if (!scope) return;
-    if (!d.rule && !(await confirm('Delete this event?', `"${displayTitle(d)}" will be removed.`, 'Delete', true))) return;
     const ok = await run((s) => s.tasks.delete(d.occurrence.id, scope).then(() => true), 'Deleted');
     if (ok) close();
   }
@@ -88,8 +88,10 @@ export function EventViewSheet() {
     if (d.task.location) bits.push(d.task.location);
     if (d.task.attendees) bits.push(`Attendees: ${d.task.attendees}`);
     if (notes) bits.push(notes);
-    await Share.share({ message: bits.join('\n'), title: displayTitle(d) });
+    await shareViaEmail(displayTitle(d), bits.join('\n'));
   }
+
+  if (!visible) return null;
 
   const timeLabel = d
     ? d.task.allDay
@@ -121,6 +123,7 @@ export function EventViewSheet() {
     : [];
 
   return (
+    <>
     <Modal visible transparent animationType="slide" onRequestClose={close}>
       <View style={styles.backdrop}>
         <Pressable
@@ -147,7 +150,15 @@ export function EventViewSheet() {
                 <View style={[styles.menu, { backgroundColor: p.surface, borderColor: p.border }]} testID="event-sheet-menu">
                   <MenuRow label="Duplicate" icon="copy-outline" onPress={onDuplicate} />
                   <MenuRow label="Share" icon="share-outline" onPress={onShare} />
-                  <MenuRow label="Delete" icon="trash-outline" danger onPress={onDelete} />
+                  <MenuRow
+                    label="Delete"
+                    icon="trash-outline"
+                    danger
+                    onPress={() => {
+                      setMenuOpen(false);
+                      setDeleteOpen(true);
+                    }}
+                  />
                 </View>
               ) : null}
             </View>
@@ -228,20 +239,20 @@ export function EventViewSheet() {
                   <AppText>{d.occurrence.notesOverride ?? d.task.notes}</AppText>
                 </View>
               ) : null}
-              <Pressable
-                testID="event-sheet-open-full"
-                accessibilityRole="button"
-                onPress={() => {
-                  close();
-                  router.push({ pathname: '/item/[id]', params: { id: d.occurrence.id } });
-                }}>
-                <AppText color={p.primary}>Open full details</AppText>
-              </Pressable>
             </ScrollView>
           ) : null}
         </View>
       </View>
     </Modal>
+    <DeleteConfirmDialog
+      visible={deleteOpen && !!d}
+      title="Delete Event?"
+      message={d ? `Are you sure you want to delete '${displayTitle(d)}'? This action cannot be undone.` : ''}
+      onCancel={() => setDeleteOpen(false)}
+      onConfirm={onDeleteConfirm}
+      testID="event-delete-confirm"
+    />
+    </>
   );
 }
 

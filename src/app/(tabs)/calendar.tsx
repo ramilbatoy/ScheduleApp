@@ -1,7 +1,6 @@
 import { addDays, addMonths, endOfWeek, format, startOfWeek } from 'date-fns';
-import { router } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { RefreshControl, ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
 import { fromDateKey, toDateKey, todayKey } from '@/domain/dates';
 import type { Agenda, DateKey } from '@/domain/models';
@@ -9,6 +8,7 @@ import { groupAgendaByDate, isSameMonth } from '@/domain/monthTable';
 import { filterAgendaItems, projectOverdueOntoToday } from '@/domain/services/agendaService';
 import { useAppStore, useServices } from '@/state/appStore';
 import { AgendaFilterBar, useAgendaFilterState } from '@/ui/components/AgendaFilterBar';
+import { DayAgendaSections } from '@/ui/components/DayAgendaSections';
 import { DatePickerModal } from '@/ui/components/Pickers';
 import { MonthTaskGrid } from '@/ui/components/MonthTaskGrid';
 import { QuickAddButton } from '@/ui/components/QuickAddButton';
@@ -18,8 +18,9 @@ import { useQuery, useTheme } from '@/ui/hooks';
 import { spacing } from '@/ui/theme';
 
 /**
- * Footer Calendar module (calendarpage.jpeg): full-month grid, no All/Work chips,
- * filter icon inline with month title (Go To Date), ≤2 items/cell, double-tap day popup.
+ * Footer Calendar (calendarpage.jpeg + Google Calendar style):
+ * full-month grid; tap a date scrolls to that day's list below (Day sections + filters).
+ * Month title lives upper-right in AppHeader (inline with NeoPlanner).
  */
 export default function CalendarScreen() {
   return (
@@ -33,28 +34,50 @@ function CalendarScreenReady() {
   const p = useTheme();
   const services = useServices();
   const invalidate = useAppStore((s) => s.invalidate);
-  const openDayItems = useAppStore((s) => s.openDayItemsPopup);
   const openEventSheet = useAppStore((s) => s.openEventSheet);
+  const setCalendarMonthLabel = useAppStore((s) => s.setCalendarMonthLabel);
+  const calendarGoToToken = useAppStore((s) => s.calendarGoToToken);
   const today = todayKey(services.clock);
   const [anchor, setAnchor] = useState<DateKey>(today);
   const [goToOpen, setGoToOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  // RN web ScrollView ref typing is awkward; keep a narrow scroll handle.
+  const scrollRef = useRef<{ scrollTo: (opts: { y: number; animated?: boolean }) => void } | null>(null);
+  const dayListY = useRef(0);
 
   const monthStart = `${anchor.slice(0, 7)}-01` as DateKey;
   const monthEnd = toDateKey(addDays(addMonths(fromDateKey(monthStart), 1), -1));
   const gridFirst = toDateKey(startOfWeek(fromDateKey(monthStart), { weekStartsOn: 0 }));
   const gridLast = toDateKey(endOfWeek(fromDateKey(monthEnd), { weekStartsOn: 0 }));
   const range = useQuery((s) => s.agenda.range(gridFirst, gridLast), [gridFirst, gridLast]);
+  const day = useQuery((s) => s.agenda.day(anchor), [anchor]);
   const overdue = useQuery((s) => s.agenda.pendingOverdueBeforeToday(), []);
   const filterCtl = useAgendaFilterState({ sort: 'date', status: 'all' });
   const now = services.clock.now();
   const filteredRange = range.data ? filterAgendaItems(range.data, filterCtl.filter, today, now) : [];
   const overdueFiltered = filterAgendaItems(overdue.data ?? [], filterCtl.filter, today, now);
   const itemsByDate = projectOverdueOntoToday(groupAgendaByDate(filteredRange), overdueFiltered, today);
+  const dayItems = day.data ? filterAgendaItems(day.data, filterCtl.filter, today, now) : [];
+
+  useEffect(() => {
+    setCalendarMonthLabel(format(fromDateKey(anchor), 'MMMM yyyy'));
+    return () => setCalendarMonthLabel(null);
+  }, [anchor, setCalendarMonthLabel]);
+
+  useEffect(() => {
+    if (calendarGoToToken > 0) setGoToOpen(true);
+  }, [calendarGoToToken]);
+
+  function selectDay(d: DateKey) {
+    setAnchor(d);
+    requestAnimationFrame(() => {
+      scrollRef.current?.scrollTo({ y: Math.max(0, dayListY.current - 12), animated: true });
+    });
+  }
 
   function openAgenda(a: Agenda) {
     if (a.task.kind === 'event') openEventSheet(a.occurrence.id);
-    else router.push({ pathname: '/item/[id]', params: { id: a.occurrence.id } });
+    else useAppStore.getState().openTaskSheet(a.occurrence.id);
   }
 
   async function refresh() {
@@ -67,9 +90,14 @@ function CalendarScreenReady() {
     }
   }
 
+  function onDayListLayout(e: LayoutChangeEvent) {
+    dayListY.current = e.nativeEvent.layout.y;
+  }
+
   return (
     <View style={{ flex: 1, backgroundColor: p.background }} testID="calendar-screen">
       <ScrollView
+        ref={scrollRef as never}
         contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: 120, gap: spacing.md }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
         nestedScrollEnabled>
@@ -81,24 +109,17 @@ function CalendarScreenReady() {
           onPriority={filterCtl.setPriority}
           onCategoryId={filterCtl.setCategoryId}
           onSort={filterCtl.setSort}
-          searchCount={filterCtl.state.text.trim() && range.data ? filteredRange.length : undefined}
-          filterResultCount={range.data ? filteredRange.length : undefined}
+          searchCount={filterCtl.state.text.trim() && day.data ? dayItems.length : undefined}
+          filterResultCount={day.data ? dayItems.length : undefined}
           leading={
             <View style={styles.titleRow}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Go to date"
-                onPress={() => setGoToOpen(true)}
-                testID="calendar-month-title"
-                style={({ pressed }) => [{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 4, opacity: pressed ? 0.75 : 1 }]}>
-                <AppText variant="title" numberOfLines={1} style={{ flexShrink: 1 }}>
-                  {format(fromDateKey(anchor), 'MMMM yyyy')}
-                </AppText>
-                <AppText color={p.textSecondary}>▾</AppText>
-              </Pressable>
               {!isSameMonth(anchor, today) ? (
                 <Button label="This month" compact tone="ghost" icon="today-outline" onPress={() => setAnchor(today)} testID="calendar-this-month" />
-              ) : null}
+              ) : (
+                <AppText variant="caption" muted>
+                  Tap a date for that day’s list
+                </AppText>
+              )}
             </View>
           }
         />
@@ -113,21 +134,39 @@ function CalendarScreenReady() {
               itemsByDate={itemsByDate}
               now={now}
               presentation="tasks"
-              onSelectDay={setAnchor}
+              onSelectDay={selectDay}
               onSelectTask={openAgenda}
               onDoubleSelectDay={(d) => {
-                setAnchor(d);
-                openDayItems(d);
+                selectDay(d);
+                useAppStore.getState().openDayItemsPopup(d);
               }}
             />
           </Card>
         ) : null}
+
+        <View onLayout={onDayListLayout} style={{ gap: spacing.sm }} testID="calendar-day-panel">
+          <AppText variant="title" testID="calendar-day-heading">
+            {format(fromDateKey(anchor), 'EEE, MMM d')}
+          </AppText>
+          {day.error ? <ErrorState message={day.error} onRetry={day.reload} /> : null}
+          {!day.data && !day.error ? <LoadingState /> : null}
+          {day.data && dayItems.length === 0 ? (
+            <AppText muted testID="calendar-day-empty">
+              Nothing scheduled this day.
+            </AppText>
+          ) : null}
+          {dayItems.length > 0 ? <DayAgendaSections items={dayItems} layout="list" testID="calendar-day-sections" /> : null}
+        </View>
+
         <DatePickerModal
           visible={goToOpen}
           value={anchor}
           today={today}
           title="Go to date"
-          onChange={setAnchor}
+          onChange={(d) => {
+            selectDay(d);
+            setGoToOpen(false);
+          }}
           onClose={() => setGoToOpen(false)}
         />
       </ScrollView>

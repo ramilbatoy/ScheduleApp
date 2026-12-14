@@ -19,7 +19,7 @@ function openAgendaItem(a: Agenda) {
     useAppStore.getState().openEventSheet(a.occurrence.id);
     return;
   }
-  router.push({ pathname: '/item/[id]', params: { id: a.occurrence.id } });
+  useAppStore.getState().openTaskSheet(a.occurrence.id);
 }
 
 export const PRIORITY_LABEL = { low: 'Low', medium: 'Medium', high: 'High', urgent: 'Urgent' } as const;
@@ -144,7 +144,12 @@ export function AgendaRow({
   const hasSubtasks = a.task.kind === 'task' && a.subtasks.length > 0;
   const [subsOpen, setSubsOpen] = useState(false);
   const checkW = compact ? 32 : TOUCH;
+  /** completed.jpeg: grey card, text, border, and checkbox. */
   const completedGrey = p.scheme === 'dark' ? '#2C3348' : '#E6E8EE';
+  const completedInk = p.scheme === 'dark' ? '#A8AEBE' : '#8A91A4';
+  const completedBorder = p.scheme === 'dark' ? '#3A4158' : '#D0D4DE';
+  const rowAccent = appearCompleted ? completedInk : accent;
+  const rowBorder = appearCompleted ? completedBorder : hasSubtasks ? accent : p.border;
 
   return (
     <View
@@ -153,14 +158,14 @@ export function AgendaRow({
         styles.mainTask,
         {
           backgroundColor: appearCompleted ? completedGrey : p.surface,
-          borderColor: hasSubtasks ? accent : p.border,
-          borderLeftColor: accent,
+          borderColor: rowBorder,
+          borderLeftColor: rowAccent,
           minWidth: 0,
         },
       ]}
       testID={testID ? `${testID}-main` : undefined}
       accessibilityHint={hasSubtasks ? 'Main task with nested subtasks' : undefined}>
-      <View style={[styles.accent, { backgroundColor: accent, width: compact ? 3 : 4 }]} />
+      <View style={[styles.accent, { backgroundColor: rowAccent, width: compact ? 3 : 4 }]} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={{ flexDirection: 'row', alignItems: 'stretch' }}>
           <Pressable
@@ -174,7 +179,7 @@ export function AgendaRow({
             <Ionicons
               name={appearCompleted ? 'checkmark-circle' : a.task.kind === 'event' ? 'ellipse-outline' : 'radio-button-off'}
               size={compact ? 22 : 26}
-              color={appearCompleted ? p.success : p.textSecondary}
+              color={appearCompleted ? completedInk : p.textSecondary}
             />
           </Pressable>
           <View style={{ flex: 1, minWidth: 0 }}>
@@ -199,7 +204,7 @@ export function AgendaRow({
                   variant={compact ? 'label' : 'heading'}
                   numberOfLines={2}
                   style={[{ flex: 1, minWidth: 0 }, appearCompleted && { textDecorationLine: 'line-through' }]}
-                  color={appearCompleted ? p.textSecondary : p.text}>
+                  color={appearCompleted ? completedInk : p.text}>
                   {title}
                 </AppText>
               </View>

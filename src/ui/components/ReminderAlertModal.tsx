@@ -1,15 +1,21 @@
 import { useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { describeOffset } from '@/domain/services/reminderService';
 import { useTheme } from '@/ui/hooks';
 import { radius, spacing } from '@/ui/theme';
 
-import { AppText, Button, Icon } from './primitives';
+import { AppText, Button, Icon, Input } from './primitives';
 
-/** Primary rows (reminder-new.jpeg / day-new-reminder.jpeg). Other offsets stay under Custom. */
+/** Primary rows (reminder-new.jpeg). Other offsets stay under Custom. */
 const PRIMARY_START = [0, 5, 15, 30, 60, 1440];
 const PRIMARY_DEADLINE = [0, 15, 30, 60, 1440];
+const CUSTOM_UNITS: { value: number; label: string }[] = [
+  { value: 1, label: 'minutes before' },
+  { value: 60, label: 'hours before' },
+  { value: 1440, label: 'days before' },
+];
 
 function alertLabel(minutes: number, kind: 'start' | 'deadline'): string {
   return describeOffset(minutes, kind);
@@ -18,16 +24,11 @@ function alertLabel(minutes: number, kind: 'start' | 'deadline'): string {
 type Props = {
   visible: boolean;
   title?: string;
-  /** Single-select value (deadline alerts, or start when `multi` is false). */
   value: number | null;
-  /** Multi-select values for start alerts when `multi` is true. */
   values?: number[];
-  /** Allow selecting several start offsets (reminder-new.jpeg). */
   multi?: boolean;
-  /** Full option set to preserve (including values not in the primary list). */
   offsets: number[];
   kind?: 'start' | 'deadline';
-  /** Default offset when turning the master switch on with no prior value. */
   defaultOnOffset?: number;
   onChange: (v: number | null) => void;
   onChangeValues?: (v: number[]) => void;
@@ -36,13 +37,12 @@ type Props = {
 };
 
 /**
- * Reminder / alert sheet:
- * - multi (events): Set Reminder checkboxes + Done (reminder-new.jpeg)
- * - single (tasks/deadline): On/Off + radio rows + Custom
+ * Reminder sheet (reminder-new.jpeg / reminder-custom.jpeg):
+ * bottom sheet; multi = checkboxes + Done; Custom reminder… opens minutes stepper.
  */
 export function ReminderAlertModal({
   visible,
-  title = 'Alert',
+  title = 'Set Reminder',
   value,
   values,
   multi = false,
@@ -55,19 +55,22 @@ export function ReminderAlertModal({
   testID = 'reminder-alert',
 }: Props) {
   const p = useTheme();
+  const insets = useSafeAreaInsets();
   const selected = multi ? (values ?? []) : value !== null ? [value] : [];
   const enabled = selected.length > 0;
-  /** User expanded Custom; null means derive from whether the current value is a custom offset. */
-  const [customForced, setCustomForced] = useState<boolean | null>(null);
+  const [customOpen, setCustomOpen] = useState(false);
+  const [customAmount, setCustomAmount] = useState('45');
+  const [customUnit, setCustomUnit] = useState(1);
 
   const primary = kind === 'deadline' ? PRIMARY_DEADLINE : PRIMARY_START;
-  const primaryRows = useMemo(() => primary.filter((m) => offsets.includes(m)), [offsets, primary]);
+  const primaryRows = useMemo(() => primary.filter((m) => offsets.includes(m) || PRIMARY_START.includes(m)), [offsets, primary]);
   const customRows = useMemo(
-    () => offsets.filter((m) => !primary.includes(m)).sort((a, b) => a - b),
-    [offsets, primary],
+    () =>
+      [...new Set([...offsets, ...selected])]
+        .filter((m) => !primary.includes(m))
+        .sort((a, b) => a - b),
+    [offsets, primary, selected],
   );
-  const valueInCustom = selected.some((m) => customRows.includes(m));
-  const customOpen = customForced ?? valueInCustom;
 
   function commit(next: number[]) {
     const uniq = [...new Set(next)].sort((a, b) => a - b);
@@ -82,7 +85,6 @@ export function ReminderAlertModal({
   function turnOn(next: boolean) {
     if (!next) {
       commit([]);
-      setCustomForced(null);
       return;
     }
     if (selected.length) return;
@@ -105,142 +107,238 @@ export function ReminderAlertModal({
     } else {
       commit([minutes]);
     }
-    if (!primary.includes(minutes)) setCustomForced(true);
   }
 
+  function removeCustom(minutes: number) {
+    commit(selected.filter((m) => m !== minutes));
+  }
+
+  function saveCustom() {
+    const n = Math.max(1, Number(customAmount.replace(/\D/g, '')) || 1);
+    const minutes = n * customUnit;
+    if (multi) commit([...selected.filter((m) => m !== minutes), minutes]);
+    else commit([minutes]);
+    setCustomOpen(false);
+  }
+
+  if (!visible) return null;
+
   return (
-    <Modal transparent visible={visible} animationType="fade" onRequestClose={onClose}>
-      <View style={[styles.fill, { backgroundColor: p.background }]} testID={testID}>
-        <View style={styles.header}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Close alert"
-            testID={`${testID}-back`}
-            onPress={onClose}
-            style={styles.backBtn}
-            hitSlop={8}>
-            <Icon name={multi ? 'close' : 'chevron-back'} size={multi ? 22 : 28} color={p.text} />
-          </Pressable>
-          <AppText variant="display" style={{ flex: 1 }}>
-            {title}
-          </AppText>
-          {multi ? (
-            <Button testID={`${testID}-done`} label="Done" compact onPress={onClose} />
-          ) : null}
-        </View>
-
-        {!multi ? (
-          <View style={[styles.toggleCard, { backgroundColor: p.surfaceVariant }]}>
-            <AppText color={enabled ? p.primary : p.textSecondary} style={{ fontWeight: '600' }}>
-              {enabled ? 'On' : 'Off'}
+    <Modal transparent visible animationType="slide" onRequestClose={onClose}>
+      <View style={[styles.backdrop, { backgroundColor: p.overlay }]}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Dismiss" />
+        <View
+          style={[
+            styles.sheet,
+            {
+              backgroundColor: p.surface,
+              borderColor: p.border,
+              paddingBottom: Math.max(insets.bottom, spacing.md),
+            },
+          ]}
+          testID={testID}>
+          <View style={[styles.handle, { backgroundColor: p.border }]} />
+          <View style={styles.header}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Close"
+              testID={`${testID}-back`}
+              onPress={customOpen ? () => setCustomOpen(false) : onClose}
+              style={styles.backBtn}
+              hitSlop={8}>
+              <Icon name={customOpen ? 'chevron-back' : 'close'} size={customOpen ? 26 : 22} color={p.text} />
+            </Pressable>
+            <AppText variant="title" style={{ flex: 1, textAlign: 'center' }}>
+              {customOpen ? 'Custom Reminder' : title}
             </AppText>
-            <Switch
-              testID={`${testID}-toggle`}
-              value={enabled}
-              onValueChange={turnOn}
-              trackColor={{ false: p.border, true: p.primary }}
-              thumbColor="#fff"
-            />
+            {customOpen ? (
+              <Button testID={`${testID}-custom-save`} label="Save" compact onPress={saveCustom} />
+            ) : multi ? (
+              <Button testID={`${testID}-done`} label="Done" compact onPress={onClose} />
+            ) : (
+              <View style={{ width: 64 }} />
+            )}
           </View>
-        ) : null}
 
-        {multi || enabled ? (
-          <View style={[styles.listCard, { backgroundColor: p.surface, borderColor: p.border }]}>
-            <ScrollView style={{ maxHeight: 420 }} bounces={false}>
-              {primaryRows.map((m, i) => {
-                const isOn = selected.includes(m);
-                return (
-                  <Pressable
-                    key={m}
-                    testID={`${testID}-option-${m}`}
-                    accessibilityRole={multi ? 'checkbox' : 'radio'}
-                    accessibilityState={{ checked: isOn, selected: isOn }}
-                    onPress={() => pick(m)}
-                    style={[
-                      styles.row,
-                      i < primaryRows.length - 1 || customRows.length ? styles.rowBorder : null,
-                      { borderBottomColor: p.border, backgroundColor: isOn && multi ? p.primarySoft : undefined },
-                    ]}>
-                    <View
-                      style={[
-                        multi ? styles.check : styles.radio,
-                        {
-                          borderColor: isOn ? p.primary : p.border,
-                          backgroundColor: isOn ? p.primary : 'transparent',
-                        },
-                      ]}>
-                      {isOn ? <Icon name="checkmark" size={14} color="#fff" /> : null}
-                    </View>
-                    <AppText color={p.text}>{alertLabel(m, kind)}</AppText>
-                  </Pressable>
-                );
-              })}
+          {customOpen ? (
+            <View style={{ paddingHorizontal: spacing.lg, gap: spacing.lg, paddingBottom: spacing.lg }}>
+              <View style={{ gap: spacing.sm }}>
+                <AppText variant="label">Remind me</AppText>
+                <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'center' }}>
+                  <Input
+                    testID={`${testID}-custom-amount`}
+                    keyboardType="number-pad"
+                    value={customAmount}
+                    onChangeText={setCustomAmount}
+                    style={{ width: 72, textAlign: 'center' }}
+                  />
+                  <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
+                    {CUSTOM_UNITS.map((u) => (
+                      <Pressable
+                        key={u.value}
+                        testID={`${testID}-unit-${u.value}`}
+                        onPress={() => setCustomUnit(u.value)}
+                        style={[
+                          styles.unitChip,
+                          {
+                            borderColor: customUnit === u.value ? p.primary : p.border,
+                            backgroundColor: customUnit === u.value ? p.primarySoft : p.surface,
+                          },
+                        ]}>
+                        <AppText color={customUnit === u.value ? p.primary : p.text} variant="caption">
+                          {u.label}
+                        </AppText>
+                      </Pressable>
+                    ))}
+                  </View>
+                </View>
+              </View>
+              {multi && selected.length ? (
+                <View style={{ gap: spacing.sm }}>
+                  <AppText variant="label">Active Reminders</AppText>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>
+                    {selected.map((m) => (
+                      <View
+                        key={m}
+                        style={[styles.activeChip, { backgroundColor: p.surfaceVariant, borderColor: p.border }]}>
+                        <Icon name="notifications-outline" size={14} color={p.textSecondary} />
+                        <AppText variant="caption">{alertLabel(m, kind)}</AppText>
+                        <Pressable onPress={() => removeCustom(m)} hitSlop={6} accessibilityLabel={`Remove ${alertLabel(m, kind)}`}>
+                          <Icon name="close" size={14} color={p.textSecondary} />
+                        </Pressable>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+              ) : null}
+            </View>
+          ) : (
+            <>
+              {!multi ? (
+                <View style={[styles.toggleCard, { backgroundColor: p.surfaceVariant }]}>
+                  <AppText color={enabled ? p.primary : p.textSecondary} style={{ fontWeight: '600' }}>
+                    {enabled ? 'On' : 'Off'}
+                  </AppText>
+                  <Switch
+                    testID={`${testID}-toggle`}
+                    value={enabled}
+                    onValueChange={turnOn}
+                    trackColor={{ false: p.border, true: p.primary }}
+                    thumbColor="#fff"
+                  />
+                </View>
+              ) : null}
 
-              {customRows.length ? (
-                <>
+              {multi || enabled ? (
+                <ScrollView style={{ maxHeight: 420 }} bounces={false} contentContainerStyle={{ paddingBottom: spacing.md }}>
+                  {primaryRows.map((m, i) => {
+                    const isOn = selected.includes(m);
+                    return (
+                      <Pressable
+                        key={m}
+                        testID={`${testID}-option-${m}`}
+                        accessibilityRole={multi ? 'checkbox' : 'radio'}
+                        accessibilityState={{ checked: isOn, selected: isOn }}
+                        onPress={() => pick(m)}
+                        style={[
+                          styles.row,
+                          i < primaryRows.length - 1 || customRows.length ? styles.rowBorder : null,
+                          { borderBottomColor: p.border, backgroundColor: isOn && multi ? p.primarySoft : undefined },
+                        ]}>
+                        <View
+                          style={[
+                            multi ? styles.check : styles.radio,
+                            {
+                              borderColor: isOn ? p.primary : p.border,
+                              backgroundColor: isOn ? p.primary : 'transparent',
+                            },
+                          ]}>
+                          {isOn ? <Icon name="checkmark" size={14} color="#fff" /> : null}
+                        </View>
+                        <AppText color={p.text} style={{ flex: 1 }}>
+                          {alertLabel(m, kind)}
+                        </AppText>
+                      </Pressable>
+                    );
+                  })}
+
+                  {customRows.map((m) => {
+                    const isOn = selected.includes(m);
+                    return (
+                      <Pressable
+                        key={m}
+                        testID={`${testID}-custom-${m}`}
+                        accessibilityRole={multi ? 'checkbox' : 'radio'}
+                        accessibilityState={{ checked: isOn, selected: isOn }}
+                        onPress={() => pick(m)}
+                        style={[
+                          styles.row,
+                          styles.rowBorder,
+                          { borderBottomColor: p.border, backgroundColor: isOn ? p.primarySoft : undefined },
+                        ]}>
+                        <View
+                          style={[
+                            multi ? styles.check : styles.radio,
+                            {
+                              borderColor: isOn ? p.primary : p.border,
+                              backgroundColor: isOn ? p.primary : 'transparent',
+                            },
+                          ]}>
+                          {isOn ? <Icon name="checkmark" size={14} color="#fff" /> : null}
+                        </View>
+                        <AppText color={p.text} style={{ flex: 1 }}>
+                          {alertLabel(m, kind)} (Custom)
+                        </AppText>
+                        {multi ? (
+                          <Pressable
+                            onPress={(e) => {
+                              e.stopPropagation?.();
+                              removeCustom(m);
+                            }}
+                            hitSlop={8}
+                            accessibilityLabel="Remove custom reminder">
+                            <Icon name="trash-outline" size={18} color={p.textSecondary} />
+                          </Pressable>
+                        ) : null}
+                      </Pressable>
+                    );
+                  })}
+
                   <Pressable
                     testID={`${testID}-custom`}
                     accessibilityRole="button"
-                    onPress={() => setCustomForced((o) => !(o ?? valueInCustom))}
-                    style={[styles.row, customOpen ? styles.rowBorder : null, { borderBottomColor: p.border }]}>
+                    onPress={() => setCustomOpen(true)}
+                    style={styles.row}>
                     <Icon name="notifications-outline" size={22} color={p.primary} />
-                    <AppText color={p.text} style={{ flex: 1 }}>
+                    <AppText color={p.primary} style={{ flex: 1, fontWeight: '600' }}>
                       Custom reminder…
                     </AppText>
                     <Icon name="chevron-forward" size={18} color={p.textSecondary} />
-                    {valueInCustom ? (
-                      <AppText variant="caption" muted>
-                        {selected.filter((m) => customRows.includes(m)).map((m) => describeOffset(m, kind)).join(', ')}
-                      </AppText>
-                    ) : null}
                   </Pressable>
-                  {customOpen
-                    ? customRows.map((m, i) => {
-                        const isOn = selected.includes(m);
-                        return (
-                          <Pressable
-                            key={m}
-                            testID={`${testID}-custom-${m}`}
-                            accessibilityRole={multi ? 'checkbox' : 'radio'}
-                            accessibilityState={{ checked: isOn, selected: isOn }}
-                            onPress={() => pick(m)}
-                            style={[
-                              styles.row,
-                              styles.customRow,
-                              i < customRows.length - 1 ? styles.rowBorder : null,
-                              { borderBottomColor: p.border, backgroundColor: p.surfaceVariant },
-                            ]}>
-                            <View
-                              style={[
-                                multi ? styles.check : styles.radio,
-                                {
-                                  borderColor: isOn ? p.primary : p.border,
-                                  backgroundColor: isOn ? p.primary : 'transparent',
-                                },
-                              ]}>
-                              {isOn ? <Icon name="checkmark" size={14} color="#fff" /> : null}
-                            </View>
-                            <AppText color={p.text}>{alertLabel(m, kind)} (Custom)</AppText>
-                          </Pressable>
-                        );
-                      })
-                    : null}
-                </>
-              ) : null}
-            </ScrollView>
-          </View>
-        ) : (
-          <AppText muted style={{ paddingHorizontal: spacing.lg }}>
-            Turn on to choose when you are notified. Only one alert is scheduled per reminder.
-          </AppText>
-        )}
+                </ScrollView>
+              ) : (
+                <AppText muted style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.lg }}>
+                  Turn on to choose when you are notified.
+                </AppText>
+              )}
+            </>
+          )}
+        </View>
       </View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1, paddingTop: spacing.lg, gap: spacing.md },
+  backdrop: { flex: 1, justifyContent: 'flex-end' },
+  sheet: {
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    maxHeight: '90%',
+    overflow: 'hidden',
+  },
+  handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, marginTop: spacing.sm },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -251,18 +349,13 @@ const styles = StyleSheet.create({
   backBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   toggleCard: {
     marginHorizontal: spacing.lg,
+    marginBottom: spacing.sm,
     borderRadius: radius.lg,
     paddingHorizontal: spacing.lg,
     minHeight: 52,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-  },
-  listCard: {
-    marginHorizontal: spacing.lg,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
   },
   row: {
     minHeight: 52,
@@ -271,7 +364,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.md,
   },
-  customRow: { paddingLeft: spacing.xl },
   rowBorder: { borderBottomWidth: StyleSheet.hairlineWidth },
   radio: {
     width: 24,
@@ -288,5 +380,20 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  unitChip: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+  },
+  activeChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
   },
 });

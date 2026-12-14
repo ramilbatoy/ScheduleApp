@@ -1,8 +1,11 @@
 import { usePathname } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
+import { Pressable } from 'react-native';
 
+import { useAppStore } from '@/state/appStore';
 import { AppHeader } from '@/ui/components/AppHeader';
 import { FooterTabBar } from '@/ui/components/FooterTabBar';
+import { AppText } from '@/ui/components/primitives';
 import { useTheme } from '@/ui/hooks';
 
 /** Reachable from the drawer. Kept in the tabs navigator so the bar stays, but not shown as tabs. */
@@ -15,7 +18,25 @@ const HIDDEN_TABS: { name: string; title: string }[] = [
 
 function TabsHeader() {
   const path = usePathname();
-  return <AppHeader showBack={path.includes('/folder/')} />;
+  const p = useTheme();
+  const calendarMonthLabel = useAppStore((s) => s.calendarMonthLabel);
+  const requestCalendarGoToDate = useAppStore((s) => s.requestCalendarGoToDate);
+  const onCalendar = path === '/calendar' || path.startsWith('/calendar');
+  const right =
+    onCalendar && calendarMonthLabel ? (
+      <Pressable
+        testID="header-calendar-month"
+        accessibilityRole="button"
+        accessibilityLabel="Go to date"
+        onPress={requestCalendarGoToDate}
+        style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 2, opacity: pressed ? 0.75 : 1, paddingRight: 4 }]}>
+        <AppText variant="label" numberOfLines={1} style={{ maxWidth: 160 }}>
+          {calendarMonthLabel}
+        </AppText>
+        <AppText color={p.textSecondary}>▾</AppText>
+      </Pressable>
+    ) : null;
+  return <AppHeader showBack={path.includes('/folder/')} right={right} />;
 }
 
 export default function TabLayout() {

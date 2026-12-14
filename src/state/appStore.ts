@@ -24,8 +24,14 @@ interface AppState {
   settingsBackupToken: number;
   /** NeoPlanner 2.0 event bottom sheet (occurrence id). */
   eventSheetOccurrenceId: string | null;
+  /** NeoPlanner 2.0 task quick-view sheet (occurrence id). */
+  taskSheetOccurrenceId: string | null;
   /** Month/Week day items popup civil date. */
   dayItemsPopupDate: DateKey | null;
+  /** Calendar tab: month label shown upper-right in AppHeader. */
+  calendarMonthLabel: string | null;
+  /** Bumped when header month title is pressed → Calendar opens Go To Date. */
+  calendarGoToToken: number;
   setReady(services: AppServices, settings: AppSettings): void;
   setError(message: string): void;
   setLoading(): void;
@@ -41,8 +47,12 @@ interface AppState {
   requestSettingsBackup(): void;
   openEventSheet(occurrenceId: string): void;
   closeEventSheet(): void;
+  openTaskSheet(occurrenceId: string): void;
+  closeTaskSheet(): void;
   openDayItemsPopup(date: DateKey): void;
   closeDayItemsPopup(): void;
+  setCalendarMonthLabel(label: string | null): void;
+  requestCalendarGoToDate(): void;
 }
 
 export const useAppStore = create<AppState>((set) => ({
@@ -56,7 +66,10 @@ export const useAppStore = create<AppState>((set) => ({
   dayFocusToken: 0,
   settingsBackupToken: 0,
   eventSheetOccurrenceId: null,
+  taskSheetOccurrenceId: null,
   dayItemsPopupDate: null,
+  calendarMonthLabel: null,
+  calendarGoToToken: 0,
   setReady: (services, settings) => set({ status: 'ready', services, settings, error: null }),
   setError: (message) => set({ status: 'error', error: message }),
   setLoading: () => set({ status: 'loading', error: null }),
@@ -69,10 +82,16 @@ export const useAppStore = create<AppState>((set) => ({
   requestDayFocus: () => set((s) => ({ dashMode: 'today', dayFocusToken: s.dayFocusToken + 1 })),
   requestMonthFocus: () => set({ dashMode: 'month' }),
   requestSettingsBackup: () => set((s) => ({ settingsBackupToken: s.settingsBackupToken + 1 })),
-  openEventSheet: (occurrenceId) => set({ eventSheetOccurrenceId: occurrenceId, dayItemsPopupDate: null }),
+  openEventSheet: (occurrenceId) =>
+    set({ eventSheetOccurrenceId: occurrenceId, taskSheetOccurrenceId: null, dayItemsPopupDate: null }),
   closeEventSheet: () => set({ eventSheetOccurrenceId: null }),
+  openTaskSheet: (occurrenceId) =>
+    set({ taskSheetOccurrenceId: occurrenceId, eventSheetOccurrenceId: null, dayItemsPopupDate: null }),
+  closeTaskSheet: () => set({ taskSheetOccurrenceId: null }),
   openDayItemsPopup: (date) => set({ dayItemsPopupDate: date }),
   closeDayItemsPopup: () => set({ dayItemsPopupDate: null }),
+  setCalendarMonthLabel: (calendarMonthLabel) => set({ calendarMonthLabel }),
+  requestCalendarGoToDate: () => set((s) => ({ calendarGoToToken: s.calendarGoToToken + 1 })),
 }));
 
 export function useServices(): AppServices {

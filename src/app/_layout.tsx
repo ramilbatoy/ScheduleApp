@@ -11,6 +11,7 @@ import { DayItemsPopup } from '@/ui/components/DayItemsPopup';
 import { DialogHost, ToastHost } from '@/ui/components/dialogs';
 import { EventViewSheet } from '@/ui/components/EventViewSheet';
 import { NavDrawer } from '@/ui/components/NavDrawer';
+import { TaskViewSheet } from '@/ui/components/TaskViewSheet';
 import { useTheme } from '@/ui/hooks';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -64,6 +65,7 @@ function Navigation() {
       <DialogHost />
       <ToastHost />
       <EventViewSheet />
+      <TaskViewSheet />
       <DayItemsPopup />
     </NavThemeProvider>
   );

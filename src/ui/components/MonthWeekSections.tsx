@@ -2,10 +2,13 @@ import { addDays, endOfWeek, format, getWeekOfMonth, isSameMonth, startOfWeek } 
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { formatDateKey, fromDateKey, toDateKey } from '@/domain/dates';
+import { formatDateKey, formatTime, fromDateKey, toDateKey } from '@/domain/dates';
 import type { Agenda, DateKey } from '@/domain/models';
+import { displayTitle } from '@/domain/services/agendaService';
 import { agendaAppearsCompleted } from '@/domain/services/subtaskService';
-import { DayAgendaSections } from '@/ui/components/DayAgendaSections';
+import { useAppStore } from '@/state/appStore';
+import { splitDayAgendaSections } from '@/ui/components/DayAgendaSections';
+import { AgendaRow } from '@/ui/components/AgendaRow';
 import { AppText, Badge, Icon } from '@/ui/components/primitives';
 import { useTheme } from '@/ui/hooks';
 import { radius, spacing } from '@/ui/theme';
@@ -74,9 +77,44 @@ function weekSummary(items: Agenda[]): { done: number; total: number; events: nu
   return { done, total: events + tasks, events, tasks };
 }
 
+/** monthview.jpeg event card: lavender block with date/time then calendar + title. */
+function MonthEventCard({ a, testID }: { a: Agenda; testID?: string }) {
+  const p = useTheme();
+  const when = [
+    formatDateKey(a.occurrence.date, 'EEE, MMM d'),
+    a.task.allDay ? 'All day' : a.occurrence.startTime ? formatTime(a.occurrence.startTime) : null,
+  ]
+    .filter(Boolean)
+    .join(' • ');
+  const meta = [a.task.location, a.category?.name].filter(Boolean).join(' • ');
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={displayTitle(a)}
+      onPress={() => useAppStore.getState().openEventSheet(a.occurrence.id)}
+      style={[styles.eventCard, { backgroundColor: p.primarySoft, borderColor: `${p.primary}33` }]}>
+      <AppText variant="caption" color={p.primary} style={{ fontWeight: '600' }}>
+        {when}
+      </AppText>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xs }}>
+        <Icon name="calendar-outline" size={14} color={p.primary} />
+        <AppText style={{ flex: 1, fontWeight: '600' }} numberOfLines={2}>
+          {displayTitle(a)}
+          {meta ? (
+            <AppText muted style={{ fontWeight: '400' }}>
+              {` (${meta})`}
+            </AppText>
+          ) : null}
+        </AppText>
+      </View>
+    </Pressable>
+  );
+}
+
 /**
- * Month tab listing (monthview.jpeg): collapsible week sections with Events/Tasks,
- * This Week badge, and progress pills. Event/task taps reuse DayAgendaSections behavior.
+ * Month tab listing (monthview.jpeg): collapsible week sections.
+ * Events use lavender cards; tasks use priority-bar AgendaRows.
  */
 export function MonthWeekSections({
   month,
@@ -99,6 +137,7 @@ export function MonthWeekSections({
       {weeks.map((w) => {
         const open = openKey === w.key;
         const summary = weekSummary(w.items);
+        const { events, tasks } = splitDayAgendaSections(w.items.filter((a) => !agendaAppearsCompleted(a) && a.occurrence.status !== 'completed'));
         return (
           <View
             key={w.key}
@@ -129,8 +168,35 @@ export function MonthWeekSections({
             </Pressable>
             {open ? (
               w.items.length ? (
-                <View style={{ paddingHorizontal: spacing.sm, paddingBottom: spacing.sm }}>
-                  <DayAgendaSections items={w.items} layout="list" showDate={() => true} testID={`${testID}-${w.key}-sections`} />
+                <View style={{ paddingHorizontal: spacing.sm, paddingBottom: spacing.sm, gap: spacing.md }}>
+                  {events.length ? (
+                    <View style={{ gap: spacing.sm }} testID={`${testID}-${w.key}-events`}>
+                      <AppText variant="caption" muted>
+                        Events ({events.length})
+                      </AppText>
+                      {events.map((a, i) => (
+                        <MonthEventCard key={a.occurrence.id} a={a} testID={`${testID}-${w.key}-event-${i}`} />
+                      ))}
+                    </View>
+                  ) : null}
+                  {tasks.length ? (
+                    <View style={{ gap: spacing.sm }} testID={`${testID}-${w.key}-tasks`}>
+                      <AppText variant="caption" muted>
+                        Tasks ({tasks.length})
+                      </AppText>
+                      {tasks.map((a, i) => (
+                        <AgendaRow
+                          key={a.occurrence.id}
+                          a={a}
+                          showDate
+                          testID={`${testID}-${w.key}-task-${i}`}
+                        />
+                      ))}
+                    </View>
+                  ) : null}
+                  {!events.length && !tasks.length ? (
+                    <AppText muted>Nothing pending in this week.</AppText>
+                  ) : null}
                 </View>
               ) : (
                 <AppText muted style={{ paddingHorizontal: spacing.md, paddingBottom: spacing.md }}>
@@ -160,5 +226,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingBottom: spacing.sm,
     minHeight: 44,
+  },
+  eventCard: {
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: spacing.md,
+    gap: 4,
   },
 });

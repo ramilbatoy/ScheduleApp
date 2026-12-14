@@ -41,7 +41,7 @@ Use this skill for **any** work on `ramilbatoy/ScheduleApp` (display name NeoPla
 | Layer | Choice |
 | --- | --- |
 | App | Expo SDK 58 + TypeScript strict; package `com.dayplanner.app`; launcher and header display name **NeoPlanner** (was NeoOrganizer; was DayPlanner in 1.0.0) |
-| Nav | Expo Router; tabs **Day** (route `index` / nav id `today`) / **Calendar** (`/calendar` full-month grid) / Tasks / Events (`/events`); Day tab Month segment is week accordion only; Statistics and Settings via drawer; Folders via drawer → `/projects` (hidden tab, `tabBarButton: () => null`) |
+| Nav | Expo Router; tabs **Day** (route `index` / nav id `today`) / **Calendar** (`/calendar` full-month grid + selected-day list; month title in AppHeader) / Tasks / Events (`/events`); Day tab Month segment is week accordion only; Statistics and Settings via drawer; Folders via drawer → `/projects` (hidden tab, `tabBarButton: () => null`) |
 | State | Zustand (UI only) |
 | Android DB | expo-sqlite |
 | Web DB | MemoryDatabase + IndexedDB persistence (`idb`/atomic commit) behind same interface |
@@ -96,7 +96,7 @@ Use this skill for **any** work on `ramilbatoy/ScheduleApp` (display name NeoPla
 
 ## Accomplishments (keep current)
 
-**Last skill refresh:** 2026-12-10 Asia/Manila — NeoPlanner **2.0** on `cursor/neoplanner-2.0-ui-8c6a` / PR #50: new item priority defaults **Low**; subtask expand via `subtask-progress-pill` only; Day Month = week accordion (no grid); create Task/Event overlay sheets; footer **Calendar** = separate `/calendar` module. **272** tests / typecheck green. No APK. Always read this skill before any future ScheduleApp prompt.  
+**Last skill refresh:** 2026-12-14 Asia/Manila — NeoPlanner **2.0** visual QA on `cursor/neoplanner-2.0-ui-8c6a` / PR #50: completed greys; Task/Event quick views + 3-dot menus (delete chrome, share mailto, move folder); Month event vs task cards; Calendar tap→day list + header month title; Repeat/Reminder sheets. **272** tests / typecheck green. No APK. Always read this skill before any future ScheduleApp prompt.  
 Update this section whenever a phase finishes, a PR merges, or acceptance status changes. Date entries in Asia/Manila.
 
 ### Done
