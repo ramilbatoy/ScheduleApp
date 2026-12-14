@@ -96,7 +96,7 @@ Use this skill for **any** work on `ramilbatoy/ScheduleApp` (display name NeoPla
 
 ## Accomplishments (keep current)
 
-**Last skill refresh:** 2026-12-14 Asia/Manila — NeoPlanner **2.0** visual QA on `cursor/neoplanner-2.0-ui-8c6a` / PR #50: completed greys; Task/Event quick views + 3-dot menus (delete chrome, share mailto, move folder); Month event vs task cards; Calendar tap→day list + header month title; Repeat/Reminder sheets. **272** tests / typecheck green. No APK. Always read this skill before any future ScheduleApp prompt.  
+**Last skill refresh:** 2026-12-14 Asia/Manila — NeoPlanner **2.0** mockup close-out on `cursor/neoplanner-2.0-ui-8c6a` / PR #50: Day `EventDayCard`; Custom Recurrence sheet; Reminder Push/Alarm chrome; 3-dot menus in dedicated modals (browser-verified Duplicate/Complete/Delete); Calendar header month title. **272** tests / typecheck green. No APK. Always read this skill before any future ScheduleApp prompt.  
 Update this section whenever a phase finishes, a PR merges, or acceptance status changes. Date entries in Asia/Manila.
 
 ### Done

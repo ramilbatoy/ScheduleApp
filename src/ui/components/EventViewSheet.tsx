@@ -139,29 +139,12 @@ export function EventViewSheet() {
             <IconButton testID="event-sheet-close" icon="close" label="Close" onPress={close} />
             <View style={{ flex: 1 }} />
             <IconButton testID="event-sheet-edit" icon="create-outline" label="Edit" onPress={onEdit} />
-            <View>
-              <IconButton
-                testID="event-sheet-more"
-                icon="ellipsis-vertical"
-                label="More"
-                onPress={() => setMenuOpen((v) => !v)}
-              />
-              {menuOpen ? (
-                <View style={[styles.menu, { backgroundColor: p.surface, borderColor: p.border }]} testID="event-sheet-menu">
-                  <MenuRow label="Duplicate" icon="copy-outline" onPress={onDuplicate} />
-                  <MenuRow label="Share" icon="share-outline" onPress={onShare} />
-                  <MenuRow
-                    label="Delete"
-                    icon="trash-outline"
-                    danger
-                    onPress={() => {
-                      setMenuOpen(false);
-                      setDeleteOpen(true);
-                    }}
-                  />
-                </View>
-              ) : null}
-            </View>
+            <IconButton
+              testID="event-sheet-more"
+              icon="ellipsis-vertical"
+              label="More"
+              onPress={() => setMenuOpen(true)}
+            />
           </View>
 
           {detail.error ? (
@@ -244,6 +227,25 @@ export function EventViewSheet() {
         </View>
       </View>
     </Modal>
+    {/* Separate modal so menu is not clipped and rows stay clickable on web. */}
+    <Modal transparent visible={menuOpen} animationType="fade" onRequestClose={() => setMenuOpen(false)}>
+      <View style={styles.menuBackdrop}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={() => setMenuOpen(false)} accessibilityRole="button" accessibilityLabel="Dismiss menu" />
+        <View style={[styles.menu, { backgroundColor: p.surface, borderColor: p.border }]} testID="event-sheet-menu">
+          <MenuRow label="Duplicate" icon="copy-outline" onPress={onDuplicate} />
+          <MenuRow label="Share" icon="share-outline" onPress={onShare} />
+          <MenuRow
+            label="Delete"
+            icon="trash-outline"
+            danger
+            onPress={() => {
+              setMenuOpen(false);
+              setDeleteOpen(true);
+            }}
+          />
+        </View>
+      </View>
+    </Modal>
     <DeleteConfirmDialog
       visible={deleteOpen && !!d}
       title="Delete Event?"
@@ -291,16 +293,17 @@ const styles = StyleSheet.create({
   },
   handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, marginTop: spacing.sm },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.sm, minHeight: 48 },
+  menuBackdrop: { flex: 1, paddingTop: 72, paddingRight: spacing.lg, alignItems: 'flex-end' },
   menu: {
-    position: 'absolute',
-    right: 0,
-    top: 44,
-    minWidth: 160,
+    minWidth: 180,
     borderRadius: radius.md,
     borderWidth: StyleSheet.hairlineWidth,
     paddingVertical: spacing.xs,
-    zIndex: 20,
     elevation: 8,
+    shadowColor: '#000',
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
   },
   menuRow: {
     flexDirection: 'row',
@@ -308,5 +311,6 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
+    minHeight: 44,
   },
 });

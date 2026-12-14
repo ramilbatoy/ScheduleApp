@@ -2,7 +2,7 @@ import { router, Stack } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { combineDateTime, deadlineHasClockTime, formatDateKey, formatTime, toDateKey, todayKey } from '@/domain/dates';
+import { combineDateTime, deadlineHasClockTime, formatDateKey, formatTime, nowTimeOfDay, toDateKey, todayKey } from '@/domain/dates';
 import { isNamedPriority, type DateKey, type ItemKind, type SubtaskNode, type TimeOfDay } from '@/domain/models';
 import { describeOffset, describeOffsets, startReminderOffsets } from '@/domain/services/reminderService';
 import { normalizeStartReminders, type EditScope, type ItemInput } from '@/domain/services/taskService';
@@ -84,7 +84,8 @@ function ItemFormReady({
           priorityExplicit: params.folderId ? false : true,
           date: params.date ?? today,
           allDay: false,
-          startTime: null,
+          // Events default to a start time so Create works without an extra Time tap (event-new.jpeg).
+          startTime: kind === 'event' ? nowTimeOfDay(s.clock) : null,
           endTime: null,
           endDate: null,
           deadlineAt: null,

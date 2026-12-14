@@ -61,6 +61,8 @@ export function ReminderAlertModal({
   const [customOpen, setCustomOpen] = useState(false);
   const [customAmount, setCustomAmount] = useState('45');
   const [customUnit, setCustomUnit] = useState(1);
+  /** UI-only chrome (reminder-custom.jpeg); OS scheduling still uses Settings alarmClock. */
+  const [notifyType, setNotifyType] = useState<'push' | 'alarm'>('push');
 
   const primary = kind === 'deadline' ? PRIMARY_DEADLINE : PRIMARY_START;
   const primaryRows = useMemo(() => primary.filter((m) => offsets.includes(m) || PRIMARY_START.includes(m)), [offsets, primary]);
@@ -192,6 +194,45 @@ export function ReminderAlertModal({
                     ))}
                   </View>
                 </View>
+              </View>
+              <View style={{ gap: spacing.sm }}>
+                <AppText variant="label">Notification type</AppText>
+                <Pressable
+                  testID={`${testID}-type-push`}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: notifyType === 'push' }}
+                  onPress={() => setNotifyType('push')}
+                  style={[
+                    styles.typeCard,
+                    {
+                      borderColor: notifyType === 'push' ? p.primary : p.border,
+                      backgroundColor: notifyType === 'push' ? p.primarySoft : p.surface,
+                    },
+                  ]}>
+                  <View style={[styles.radio, { borderColor: notifyType === 'push' ? p.primary : p.border }]}>
+                    {notifyType === 'push' ? <View style={[styles.radioDot, { backgroundColor: p.primary }]} /> : null}
+                  </View>
+                  <Icon name="notifications-outline" size={20} color={p.primary} />
+                  <AppText style={{ flex: 1 }}>Push notification</AppText>
+                </Pressable>
+                <Pressable
+                  testID={`${testID}-type-alarm`}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: notifyType === 'alarm' }}
+                  onPress={() => setNotifyType('alarm')}
+                  style={[
+                    styles.typeCard,
+                    {
+                      borderColor: notifyType === 'alarm' ? p.primary : p.border,
+                      backgroundColor: notifyType === 'alarm' ? p.primarySoft : p.surface,
+                    },
+                  ]}>
+                  <View style={[styles.radio, { borderColor: notifyType === 'alarm' ? p.primary : p.border }]}>
+                    {notifyType === 'alarm' ? <View style={[styles.radioDot, { backgroundColor: p.primary }]} /> : null}
+                  </View>
+                  <Icon name="alarm-outline" size={20} color={p.textSecondary} />
+                  <AppText style={{ flex: 1 }}>Alarm alert (sound & vibration)</AppText>
+                </Pressable>
               </View>
               {multi && selected.length ? (
                 <View style={{ gap: spacing.sm }}>
@@ -387,6 +428,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
   },
+  typeCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.lg,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+    minHeight: 56,
+  },
+  radioDot: { width: 10, height: 10, borderRadius: 5 },
   activeChip: {
     flexDirection: 'row',
     alignItems: 'center',

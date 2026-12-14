@@ -23,6 +23,15 @@ import { spacing } from '@/ui/theme';
  * Month title lives upper-right in AppHeader (inline with NeoPlanner).
  */
 export default function CalendarScreen() {
+  // Set header month label as soon as the route mounts (before ReadyScreen gate).
+  const setCalendarMonthLabel = useAppStore((s) => s.setCalendarMonthLabel);
+  const services = useAppStore((s) => s.services);
+  useEffect(() => {
+    const key = services ? todayKey(services.clock) : null;
+    if (key) setCalendarMonthLabel(format(fromDateKey(key), 'MMMM yyyy'));
+    return () => setCalendarMonthLabel(null);
+  }, [services, setCalendarMonthLabel]);
+
   return (
     <ReadyScreen testID="calendar-boot">
       <CalendarScreenReady />

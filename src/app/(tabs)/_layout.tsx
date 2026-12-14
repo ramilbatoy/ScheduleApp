@@ -17,13 +17,15 @@ const HIDDEN_TABS: { name: string; title: string }[] = [
 ];
 
 function TabsHeader() {
-  const path = usePathname();
+  const pathname = usePathname();
   const p = useTheme();
   const calendarMonthLabel = useAppStore((s) => s.calendarMonthLabel);
   const requestCalendarGoToDate = useAppStore((s) => s.requestCalendarGoToDate);
-  const onCalendar = path === '/calendar' || path.startsWith('/calendar');
+  // Match FooterTabBar path normalization (strip group segments).
+  const path = (pathname.split('?')[0].replace(/\/+$/, '') || '/').replace('/(tabs)', '') || '/';
+  const onCalendar = path === '/calendar' || path.startsWith('/calendar/');
   const right =
-    onCalendar && calendarMonthLabel ? (
+    onCalendar ? (
       <Pressable
         testID="header-calendar-month"
         accessibilityRole="button"
@@ -31,7 +33,7 @@ function TabsHeader() {
         onPress={requestCalendarGoToDate}
         style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 2, opacity: pressed ? 0.75 : 1, paddingRight: 4 }]}>
         <AppText variant="label" numberOfLines={1} style={{ maxWidth: 160 }}>
-          {calendarMonthLabel}
+          {calendarMonthLabel ?? 'Go to date'}
         </AppText>
         <AppText color={p.textSecondary}>▾</AppText>
       </Pressable>

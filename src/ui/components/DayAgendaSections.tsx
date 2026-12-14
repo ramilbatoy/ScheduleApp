@@ -5,6 +5,7 @@ import type { Agenda } from '@/domain/models';
 import { compareAgenda, sortAgendaItems } from '@/domain/services/agendaService';
 import { agendaAppearsCompleted } from '@/domain/services/subtaskService';
 import { AgendaRow } from '@/ui/components/AgendaRow';
+import { EventDayCard } from '@/ui/components/EventDayCard';
 import { type ListLayout } from '@/ui/components/ViewLayoutToggle';
 import { AppText, Icon } from '@/ui/components/primitives';
 import { useFolderGridColumns } from '@/ui/hooks/useFolderGridColumns';
@@ -79,12 +80,15 @@ function AgendaGridList({
   layout,
   showDate,
   completedTone,
+  eventCards,
 }: {
   items: Agenda[];
   testPrefix: string;
   layout: ListLayout;
   showDate?: (a: Agenda) => boolean;
   completedTone?: boolean;
+  /** Day Events section: lavender time-block cards (day-ui.jpeg). */
+  eventCards?: boolean;
 }) {
   const { columns, onGridLayout, compact, showGrid } = useFolderGridColumns(layout);
   return (
@@ -94,13 +98,17 @@ function AgendaGridList({
       testID={showGrid ? `${testPrefix}-grid` : undefined}>
       {items.map((a, i) => (
         <View key={a.occurrence.id} style={showGrid ? folderGridCellStyle(columns) : { minWidth: 0 }}>
-          <AgendaRow
-            a={a}
-            compact={compact}
-            showDate={showDate?.(a)}
-            completedTone={completedTone}
-            testID={`${testPrefix}-${i}`}
-          />
+          {eventCards && a.task.kind === 'event' && !completedTone ? (
+            <EventDayCard a={a} testID={`${testPrefix}-${i}`} />
+          ) : (
+            <AgendaRow
+              a={a}
+              compact={compact}
+              showDate={showDate?.(a)}
+              completedTone={completedTone}
+              testID={`${testPrefix}-${i}`}
+            />
+          )}
         </View>
       ))}
     </View>
@@ -127,7 +135,7 @@ export function DayAgendaSections({
   return (
     <View style={{ gap: spacing.md }} testID={testID}>
       <CollapsibleSection title="Events" count={events.length} defaultOpen testID={`${testID}-events`}>
-        <AgendaGridList items={events} testPrefix={`${testID}-event`} layout={layout} showDate={showDate} />
+        <AgendaGridList items={events} testPrefix={`${testID}-event`} layout={layout} showDate={showDate} eventCards />
       </CollapsibleSection>
       <CollapsibleSection title="Tasks" count={tasks.length} defaultOpen testID={`${testID}-tasks`}>
         <AgendaGridList items={tasks} testPrefix={`${testID}-task`} layout={layout} showDate={showDate} />
