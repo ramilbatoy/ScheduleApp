@@ -1,9 +1,10 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
-import type { NotificationPort, PermissionState } from '../domain/ports';
+import type { NotificationPort, PermissionState, ReminderDeliveryMode } from '../domain/ports';
 
-const CHANNEL_ID = 'reminders';
+const CHANNEL_PUSH = 'reminders';
+const CHANNEL_ALARM = 'reminders_alarm';
 
 function toState(p: { granted: boolean; canAskAgain?: boolean; status?: string }): PermissionState {
   if (p.granted) return 'granted';
@@ -11,18 +12,31 @@ function toState(p: { granted: boolean; canAskAgain?: boolean; status?: string }
   return 'denied';
 }
 
-let channelReady: Promise<void> | null = null;
+let channelsReady: Promise<void> | null = null;
 
-function ensureChannel(): Promise<void> {
+function ensureChannels(): Promise<void> {
   if (Platform.OS !== 'android') return Promise.resolve();
-  channelReady ??= Notifications.setNotificationChannelAsync(CHANNEL_ID, {
-    name: 'Reminders',
-    description: 'Task, event and deadline reminders',
-    importance: Notifications.AndroidImportance.HIGH,
-    vibrationPattern: [0, 250, 250, 250],
-    lightColor: '#4F46E5',
-  }).then(() => undefined);
-  return channelReady;
+  channelsReady ??= Promise.all([
+    Notifications.setNotificationChannelAsync(CHANNEL_PUSH, {
+      name: 'Reminders',
+      description: 'Normal push reminders for tasks and events',
+      importance: Notifications.AndroidImportance.HIGH,
+      vibrationPattern: [0, 250, 250, 250],
+      lightColor: '#4F46E5',
+      sound: 'default',
+    }),
+    Notifications.setNotificationChannelAsync(CHANNEL_ALARM, {
+      name: 'Alarms',
+      description: 'High-priority alarm reminders with sound and vibration',
+      importance: Notifications.AndroidImportance.MAX,
+      vibrationPattern: [0, 500, 250, 500, 250, 500],
+      lightColor: '#DC2626',
+      sound: 'default',
+      enableVibrate: true,
+      bypassDnd: false,
+    }),
+  ]).then(() => undefined);
+  return channelsReady;
 }
 
 Notifications.setNotificationHandler({
@@ -45,7 +59,11 @@ export function subscribeToNotificationTaps(cb: (occurrenceId: string) => void):
   return () => sub.remove();
 }
 
-/** Android local notifications via AlarmManager; delivery timing depends on exact-alarm permission. */
+/**
+ * Android: Push → normal HIGH channel + best-effort delivery.
+ * Alarm → MAX channel (sound/vibration) + exact/alarmClock when SCHEDULE_EXACT_ALARM is granted.
+ * iOS: no channels; both play sound. Exact alarm APIs are unsupported.
+ */
 export function createNotificationPort(): NotificationPort {
   return {
     platform: Platform.OS === 'ios' ? 'ios' : 'android',
@@ -53,7 +71,7 @@ export function createNotificationPort(): NotificationPort {
       return toState(await Notifications.getPermissionsAsync());
     },
     async requestPermission() {
-      await ensureChannel();
+      await ensureChannels();
       return toState(await Notifications.requestPermissionsAsync());
     },
     async exactAlarmPermission() {
@@ -73,9 +91,11 @@ export function createNotificationPort(): NotificationPort {
       }
     },
     async schedule(n) {
-      await ensureChannel();
+      await ensureChannels();
+      const mode: ReminderDeliveryMode = n.deliveryMode === 'alarm' ? 'alarm' : 'push';
+      const channelId = mode === 'alarm' ? CHANNEL_ALARM : CHANNEL_PUSH;
       let delivery: Notifications.NotificationDelivery = 'bestEffort';
-      if (Platform.OS === 'android') {
+      if (Platform.OS === 'android' && mode === 'alarm') {
         try {
           const exact = await Notifications.getExactAlarmPermissionsAsync();
           if (exact.granted) delivery = 'alarmClock';
@@ -84,11 +104,17 @@ export function createNotificationPort(): NotificationPort {
         }
       }
       return Notifications.scheduleNotificationAsync({
-        content: { title: n.title, body: n.body, data: n.data, sound: true },
+        content: {
+          title: n.title,
+          body: n.body,
+          data: { ...n.data, deliveryMode: mode },
+          sound: true,
+          ...(mode === 'alarm' ? { priority: Notifications.AndroidNotificationPriority.MAX } : {}),
+        },
         trigger: {
           type: Notifications.SchedulableTriggerInputTypes.DATE,
           date: n.at,
-          channelId: CHANNEL_ID,
+          channelId,
           delivery,
         },
       });

@@ -1,4 +1,4 @@
-import { Modal, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { DateKey, ItemKind } from '@/domain/models';
@@ -8,8 +8,8 @@ import { useTheme } from '../hooks';
 import { radius, spacing } from '../theme';
 
 /**
- * Overlay create sheet (day-create-ui.jpeg / day-eventadd.jpeg).
- * Stays on the calling Day/Week/Month/Calendar page after save/cancel.
+ * Quick-add popup (day-create-ui.jpeg / day-eventadd.jpeg / event-new.jpeg).
+ * Bottom sheet over the calling page — not a full-screen route.
  */
 export function CreateItemModal({
   visible,
@@ -30,14 +30,15 @@ export function CreateItemModal({
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose} testID="create-item-modal">
       <View style={[styles.backdrop, { backgroundColor: p.overlay }]}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Dismiss" />
         <View
           style={[
             styles.sheet,
             {
-              backgroundColor: p.background,
+              backgroundColor: p.surface,
               paddingBottom: Math.max(insets.bottom, spacing.md),
               borderColor: p.border,
-              maxHeight: '92%',
+              maxHeight: kind === 'task' ? '88%' : '92%',
             },
           ]}>
           <View style={[styles.handle, { backgroundColor: p.border }]} />
@@ -60,7 +61,7 @@ const styles = StyleSheet.create({
     borderTopRightRadius: radius.xl,
     borderTopWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
-    flexGrow: 1,
+    width: '100%',
   },
   handle: {
     alignSelf: 'center',

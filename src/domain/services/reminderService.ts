@@ -2,7 +2,7 @@ import type { Database } from '../../db/types';
 import { addDaysKey, combineDateTime, formatTime, nowIso, todayKey, type Clock } from '../dates';
 import { newId } from '../ids';
 import type { Reminder, ReminderKind, Task } from '../models';
-import type { NotificationPort, PermissionState } from '../ports';
+import type { NotificationPort, PermissionState, ReminderDeliveryMode } from '../ports';
 import { createRepos, type Repos } from '../repos/repositories';
 
 /** Start-time reminders are scheduled this far ahead and refreshed on every app open. */
@@ -11,6 +11,8 @@ export const REMINDER_HORIZON_DAYS = 14;
 export const MAX_SCHEDULED = 200;
 /** All-day items with a start reminder are anchored to this local time. */
 export const ALL_DAY_REMINDER_TIME = '09:00';
+/** JSON key in `task.reminderModes` for the deadline reminder delivery mode. */
+export const DEADLINE_MODE_KEY = 'deadline';
 
 interface Desired {
   taskId: string;
@@ -20,6 +22,22 @@ interface Desired {
   at: Date;
   title: string;
   body: string;
+  deliveryMode: ReminderDeliveryMode;
+}
+
+/** Resolve push vs alarm for a start offset (defaults to push). */
+export function reminderModeForOffset(
+  modes: Record<string, ReminderDeliveryMode> | null | undefined,
+  offsetMinutes: number,
+): ReminderDeliveryMode {
+  const m = modes?.[String(offsetMinutes)];
+  return m === 'alarm' ? 'alarm' : 'push';
+}
+
+export function deadlineReminderMode(
+  modes: Record<string, ReminderDeliveryMode> | null | undefined,
+): ReminderDeliveryMode {
+  return modes?.[DEADLINE_MODE_KEY] === 'alarm' ? 'alarm' : 'push';
 }
 
 const keyOf = (r: { occurrenceId: string | null; kind: string; triggerAt: string }) => `${r.occurrenceId ?? '-'}|${r.kind}|${r.triggerAt}`;
@@ -100,6 +118,7 @@ export class ReminderService {
             at,
             title: o.titleOverride ?? task.title,
             body: o.startTime ? `${task.kind === 'event' ? 'Starts' : 'Scheduled'} at ${formatTime(o.startTime)}` : 'Scheduled for today',
+            deliveryMode: reminderModeForOffset(task.reminderModes, offsetMinutes),
           });
         }
       }
@@ -116,6 +135,7 @@ export class ReminderService {
           at,
           title: `Deadline: ${task.title}`,
           body: `Due ${deadline.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`,
+          deliveryMode: deadlineReminderMode(task.reminderModes),
         });
       }
     }
@@ -160,7 +180,13 @@ export class ReminderService {
       if (!canSchedule) notificationId = null;
       else if (!notificationId) {
         notificationId = await this.port
-          .schedule({ at: d.at, title: d.title, body: d.body, data: { taskId: d.taskId, occurrenceId: d.occurrenceId ?? '' } })
+          .schedule({
+            at: d.at,
+            title: d.title,
+            body: d.body,
+            data: { taskId: d.taskId, occurrenceId: d.occurrenceId ?? '', deliveryMode: d.deliveryMode },
+            deliveryMode: d.deliveryMode,
+          })
           .catch(() => null);
       }
       if (notificationId) scheduled++;

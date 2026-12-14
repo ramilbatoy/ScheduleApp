@@ -225,6 +225,14 @@ export const SQLITE_MIGRATIONS: SqlMigration[] = [
       `ALTER TABLE task_occurrences ADD COLUMN end_date TEXT`,
     ],
   },
+  {
+    version: 9,
+    name: '009_reminder_modes',
+    statements: [
+      // Additive only — per-offset push vs alarm delivery mode (JSON map of minutes → mode).
+      `ALTER TABLE tasks ADD COLUMN reminder_modes TEXT`,
+    ],
+  },
 ];
 
 export const LATEST_SCHEMA_VERSION = SQLITE_MIGRATIONS[SQLITE_MIGRATIONS.length - 1].version;

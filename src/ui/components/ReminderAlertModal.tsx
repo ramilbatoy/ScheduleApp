@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { describeOffset } from '@/domain/services/reminderService';
+import { DEADLINE_MODE_KEY, describeOffset } from '@/domain/services/reminderService';
+import type { ReminderDeliveryMode } from '@/domain/ports';
 import { useTheme } from '@/ui/hooks';
 import { radius, spacing } from '@/ui/theme';
 
@@ -32,6 +33,9 @@ type Props = {
   defaultOnOffset?: number;
   onChange: (v: number | null) => void;
   onChangeValues?: (v: number[]) => void;
+  /** Per-offset (or deadline) delivery mode; persisted on the task. */
+  modes?: Record<string, ReminderDeliveryMode> | null;
+  onChangeModes?: (modes: Record<string, ReminderDeliveryMode> | null) => void;
   onClose: () => void;
   testID?: string;
 };
@@ -51,6 +55,8 @@ export function ReminderAlertModal({
   defaultOnOffset = 10,
   onChange,
   onChangeValues,
+  modes,
+  onChangeModes,
   onClose,
   testID = 'reminder-alert',
 }: Props) {
@@ -61,8 +67,11 @@ export function ReminderAlertModal({
   const [customOpen, setCustomOpen] = useState(false);
   const [customAmount, setCustomAmount] = useState('45');
   const [customUnit, setCustomUnit] = useState(1);
-  /** UI-only chrome (reminder-custom.jpeg); OS scheduling still uses Settings alarmClock. */
-  const [notifyType, setNotifyType] = useState<'push' | 'alarm'>('push');
+  const [notifyType, setNotifyType] = useState<ReminderDeliveryMode>('push');
+
+  function modeKey(minutes: number): string {
+    return kind === 'deadline' ? DEADLINE_MODE_KEY : String(minutes);
+  }
 
   const primary = kind === 'deadline' ? PRIMARY_DEADLINE : PRIMARY_START;
   const primaryRows = useMemo(() => primary.filter((m) => offsets.includes(m) || PRIMARY_START.includes(m)), [offsets, primary]);
@@ -74,8 +83,26 @@ export function ReminderAlertModal({
     [offsets, primary, selected],
   );
 
-  function commit(next: number[]) {
+  function commit(next: number[], applyMode?: { minutes: number; mode: ReminderDeliveryMode }) {
     const uniq = [...new Set(next)].sort((a, b) => a - b);
+    if (onChangeModes) {
+      const nextModes: Record<string, ReminderDeliveryMode> = { ...(modes ?? {}) };
+      if (applyMode) nextModes[modeKey(applyMode.minutes)] = applyMode.mode;
+      if (kind === 'deadline') {
+        if (!uniq.length) delete nextModes[DEADLINE_MODE_KEY];
+        else if (applyMode) nextModes[DEADLINE_MODE_KEY] = applyMode.mode;
+        else if (!nextModes[DEADLINE_MODE_KEY]) nextModes[DEADLINE_MODE_KEY] = notifyType;
+      } else {
+        const keep = new Set(uniq.map(String));
+        for (const k of Object.keys(nextModes)) {
+          if (k !== DEADLINE_MODE_KEY && !keep.has(k)) delete nextModes[k];
+        }
+        for (const m of uniq) {
+          if (!nextModes[String(m)]) nextModes[String(m)] = notifyType;
+        }
+      }
+      onChangeModes(Object.keys(nextModes).length ? nextModes : null);
+    }
     if (multi && onChangeValues) {
       onChangeValues(uniq);
       onChange(uniq.length ? uniq[0] : null);
@@ -118,8 +145,8 @@ export function ReminderAlertModal({
   function saveCustom() {
     const n = Math.max(1, Number(customAmount.replace(/\D/g, '')) || 1);
     const minutes = n * customUnit;
-    if (multi) commit([...selected.filter((m) => m !== minutes), minutes]);
-    else commit([minutes]);
+    const next = multi ? [...selected.filter((m) => m !== minutes), minutes] : [minutes];
+    commit(next, { minutes, mode: notifyType });
     setCustomOpen(false);
   }
 

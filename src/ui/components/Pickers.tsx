@@ -450,8 +450,21 @@ export function OptionsModal<T extends string | number | null>({
               }
             }}
             style={[styles.option, { flexDirection: 'row', gap: spacing.md }, o.value === selected && { backgroundColor: p.primarySoft }]}>
-            {o.color ? <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: o.color }} /> : null}
-            <AppText color={o.value === selected ? p.primary : p.text}>{o.label}</AppText>
+            {o.color ? (
+              <View
+                style={{
+                  width: 18,
+                  height: 18,
+                  borderRadius: 9,
+                  backgroundColor: o.color,
+                  borderWidth: StyleSheet.hairlineWidth,
+                  borderColor: p.border,
+                }}
+              />
+            ) : null}
+            <AppText color={o.value === selected ? p.primary : p.text} style={{ flex: 1 }}>
+              {o.label}
+            </AppText>
           </Pressable>
         ))}
       </ScrollView>

@@ -55,6 +55,7 @@ export function item(overrides: Partial<ItemInput> = {}): ItemInput {
     reminderOffsetMinutes: null,
     deadlineReminderOffsetMinutes: null,
     reminderOffsets: null,
+    reminderModes: null,
     location: null,
     attendees: null,
     recurrence: null,

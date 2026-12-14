@@ -1,9 +1,10 @@
 import { router, Stack } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { combineDateTime, deadlineHasClockTime, formatDateKey, formatTime, nowTimeOfDay, toDateKey, todayKey } from '@/domain/dates';
 import { isNamedPriority, type DateKey, type ItemKind, type SubtaskNode, type TimeOfDay } from '@/domain/models';
+import { CATEGORY_PALETTE } from '@/domain/services/categoryService';
 import { describeOffset, describeOffsets, startReminderOffsets } from '@/domain/services/reminderService';
 import { normalizeStartReminders, type EditScope, type ItemInput } from '@/domain/services/taskService';
 import { useAppStore, useServices, useSettings } from '@/state/appStore';
@@ -14,7 +15,7 @@ import { FolderSelectDropdown } from '../components/FolderSelectDropdown';
 import { DatePickerModal, OptionsModal, TimePickerModal } from '../components/Pickers';
 import { PrioritySelectDropdown } from '../components/PrioritySelectDropdown';
 import { ReminderAlertModal } from '../components/ReminderAlertModal';
-import { AppText, Button, Card, Chip, ErrorState, Field, Input, LoadingState, Segmented, SelectButton, SwitchRow } from '../components/primitives';
+import { AppText, Button, Card, Chip, ErrorState, Field, Icon, Input, LoadingState, Segmented, SelectButton, SwitchRow } from '../components/primitives';
 import { ReadyScreen } from '../components/ReadyScreen';
 import { RecurrenceEditor } from '../components/RecurrenceEditor';
 import { SubtaskEditor } from '../components/SubtaskList';
@@ -95,6 +96,7 @@ function ItemFormReady({
             kind === 'event' && settings.defaultReminderOffsetMinutes !== null
               ? [settings.defaultReminderOffsetMinutes]
               : null,
+          reminderModes: null,
           location: null,
           attendees: null,
           recurrence: null,
@@ -234,6 +236,10 @@ function Form({
             allDay: false,
             reminderOffsetMinutes: null,
             reminderOffsets: null,
+            // Keep deadline reminder modes; drop start-offset modes for tasks.
+            reminderModes: v.reminderModes
+              ? Object.fromEntries(Object.entries(v.reminderModes).filter(([k]) => k === 'deadline'))
+              : null,
           };
       if (editing && occurrenceId) {
         const updated = await services.tasks.update(occurrenceId, payload, scope);
@@ -399,7 +405,7 @@ function Form({
                   return offs.length ? describeOffsets(offs) : null;
                 })()}
                 onPress={() => setPicker('reminder')}
-                onClear={() => set({ reminderOffsetMinutes: null, reminderOffsets: null })}
+                onClear={() => set({ reminderOffsetMinutes: null, reminderOffsets: null, reminderModes: null })}
               />
             </Field>
 
@@ -751,6 +757,8 @@ function Form({
         defaultOnOffset={settings.defaultReminderOffsetMinutes ?? 10}
         onChange={(reminderOffsetMinutes) => set({ reminderOffsetMinutes })}
         onChangeValues={(offsets) => set(normalizeStartReminders(offsets, null))}
+        modes={v.reminderModes}
+        onChangeModes={(reminderModes) => set({ reminderModes })}
         onClose={() => setPicker(null)}
         testID="reminder-alert"
       />
@@ -762,6 +770,8 @@ function Form({
         offsets={DEADLINE_OFFSETS}
         defaultOnOffset={15}
         onChange={(deadlineReminderOffsetMinutes) => set({ deadlineReminderOffsetMinutes })}
+        modes={v.reminderModes}
+        onChangeModes={(reminderModes) => set({ reminderModes })}
         onClose={() => setPicker(null)}
         testID="deadline-reminder-alert"
       />
@@ -773,11 +783,11 @@ function Form({
             setMakingCategory(false);
             setNewCategoryName('');
           }}
-          onCreate={async () => {
+          onCreate={async (color) => {
             const name = newCategoryName.trim();
             if (!name) return;
             try {
-              const created = await services.categories.create(name, '#5C59D4');
+              const created = await services.categories.create(name, color);
               categories.reload();
               set({ categoryId: created.id });
               setMakingCategory(false);
@@ -802,31 +812,66 @@ function CategoryQuickCreate({
   name: string;
   onName: (v: string) => void;
   onCancel: () => void;
-  onCreate: () => void;
+  onCreate: (color: string) => void;
 }) {
   const p = useTheme();
+  const [color, setColor] = useState(CATEGORY_PALETTE[0] ?? '#5C59D4');
   return (
-    <View
-      style={{
-        position: 'absolute',
-        left: spacing.lg,
-        right: spacing.lg,
-        bottom: spacing.xl,
-        backgroundColor: p.surface,
-        borderRadius: radius.lg,
-        borderWidth: StyleSheet.hairlineWidth,
-        borderColor: p.border,
-        padding: spacing.lg,
-        gap: spacing.md,
-      }}
-      testID="category-quick-create">
-      <AppText variant="title">New Category</AppText>
-      <Input testID="new-category-name" value={name} onChangeText={onName} placeholder="Category name" autoFocus />
-      <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm }}>
-        <Button label="Cancel" tone="ghost" compact onPress={onCancel} />
-        <Button label="Create" compact onPress={onCreate} testID="new-category-save" />
+    <Modal transparent visible animationType="fade" onRequestClose={onCancel}>
+      <View style={{ flex: 1, justifyContent: 'center', padding: spacing.xl, backgroundColor: p.overlay }}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onCancel} accessibilityRole="button" accessibilityLabel="Dismiss" />
+        <View
+          style={{
+            backgroundColor: p.surface,
+            borderRadius: radius.xl,
+            padding: spacing.xl,
+            gap: spacing.md,
+            maxWidth: 400,
+            width: '100%',
+            alignSelf: 'center',
+            zIndex: 2,
+          }}
+          testID="category-quick-create">
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <AppText variant="title">New Category</AppText>
+            <Pressable onPress={onCancel} hitSlop={8} accessibilityRole="button" accessibilityLabel="Close">
+              <Icon name="close" size={22} color={p.textSecondary} />
+            </Pressable>
+          </View>
+          <Field label="Category name">
+            <Input testID="new-category-name" value={name} onChangeText={onName} placeholder="e.g., Fitness, Study..." autoFocus />
+          </Field>
+          <Field label="Color">
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+              {CATEGORY_PALETTE.slice(0, 6).map((c) => (
+                <Pressable
+                  key={c}
+                  testID={`new-category-color-${c}`}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: color === c }}
+                  onPress={() => setColor(c)}
+                  style={{
+                    width: 36,
+                    height: 36,
+                    borderRadius: 18,
+                    backgroundColor: c,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    borderWidth: color === c ? 2 : 0,
+                    borderColor: p.text,
+                  }}>
+                  {color === c ? <Icon name="checkmark" size={18} color="#fff" /> : null}
+                </Pressable>
+              ))}
+            </View>
+          </Field>
+          <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm }}>
+            <Button label="Cancel" tone="ghost" compact onPress={onCancel} />
+            <Button label="Create" compact onPress={() => onCreate(color)} testID="new-category-save" />
+          </View>
+        </View>
       </View>
-    </View>
+    </Modal>
   );
 }
 

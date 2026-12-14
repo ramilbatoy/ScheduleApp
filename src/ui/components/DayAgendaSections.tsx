@@ -44,12 +44,15 @@ function CollapsibleSection({
   count,
   defaultOpen,
   testID,
+  muted,
   children,
 }: {
   title: string;
   count: number;
   defaultOpen: boolean;
   testID: string;
+  /** Completed header uses muted grey (completed.jpeg / day-folder.jpeg). */
+  muted?: boolean;
   children: ReactNode;
 }) {
   const p = useTheme();
@@ -64,7 +67,7 @@ function CollapsibleSection({
         accessibilityLabel={`${open ? 'Collapse' : 'Expand'} ${title}`}
         onPress={() => setOpen((v) => !v)}
         style={styles.sectionHeader}>
-        <AppText variant="heading" testID={`${testID}-title`}>
+        <AppText variant="heading" color={muted ? p.textSecondary : p.text} testID={`${testID}-title`}>
           {title} ({count})
         </AppText>
         <Icon name={open ? 'chevron-up' : 'chevron-down'} color={p.textSecondary} />
@@ -140,7 +143,7 @@ export function DayAgendaSections({
       <CollapsibleSection title="Tasks" count={tasks.length} defaultOpen testID={`${testID}-tasks`}>
         <AgendaGridList items={tasks} testPrefix={`${testID}-task`} layout={layout} showDate={showDate} />
       </CollapsibleSection>
-      <CollapsibleSection title="Completed" count={completed.length} defaultOpen={false} testID={`${testID}-completed`}>
+      <CollapsibleSection title="Completed" count={completed.length} defaultOpen={false} muted testID={`${testID}-completed`}>
         <AgendaGridList
           items={completed}
           testPrefix={`${testID}-done`}

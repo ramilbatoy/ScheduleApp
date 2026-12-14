@@ -159,6 +159,11 @@ export interface Task {
    * When set, `reminderOffsetMinutes` stays the minimum for legacy readers.
    */
   reminderOffsets: number[] | null;
+  /**
+   * Per start-reminder delivery mode keyed by offset minutes string.
+   * `push` = normal channel; `alarm` = max-importance Android channel + exact when allowed.
+   */
+  reminderModes: Record<string, 'push' | 'alarm'> | null;
   /** Place or meeting link (optional; used heavily by events). */
   location: string | null;
   /** Free-form attendees list (optional). */

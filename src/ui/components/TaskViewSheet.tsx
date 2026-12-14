@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Modal, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 
-import { formatAssignedOrDate, formatTime } from '@/domain/dates';
+import { formatAssignedOrDate, formatDateKey, formatTime } from '@/domain/dates';
 import { describeRule } from '@/domain/recurrence';
 import { displayTitle } from '@/domain/services/agendaService';
 import { describeOffsets, startReminderOffsets } from '@/domain/services/reminderService';
@@ -12,6 +12,7 @@ import { useAppStore } from '@/state/appStore';
 import { PRIORITY_LABEL } from '@/ui/components/AgendaRow';
 import { choose } from '@/ui/components/dialogs';
 import { DeleteConfirmDialog } from '@/ui/components/DeleteConfirmDialog';
+import { RecurringDeleteDialog } from '@/ui/components/RecurringDeleteDialog';
 import { Sheet } from '@/ui/components/Pickers';
 import { AppText, Badge, Icon, IconButton } from '@/ui/components/primitives';
 import { AgendaSubtasks } from '@/ui/components/SubtaskList';
@@ -94,11 +95,9 @@ export function TaskViewSheet() {
     );
   }
 
-  async function onDeleteConfirm() {
+  async function onDeleteConfirm(scope: EditScope = 'series') {
     if (!d) return;
     setDeleteOpen(false);
-    const scope = await askScope('delete');
-    if (!scope) return;
     const ok = await run((s) => s.tasks.delete(d.occurrence.id, scope).then(() => true), 'Deleted');
     if (ok) close();
   }
@@ -240,20 +239,36 @@ export function TaskViewSheet() {
         </View>
       </Modal>
 
-      <DeleteConfirmDialog
-        visible={deleteOpen && !!d}
-        title="Delete Task?"
-        message={
-          d
-            ? subCounts.total > 0
-              ? `Are you sure you want to delete '${displayTitle(d)}' and its ${subCounts.total} subtask${subCounts.total === 1 ? '' : 's'}? This action cannot be undone.`
-              : `Are you sure you want to delete '${displayTitle(d)}'? This action cannot be undone.`
-            : ''
-        }
-        onCancel={() => setDeleteOpen(false)}
-        onConfirm={onDeleteConfirm}
-        testID="task-delete-confirm"
-      />
+      {d?.rule ? (
+        <RecurringDeleteDialog
+          visible={deleteOpen && !!d}
+          title="Delete Recurring Task?"
+          message={`Choose which occurrences of '${displayTitle(d)}' you want to delete.`}
+          options={[
+            { value: 'occurrence', label: 'This task only', hint: formatDateKey(d.occurrence.date, 'EEEE, MMM d') },
+            { value: 'future', label: 'This and following tasks' },
+            { value: 'series', label: 'All tasks in series' },
+          ]}
+          onCancel={() => setDeleteOpen(false)}
+          onConfirm={(scope) => void onDeleteConfirm(scope)}
+          testID="task-delete-confirm"
+        />
+      ) : (
+        <DeleteConfirmDialog
+          visible={deleteOpen && !!d}
+          title="Delete Task?"
+          message={
+            d
+              ? subCounts.total > 0
+                ? `Are you sure you want to delete '${displayTitle(d)}' and its ${subCounts.total} subtask${subCounts.total === 1 ? '' : 's'}? This action cannot be undone.`
+                : `Are you sure you want to delete '${displayTitle(d)}'? This action cannot be undone.`
+              : ''
+          }
+          onCancel={() => setDeleteOpen(false)}
+          onConfirm={() => void onDeleteConfirm('series')}
+          testID="task-delete-confirm"
+        />
+      )}
 
       <Sheet visible={folderOpen} title="Move to Folder" onClose={() => setFolderOpen(false)}>
         <ScrollView style={{ maxHeight: 360 }} contentContainerStyle={{ gap: 4 }}>

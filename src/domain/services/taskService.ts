@@ -54,6 +54,11 @@ export interface ItemInput {
   deadlineReminderOffsetMinutes: number | null;
   /** Multi start-reminder offsets; kept in sync with reminderOffsetMinutes (min). */
   reminderOffsets?: number[] | null;
+  /**
+   * Per-reminder delivery: start offsets keyed by minutes string; deadline uses `deadline`.
+   * `push` = normal channel; `alarm` = max-importance Android channel + exact when allowed.
+   */
+  reminderModes?: Record<string, 'push' | 'alarm'> | null;
   recurrence: RecurrenceInput | null;
   /** Optional place or meeting link. */
   location?: string | null;
@@ -232,6 +237,7 @@ export class TaskService {
         reminderOffsetMinutes: input.reminderOffsetMinutes,
         deadlineReminderOffsetMinutes: input.deadlineReminderOffsetMinutes,
         reminderOffsets: input.reminderOffsets ?? null,
+        reminderModes: input.reminderModes ?? null,
         location: input.location ?? null,
         attendees: input.attendees ?? null,
         createdAt: now,
@@ -292,6 +298,7 @@ export class TaskService {
       reminderOffsetMinutes: task.reminderOffsetMinutes,
       deadlineReminderOffsetMinutes: task.deadlineReminderOffsetMinutes,
       reminderOffsets: task.reminderOffsets,
+      reminderModes: task.reminderModes,
       location: task.location,
       attendees: task.attendees,
       recurrence: rule
@@ -372,6 +379,7 @@ export class TaskService {
         reminderOffsetMinutes: input.reminderOffsetMinutes,
         deadlineReminderOffsetMinutes: input.deadlineReminderOffsetMinutes,
         reminderOffsets: input.reminderOffsets ?? null,
+        reminderModes: input.reminderModes ?? null,
         location: input.location ?? null,
         attendees: input.attendees ?? null,
         updatedAt: now,
@@ -502,6 +510,7 @@ export class TaskService {
       reminderOffsetMinutes: input.reminderOffsetMinutes,
       deadlineReminderOffsetMinutes: input.deadlineReminderOffsetMinutes,
       reminderOffsets: input.reminderOffsets ?? null,
+      reminderModes: input.reminderModes ?? null,
       location: input.location ?? null,
       attendees: input.attendees ?? null,
       recurringRuleId: newRule.id,

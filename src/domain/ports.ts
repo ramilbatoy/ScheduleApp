@@ -1,10 +1,14 @@
 export type PermissionState = 'granted' | 'denied' | 'undetermined' | 'unsupported';
 
+export type ReminderDeliveryMode = 'push' | 'alarm';
+
 export interface ScheduledNotification {
   at: Date;
   title: string;
   body: string;
   data: Record<string, string>;
+  /** push = normal channel; alarm = max-importance + exact when allowed (Android). */
+  deliveryMode?: ReminderDeliveryMode;
 }
 
 /** Platform notification capability. Android: expo-notifications. Web: best-effort. Tests: fake. */

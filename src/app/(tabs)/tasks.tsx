@@ -1,5 +1,5 @@
-import { ItemBrowseScreen } from '@/ui/screens/ItemBrowseScreen';
+import { TasksHomeScreen } from '@/ui/screens/TasksHomeScreen';
 
 export default function TasksScreen() {
-  return <ItemBrowseScreen kind="task" title="Tasks" />;
+  return <TasksHomeScreen />;
 }

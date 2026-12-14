@@ -78,6 +78,8 @@ export const SCHEMA: Record<string, TableDef> = {
       attendees: { type: 'text', nullable: true, defaultValue: null },
       /** JSON array of start-reminder offsets in minutes; null falls back to reminder_offset_minutes. */
       reminder_offsets: { type: 'text', nullable: true, defaultValue: null },
+      /** JSON map of start-reminder offset minutes → 'push' | 'alarm'. */
+      reminder_modes: { type: 'text', nullable: true, defaultValue: null },
       created_at: t(),
       updated_at: t(),
       deleted_at: t(true),

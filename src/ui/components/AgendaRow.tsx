@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { formatDateKey, formatDeadline, formatTime, todayKey } from '@/domain/dates';
 import type { Agenda } from '@/domain/models';
@@ -143,7 +143,21 @@ export function AgendaRow({
   const accent = a.task.kind === 'event' ? (a.category?.color ?? p.primary) : p.priority[agendaPriority(a)];
   const hasSubtasks = a.task.kind === 'task' && a.subtasks.length > 0;
   const [subsOpen, setSubsOpen] = useState(false);
+  const [addingSub, setAddingSub] = useState(false);
+  const [subDraft, setSubDraft] = useState('');
+  const invalidate = useAppStore((s) => s.invalidate);
   const checkW = compact ? 32 : TOUCH;
+
+  async function addSubtask() {
+    const title = subDraft.trim();
+    if (!title) return;
+    const ok = await run((s) => s.subtasks.add(o.id, { title }).then(() => true), 'Subtask added');
+    if (ok) {
+      setSubDraft('');
+      setAddingSub(false);
+      invalidate();
+    }
+  }
   /** completed.jpeg: grey card, text, border, and checkbox. */
   const completedGrey = p.scheme === 'dark' ? '#2C3348' : '#E6E8EE';
   const completedInk = p.scheme === 'dark' ? '#A8AEBE' : '#8A91A4';
@@ -239,6 +253,53 @@ export function AgendaRow({
               },
             ]}>
             <AgendaSubtasks nodes={a.subtasks} testID={testID ? `${testID}-subs` : undefined} />
+            {addingSub ? (
+              <View style={styles.addSubRow}>
+                <TextInput
+                  testID={testID ? `${testID}-add-sub-input` : 'agenda-add-sub-input'}
+                  value={subDraft}
+                  onChangeText={setSubDraft}
+                  placeholder="Subtask title"
+                  placeholderTextColor={p.textSecondary}
+                  onSubmitEditing={() => void addSubtask()}
+                  autoFocus
+                  style={[
+                    styles.addSubInput,
+                    { color: p.text, borderColor: p.border, backgroundColor: p.surface },
+                  ]}
+                />
+                <Pressable
+                  testID={testID ? `${testID}-add-sub-save` : 'agenda-add-sub-save'}
+                  accessibilityRole="button"
+                  onPress={() => void addSubtask()}
+                  style={{ paddingHorizontal: spacing.sm, paddingVertical: spacing.xs }}>
+                  <AppText color={p.primary} style={{ fontWeight: '600' }}>
+                    Add
+                  </AppText>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Cancel"
+                  onPress={() => {
+                    setAddingSub(false);
+                    setSubDraft('');
+                  }}
+                  style={{ paddingHorizontal: spacing.xs }}>
+                  <AppText muted>✕</AppText>
+                </Pressable>
+              </View>
+            ) : (
+              <Pressable
+                testID={testID ? `${testID}-add-sub` : 'agenda-add-sub'}
+                accessibilityRole="button"
+                accessibilityLabel="Add subtask"
+                onPress={() => setAddingSub(true)}
+                style={styles.addSubBtn}>
+                <AppText color={p.primary} style={{ fontWeight: '600' }}>
+                  + Add subtask
+                </AppText>
+              </Pressable>
+            )}
           </View>
         ) : null}
       </View>
@@ -268,5 +329,23 @@ const styles = StyleSheet.create({
     paddingTop: spacing.xs,
     borderRadius: radius.sm,
     gap: 4,
+  },
+  addSubBtn: {
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.xs,
+  },
+  addSubRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    paddingVertical: spacing.xs,
+  },
+  addSubInput: {
+    flex: 1,
+    minHeight: 36,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.sm,
+    fontSize: 14,
   },
 });

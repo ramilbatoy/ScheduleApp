@@ -1,84 +1,29 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useRef, useState, type ComponentRef } from 'react';
+import { useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { todayKey } from '@/domain/dates';
-import { isNamedPriority, PRIORITIES, type Agenda, type Folder, type FolderPriority, type Priority } from '@/domain/models';
-import type { SortKey, StatusFilter } from '@/domain/services/agendaService';
+import { isNamedPriority, PRIORITIES, type Agenda, type Folder, type Priority } from '@/domain/models';
+import { agendaPriority } from '@/domain/services/agendaService';
+import { agendaAppearsCompleted, countSubtasks } from '@/domain/services/subtaskService';
 import { useAppStore, useServices, useSettings } from '@/state/appStore';
-import {
-  AGENDA_SORT_OPTIONS,
-  AGENDA_STATUS_OPTIONS,
-  useAgendaFilterState,
-} from '@/ui/components/AgendaFilterBar';
 import { AgendaRow, PRIORITY_LABEL } from '@/ui/components/AgendaRow';
-import { CompactFilterToolbar } from '@/ui/components/CompactFilterToolbar';
 import { choose, confirm } from '@/ui/components/dialogs';
 import { FolderForm } from '@/ui/components/FolderForm';
-import { OptionsModal, Sheet } from '@/ui/components/Pickers';
-import { type ListLayout } from '@/ui/components/ViewLayoutToggle';
-import { AppText, Button, Card, EmptyState, ErrorState, Icon, IconButton, Input, LoadingState, type IconName } from '@/ui/components/primitives';
-import { useFolderGridColumns } from '@/ui/hooks/useFolderGridColumns';
+import { Sheet } from '@/ui/components/Pickers';
+import { AppText, Button, EmptyState, ErrorState, Icon, IconButton, Input, LoadingState, type IconName } from '@/ui/components/primitives';
 import { useAction, useQuery, useTheme, useToast } from '@/ui/hooks';
-import { FOLDER_GRID_GUTTER, folderGridCellStyle, folderGridListStyle, folderGridWrapStyle } from '@/ui/layout/folderGrid';
 import { goBackOrDashboard, useSafeAndroidBack } from '@/ui/navigation';
 import { radius, spacing } from '@/ui/theme';
 
-type FolderPicker = 'status' | 'priority' | 'category' | 'sort';
-
-function ItemGrid({
-  items,
-  showGrid,
-  columns,
-  compact,
-  focusId,
-  listTop,
-  scrollRef,
-  testPrefix,
-  borderColor,
-}: {
-  items: Agenda[];
-  showGrid: boolean;
-  columns: 1 | 2 | 3;
-  compact: boolean;
-  focusId?: string;
-  listTop: { current: number };
-  scrollRef: { current: ComponentRef<typeof ScrollView> | null };
-  testPrefix: string;
-  borderColor: string;
-}) {
-  return (
-    <View
-      style={showGrid ? folderGridWrapStyle() : folderGridListStyle()}
-      onLayout={(e) => {
-        listTop.current = e.nativeEvent.layout.y;
-      }}>
-      {items.map((a, i) => {
-        const highlighted = focusId === a.occurrence.id;
-        return (
-          <View
-            key={a.occurrence.id}
-            style={[
-              showGrid ? folderGridCellStyle(columns) : { minWidth: 0 },
-              highlighted ? { borderWidth: 2, borderColor, borderRadius: radius.md } : undefined,
-            ]}
-            onLayout={(e) => {
-              if (!highlighted) return;
-              scrollRef.current?.scrollTo({ y: Math.max(0, listTop.current + e.nativeEvent.layout.y - spacing.md), animated: false });
-            }}>
-            <AgendaRow a={a} showDate compact={compact} hideFolder testID={`${testPrefix}-${i}`} />
-          </View>
-        );
-      })}
-    </View>
-  );
-}
-
+/**
+ * Folder detail (day-folder.jpeg): breadcrumb, priority chips,
+ * Tasks with priority borders + subtask counts, collapsed grey Completed.
+ */
 export default function FolderDetailScreen() {
   const { id, focus } = useLocalSearchParams<{ id: string; focus?: string }>();
   const focusId = typeof focus === 'string' ? focus : undefined;
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
-  const listTop = useRef(0);
   const p = useTheme();
   const services = useServices();
   const settings = useSettings();
@@ -91,26 +36,52 @@ export default function FolderDetailScreen() {
   const [title, setTitle] = useState('');
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const [picker, setPicker] = useState<FolderPicker | null>(null);
-  const [layout, setLayout] = useState<ListLayout>('list');
-  const { columns, onGridLayout, compact, gridAllowed, showGrid, windowWidth } = useFolderGridColumns(layout);
-  const filterCtl = useAgendaFilterState({ status: 'all' });
+  const [search, setSearch] = useState('');
+  const [priority, setPriority] = useState<Priority | null>(null);
+  const [tasksOpen, setTasksOpen] = useState(true);
+  const [completedOpen, setCompletedOpen] = useState(false);
+
   const card = useQuery((s) => s.folders.card(id), [id]);
-  const categories = useQuery((s) => s.categories.list(), []);
-  const tasks = useQuery(
+  const list = useQuery(
     (s) =>
       s.agenda.list({
-        ...filterCtl.filter,
         folderId: id,
-        status: filterCtl.state.status,
+        status: 'all',
+        text: search,
+        kinds: ['task'],
+        sort: 'priority',
       }),
-    [id, filterCtl.state.text, filterCtl.state.status, filterCtl.state.priority, filterCtl.state.categoryId, filterCtl.state.sort],
+    [id, search],
   );
+
   const folder = card.data;
-  const category = categories.data?.find((c) => c.id === filterCtl.state.categoryId);
-  const statusLabel = AGENDA_STATUS_OPTIONS.find((s) => s.value === filterCtl.state.status)?.label ?? 'All';
-  const statuses = AGENDA_STATUS_OPTIONS.filter((s) => s.value !== 'upcoming');
+
+  const { pending, completed, counts } = useMemo(() => {
+    const items = list.data ?? [];
+    const pendingItems: Agenda[] = [];
+    const completedItems: Agenda[] = [];
+    for (const a of items) {
+      if (agendaAppearsCompleted(a) || a.occurrence.status === 'completed') completedItems.push(a);
+      else pendingItems.push(a);
+    }
+    const filterPrio = (rows: Agenda[]) =>
+      priority ? rows.filter((a) => agendaPriority(a) === priority) : rows;
+    const pendingF = filterPrio(pendingItems);
+    const completedF = filterPrio(completedItems);
+    const allForCounts = [...pendingItems, ...completedItems];
+    const byPrio: Record<Priority, number> = { urgent: 0, high: 0, medium: 0, low: 0 };
+    for (const a of pendingItems) byPrio[agendaPriority(a)]++;
+    return {
+      pending: pendingF,
+      completed: completedF,
+      counts: {
+        all: pendingItems.length,
+        ...byPrio,
+        completed: completedItems.length,
+        total: allForCounts.length,
+      },
+    };
+  }, [list.data, priority]);
 
   async function quickAdd() {
     const name = title.trim();
@@ -137,6 +108,7 @@ export default function FolderDetailScreen() {
           reminderOffsetMinutes: null,
           deadlineReminderOffsetMinutes: null,
           reminderOffsets: null,
+          reminderModes: null,
           location: null,
           attendees: null,
           recurrence: null,
@@ -195,187 +167,142 @@ export default function FolderDetailScreen() {
   }
   if (!folder) return <LoadingState />;
 
-  const due =
-    folder.target.remainingDays === null
-      ? null
-      : folder.target.overdue && folder.progress.percent < 100
-        ? `${Math.abs(folder.target.remainingDays)} day${Math.abs(folder.target.remainingDays) === 1 ? '' : 's'} overdue`
-        : folder.target.remainingDays === 0
-          ? 'Due today'
-          : `${folder.target.remainingDays} day${folder.target.remainingDays === 1 ? '' : 's'} left`;
-  const shownPriority: FolderPriority = folder.effectivePriority;
-  const taskItems = (tasks.data ?? []).filter((a) => a.task.kind === 'task');
-  const eventItems = (tasks.data ?? []).filter((a) => a.task.kind === 'event');
+  const chip = (id: Priority | null, label: string, count?: number) => {
+    const on = priority === id;
+    const color = id ? p.priority[id] : p.primary;
+    const soft = id ? `${p.priority[id]}22` : p.primarySoft;
+    return (
+      <Pressable
+        key={label}
+        testID={`folder-prio-${id ?? 'all'}`}
+        accessibilityRole="button"
+        accessibilityState={{ selected: on }}
+        onPress={() => setPriority(id)}
+        style={[
+          styles.chip,
+          {
+            borderColor: color,
+            backgroundColor: on ? color : soft,
+          },
+        ]}>
+        {id ? <Icon name="flag" size={12} color={on ? '#fff' : color} /> : null}
+        <AppText variant="caption" color={on ? '#fff' : color} style={{ fontWeight: '600' }}>
+          {label}
+          {typeof count === 'number' ? ` (${count})` : ''}
+        </AppText>
+      </Pressable>
+    );
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: p.background }}>
-      <ScrollView ref={scrollRef} contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, paddingBottom: 120 }}>
-        <View
-          key={windowWidth}
-          collapsable={false}
-          pointerEvents="none"
-          onLayout={onGridLayout}
-          style={{ height: 0, marginHorizontal: -FOLDER_GRID_GUTTER, overflow: 'hidden' }}
-        />
-        <Card>
-          <View style={{ flexDirection: 'row', gap: spacing.md, alignItems: 'center', minWidth: 0 }}>
-            <View style={{ width: 40, height: 40, borderRadius: radius.md, backgroundColor: `${folder.color}22`, alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-              <Icon name={folder.icon as IconName} color={folder.color} />
-            </View>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <AppText variant="title" numberOfLines={2} testID="folder-name">
-                {folder.name}
-              </AppText>
-              {folder.description ? (
-                <AppText muted numberOfLines={3}>
-                  {folder.description}
-                </AppText>
-              ) : null}
-            </View>
-            <IconButton testID="folder-options" icon="ellipsis-horizontal" label="Folder options" onPress={() => setOptionsOpen(true)} />
-          </View>
-          <AppText variant="caption" muted numberOfLines={3} style={{ minWidth: 0 }}>
-            {folder.progress.completed} completed · {folder.progress.pending} pending · {folder.progress.overdue} overdue · {folder.progress.percent}%
-            {folder.progress.events ? ` · ${folder.progress.events} events` : ''}
-          </AppText>
-          <View style={{ height: 8, borderRadius: radius.sm, backgroundColor: p.surfaceVariant, overflow: 'hidden' }}>
-            <View style={{ width: `${folder.progress.percent}%`, height: 8, backgroundColor: folder.color }} />
-          </View>
-          {due ? (
-            <AppText numberOfLines={3} color={folder.target.overdue && folder.progress.percent < 100 ? p.overdue : p.textSecondary} style={{ minWidth: 0 }}>
-              {due}
+      <ScrollView ref={scrollRef} contentContainerStyle={{ padding: spacing.lg, gap: spacing.md, paddingBottom: 120 }}>
+        <View style={styles.breadcrumb}>
+          <Pressable
+            testID="folder-back-folders"
+            accessibilityRole="button"
+            onPress={() => router.push('/tasks')}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flex: 1, minWidth: 0 }}>
+            <Icon name="chevron-back" size={20} color={p.primary} />
+            <AppText color={p.primary} numberOfLines={1} style={{ flexShrink: 0 }}>
+              Folders
             </AppText>
-          ) : null}
-          {isNamedPriority(shownPriority) ? (
-            settings.folderDetailView === 'advance' ? (
-              <View
-                testID="folder-priority-pill"
-                style={{
-                  alignSelf: 'flex-start',
-                  backgroundColor: p.scheme === 'dark' ? 'rgba(165, 166, 255, 0.2)' : '#E4E2FF',
-                  borderRadius: 999,
-                  paddingHorizontal: 8,
-                  paddingVertical: 2,
-                }}>
-                <AppText variant="caption" color={p.scheme === 'dark' ? '#C9CAFF' : '#5B56C4'}>
-                  {`Priority ${PRIORITY_LABEL[shownPriority]}`}
-                </AppText>
-              </View>
-            ) : (
-              <AppText variant="caption" muted>
-                {`Priority ${PRIORITY_LABEL[shownPriority]}`}
-              </AppText>
-            )
-          ) : null}
-          {folder.status !== 'active' ? (
-            <AppText variant="caption" muted>
-              {folder.status}
+            <AppText muted> / </AppText>
+            <Icon name={folder.icon as IconName} size={16} color={folder.color} />
+            <AppText numberOfLines={1} style={{ flex: 1, fontWeight: '600' }}>
+              {folder.name} ({counts.all})
             </AppText>
-          ) : null}
-        </Card>
+          </Pressable>
+          <IconButton
+            testID="folder-search-toggle"
+            icon="search"
+            label="Search"
+            onPress={() => setSearchOpen((v) => !v)}
+          />
+          <IconButton testID="folder-options" icon="ellipsis-horizontal" label="Folder options" onPress={() => setOptionsOpen(true)} />
+        </View>
+
+        {searchOpen ? (
+          <Input
+            testID="folder-search"
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Search in this folder"
+            autoFocus
+          />
+        ) : null}
+
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
+          {chip(null, 'All', counts.all)}
+          {PRIORITIES.map((pr) => chip(pr, PRIORITY_LABEL[pr], counts[pr]))}
+        </ScrollView>
 
         {settings.showFolderQuickAdd ? (
-          <Card>
-            <AppText variant="label" muted>
-              QUICK ADD
-            </AppText>
-            <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-              <View style={{ flex: 1 }}>
-                <Input testID="folder-quick-title" value={title} onChangeText={setTitle} placeholder="Task title" onSubmitEditing={quickAdd} />
-              </View>
-              <Button testID="folder-quick-add" label="Add" icon="add" onPress={quickAdd} disabled={!title.trim() || folder.status === 'archived'} />
-            </View>
-            <AppText variant="caption" muted>
-              New tasks inherit the folder priority until you set one. Assigned dates stay on the task.
-            </AppText>
-          </Card>
-        ) : null}
-
-        <CompactFilterToolbar
-          testID="folder-tasks"
-          searchValue={filterCtl.state.text}
-          searchOpen={searchOpen}
-          onSearchOpenChange={setSearchOpen}
-          onSearchChange={filterCtl.setText}
-          searchPlaceholder="Search in this folder"
-          filtersOpen={filtersOpen}
-          onFiltersOpenChange={setFiltersOpen}
-          layout={gridAllowed ? layout : undefined}
-          onLayoutChange={gridAllowed ? setLayout : undefined}
-          filterResultCount={tasks.data ? tasks.data.length : undefined}
-          onClearFilters={filterCtl.resetFilters}
-          filterRows={[
-            {
-              testID: 'folder-filter-status',
-              icon: 'filter-outline',
-              label: 'Status',
-              value: statusLabel,
-              onPress: () => setPicker('status'),
-            },
-            {
-              testID: 'folder-filter-priority',
-              icon: 'flag',
-              label: 'Priority',
-              value: filterCtl.state.priority ? PRIORITY_LABEL[filterCtl.state.priority] : 'Any',
-              onPress: () => setPicker('priority'),
-            },
-            {
-              testID: 'folder-filter-category',
-              icon: 'pricetag-outline',
-              label: 'Category',
-              value: category?.name ?? 'Any',
-              onPress: () => setPicker('category'),
-            },
-            {
-              testID: 'folder-filter-sort',
-              icon: 'swap-vertical',
-              label: 'Sort',
-              value: AGENDA_SORT_OPTIONS.find((s) => s.value === filterCtl.state.sort)?.label ?? 'Date',
-              onPress: () => setPicker('sort'),
-            },
-          ]}
-        />
-
-        {tasks.error ? <ErrorState message={tasks.error} onRetry={tasks.reload} /> : null}
-        {!tasks.data && !tasks.error ? <LoadingState /> : null}
-        {filterCtl.state.text.trim() && tasks.data ? (
-          <AppText variant="caption" muted testID="folder-search-results">
-            {`Search results: ${tasks.data.length}`}
-          </AppText>
-        ) : null}
-        {tasks.data && tasks.data.length === 0 && !filterCtl.state.text.trim() && !filterCtl.filtersDirty ? (
-          <AppText muted>No tasks in this folder yet.</AppText>
-        ) : null}
-        {taskItems.length > 0 ? (
-          <View style={{ gap: spacing.sm }} testID="folder-tasks-section">
-            <AppText variant="heading">Tasks</AppText>
-            <ItemGrid
-              items={taskItems}
-              showGrid={showGrid}
-              columns={columns}
-              compact={compact}
-              focusId={focusId}
-              listTop={listTop}
-              scrollRef={scrollRef}
-              testPrefix="folder-task"
-              borderColor={p.primary}
-            />
+          <View style={[styles.quickAdd, { borderColor: p.border, backgroundColor: p.surface }]}>
+            <Input testID="folder-quick-title" value={title} onChangeText={setTitle} placeholder="Task title" onSubmitEditing={quickAdd} style={{ flex: 1 }} />
+            <Button testID="folder-quick-add" label="Add" icon="add" compact onPress={quickAdd} disabled={!title.trim() || folder.status === 'archived'} />
           </View>
         ) : null}
-        {eventItems.length > 0 ? (
-          <View style={{ gap: spacing.sm }} testID="folder-events-section">
-            <AppText variant="heading">Events</AppText>
-            <ItemGrid
-              items={eventItems}
-              showGrid={showGrid}
-              columns={columns}
-              compact={compact}
-              focusId={focusId}
-              listTop={listTop}
-              scrollRef={scrollRef}
-              testPrefix="folder-event"
-              borderColor={p.primary}
-            />
+
+        {list.error ? <ErrorState message={list.error} onRetry={list.reload} /> : null}
+        {!list.data && !list.error ? <LoadingState /> : null}
+
+        <View style={{ gap: spacing.sm }} testID="folder-tasks-section">
+          <Pressable
+            testID="folder-tasks-toggle"
+            accessibilityRole="button"
+            accessibilityState={{ expanded: tasksOpen }}
+            onPress={() => setTasksOpen((v) => !v)}
+            style={styles.sectionHead}>
+            <AppText variant="heading">Tasks ({pending.length})</AppText>
+            <Icon name={tasksOpen ? 'chevron-up' : 'chevron-down'} color={p.textSecondary} />
+          </Pressable>
+          {tasksOpen ? (
+            pending.length === 0 ? (
+              <AppText muted>No tasks in this folder yet.</AppText>
+            ) : (
+              <View style={{ gap: spacing.sm }}>
+                {pending.map((a, i) => {
+                  const subs = countSubtasks(a.subtasks);
+                  const highlighted = focusId === a.occurrence.id;
+                  return (
+                    <View
+                      key={a.occurrence.id}
+                      style={highlighted ? { borderWidth: 2, borderColor: p.primary, borderRadius: radius.md } : undefined}>
+                      <AgendaRow a={a} compact hideFolder testID={`folder-task-${i}`} />
+                      {subs.total > 0 ? (
+                        <AppText variant="caption" muted style={{ marginLeft: spacing.xl, marginTop: -spacing.xs }}>
+                          {subs.completed}/{subs.total} subtasks
+                        </AppText>
+                      ) : null}
+                    </View>
+                  );
+                })}
+              </View>
+            )
+          ) : null}
+        </View>
+
+        {counts.completed > 0 ? (
+          <View style={{ gap: spacing.sm }} testID="folder-completed-section">
+            <Pressable
+              testID="folder-completed-toggle"
+              accessibilityRole="button"
+              accessibilityState={{ expanded: completedOpen }}
+              onPress={() => setCompletedOpen((v) => !v)}
+              style={styles.sectionHead}>
+              <AppText variant="heading" color={p.textSecondary} style={{ fontWeight: '600' }}>
+                Completed ({completed.length})
+              </AppText>
+              <Icon name={completedOpen ? 'chevron-up' : 'chevron-down'} color={p.textSecondary} />
+            </Pressable>
+            {completedOpen ? (
+              <View style={{ gap: spacing.sm }}>
+                {completed.map((a, i) => (
+                  <AgendaRow key={a.occurrence.id} a={a} compact hideFolder completedTone testID={`folder-done-${i}`} />
+                ))}
+              </View>
+            ) : null}
           </View>
         ) : null}
       </ScrollView>
@@ -480,72 +407,41 @@ export default function FolderDetailScreen() {
         onClose={() => setQuickEditOpen(false)}
         onSaved={() => card.reload()}
       />
-
-      <OptionsModal<StatusFilter>
-        visible={picker === 'status'}
-        title="Filter by status"
-        value={filterCtl.state.status}
-        options={statuses}
-        onChange={(v) => {
-          filterCtl.setStatus(v);
-          setPicker(null);
-          setFiltersOpen(true);
-        }}
-        onClose={() => {
-          setPicker(null);
-          setFiltersOpen(true);
-        }}
-      />
-      <OptionsModal<SortKey>
-        visible={picker === 'sort'}
-        title="Sort by"
-        value={filterCtl.state.sort}
-        options={AGENDA_SORT_OPTIONS}
-        onChange={(v) => {
-          filterCtl.setSort(v);
-          setPicker(null);
-          setFiltersOpen(true);
-        }}
-        onClose={() => {
-          setPicker(null);
-          setFiltersOpen(true);
-        }}
-      />
-      <OptionsModal<Priority | null>
-        visible={picker === 'priority'}
-        title="Priority"
-        value={filterCtl.state.priority}
-        options={[{ value: null, label: 'Any priority' }, ...PRIORITIES.map((x) => ({ value: x, label: PRIORITY_LABEL[x], color: p.priority[x] }))]}
-        onChange={(v) => {
-          filterCtl.setPriority(v);
-          setPicker(null);
-          setFiltersOpen(true);
-        }}
-        onClose={() => {
-          setPicker(null);
-          setFiltersOpen(true);
-        }}
-      />
-      <OptionsModal<string | null>
-        visible={picker === 'category'}
-        title="Category"
-        value={filterCtl.state.categoryId}
-        options={[{ value: null, label: 'Any category' }, ...(categories.data ?? []).map((c) => ({ value: c.id, label: c.name, color: c.color }))]}
-        onChange={(v) => {
-          filterCtl.setCategoryId(v);
-          setPicker(null);
-          setFiltersOpen(true);
-        }}
-        onClose={() => {
-          setPicker(null);
-          setFiltersOpen(true);
-        }}
-      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  breadcrumb: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    minHeight: 44,
+  },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+    minHeight: 36,
+  },
+  quickAdd: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.lg,
+    padding: spacing.sm,
+  },
+  sectionHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: spacing.xs,
+  },
   fab: {
     position: 'absolute',
     right: 20,
