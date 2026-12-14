@@ -9,6 +9,7 @@ import { AppProvider } from '@/ui/AppProvider';
 import { AppHeader } from '@/ui/components/AppHeader';
 import { DayItemsPopup } from '@/ui/components/DayItemsPopup';
 import { DialogHost, ToastHost } from '@/ui/components/dialogs';
+import { EditItemModal } from '@/ui/components/EditItemModal';
 import { EventViewSheet } from '@/ui/components/EventViewSheet';
 import { NavDrawer } from '@/ui/components/NavDrawer';
 import { TaskViewSheet } from '@/ui/components/TaskViewSheet';
@@ -66,6 +67,7 @@ function Navigation() {
       <ToastHost />
       <EventViewSheet />
       <TaskViewSheet />
+      <EditItemModal />
       <DayItemsPopup />
     </NavThemeProvider>
   );

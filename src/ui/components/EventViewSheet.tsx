@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -37,28 +36,25 @@ export function EventViewSheet() {
   const d = detail.data;
   const loading = !!occurrenceId && !detail.data && !detail.error;
 
-  async function askScope(action: 'edit' | 'delete'): Promise<EditScope | null> {
-    if (!d?.rule) return 'series';
-    return choose<EditScope>(
-      action === 'edit' ? 'Edit recurring event' : 'Delete Recurring Event?',
-      action === 'edit'
-        ? 'Which occurrences do you want to change?'
-        : `Choose which occurrences of '${displayTitle(d)}' you want to delete.`,
-      [
-        { label: 'This event only', value: 'occurrence', tone: 'secondary' },
-        { label: 'This and following events', value: 'future', tone: 'secondary' },
-        { label: 'All events in series', value: 'series', tone: action === 'delete' ? 'danger' : 'primary' },
-      ],
-    );
-  }
-
   async function onEdit() {
     if (!d) return;
     setMenuOpen(false);
-    const scope = await askScope('edit');
-    if (!scope) return;
+    const id = d.occurrence.id;
+    if (!d.rule) {
+      useAppStore.getState().openEditSheet(id, 'series');
+      return;
+    }
     close();
-    router.push({ pathname: '/item/edit', params: { id: d.occurrence.id, scope } });
+    const scope = await choose<EditScope>(
+      'Edit recurring event',
+      'Which occurrences do you want to change?',
+      [
+        { label: 'This event only', value: 'occurrence', tone: 'secondary' },
+        { label: 'This and following events', value: 'future', tone: 'secondary' },
+        { label: 'All events in series', value: 'series', tone: 'primary' },
+      ],
+    );
+    if (scope) useAppStore.getState().openEditSheet(id, scope);
   }
 
   async function onDeleteConfirm(scope: EditScope = 'series') {
@@ -92,13 +88,21 @@ export function EventViewSheet() {
 
   if (!visible) return null;
 
-  const timeLabel = d
-    ? d.task.allDay
-      ? 'All day'
-      : d.occurrence.startTime
-        ? `${formatTime(d.occurrence.startTime)}${d.occurrence.endTime ? ` – ${formatTime(d.occurrence.endTime)}` : ''}`
-        : 'Anytime'
-    : '';
+  const timeLabel = (() => {
+    if (!d) return '';
+    const day = formatDateKey(d.occurrence.date, 'EEEE, MMM d');
+    if (d.task.allDay) return `${day} • All day`;
+    if (!d.occurrence.startTime) return day;
+    const start = formatTime(d.occurrence.startTime);
+    if (!d.occurrence.endTime) return `${day} • ${start}`;
+    const end = formatTime(d.occurrence.endTime);
+    const [sh, sm] = d.occurrence.startTime.split(':').map(Number);
+    const [eh, em] = d.occurrence.endTime.split(':').map(Number);
+    const mins = eh * 60 + em - (sh * 60 + sm);
+    const dur =
+      mins > 0 ? (mins < 60 ? `${mins} min` : mins % 60 === 0 ? `${mins / 60} hour${mins === 60 ? '' : 's'}` : `${Math.floor(mins / 60)} hour ${mins % 60} min`) : null;
+    return `${day} • ${start} – ${end}${dur ? ` (${dur})` : ''}`;
+  })();
 
   const startsInLabel = (() => {
     if (!d || d.task.allDay || !d.occurrence.startTime || d.occurrence.date !== today) return null;
@@ -134,17 +138,41 @@ export function EventViewSheet() {
         />
         <View testID="event-sheet" style={[styles.sheet, { backgroundColor: p.surface, borderColor: p.border }]}>
           <View style={[styles.handle, { backgroundColor: p.border }]} />
-          <View style={styles.header}>
+          <View style={[styles.header, { zIndex: 30 }]}>
             <IconButton testID="event-sheet-close" icon="close" label="Close" onPress={close} />
             <View style={{ flex: 1 }} />
-            <IconButton testID="event-sheet-edit" icon="create-outline" label="Edit" onPress={onEdit} />
+            <IconButton testID="event-sheet-edit" icon="create-outline" label="Edit" onPress={() => void onEdit()} />
             <IconButton
               testID="event-sheet-more"
               icon="ellipsis-vertical"
               label="More"
-              onPress={() => setMenuOpen(true)}
+              onPress={() => setMenuOpen((open) => !open)}
             />
+            {menuOpen ? (
+              <View style={[styles.menu, styles.menuAnchor, { backgroundColor: p.surface, borderColor: p.border }]} testID="event-sheet-menu">
+                <MenuRow label="Edit" icon="create-outline" onPress={() => void onEdit()} />
+                <MenuRow label="Duplicate" icon="copy-outline" onPress={onDuplicate} />
+                <MenuRow label="Share" icon="share-outline" onPress={onShare} />
+                <MenuRow
+                  label="Delete"
+                  icon="trash-outline"
+                  danger
+                  onPress={() => {
+                    setMenuOpen(false);
+                    setDeleteOpen(true);
+                  }}
+                />
+              </View>
+            ) : null}
           </View>
+          {menuOpen ? (
+            <Pressable
+              style={[StyleSheet.absoluteFill, { zIndex: 20 }]}
+              onPress={() => setMenuOpen(false)}
+              accessibilityRole="button"
+              accessibilityLabel="Dismiss menu"
+            />
+          ) : null}
 
           {detail.error ? (
             <AppText color={p.error} style={{ padding: spacing.lg }}>
@@ -160,9 +188,20 @@ export function EventViewSheet() {
           {d ? (
             <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.xl, gap: spacing.md }}>
               {d.category ? (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+                <View
+                  testID="event-sheet-category"
+                  style={{
+                    alignSelf: 'flex-start',
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 6,
+                    backgroundColor: `${d.category.color}22`,
+                    borderRadius: radius.pill,
+                    paddingHorizontal: 10,
+                    paddingVertical: 4,
+                  }}>
                   <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: d.category.color }} />
-                  <AppText variant="caption" color={d.category.color}>
+                  <AppText variant="caption" color={d.category.color} style={{ fontWeight: '600' }}>
                     {d.category.name}
                   </AppText>
                 </View>
@@ -170,27 +209,21 @@ export function EventViewSheet() {
               <AppText variant="display" testID="event-sheet-title">
                 {displayTitle(d)}
               </AppText>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' }}>
-                <Icon name="time-outline" size={16} color={p.textSecondary} />
-                <AppText variant="body">
-                  {formatAssignedOrDate(d.occurrence.date, null, true)}
-                  {timeLabel !== 'Anytime' && timeLabel !== 'All day' ? ` • ${timeLabel}` : timeLabel === 'All day' ? ' • All day' : ''}
-                </AppText>
+              <View style={{ alignItems: 'flex-start', gap: spacing.sm }}>
+                <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm }}>
+                  <Icon name="time-outline" size={16} color={p.textSecondary} />
+                  <AppText variant="body" style={{ flex: 1 }}>
+                    {timeLabel}
+                  </AppText>
+                </View>
+                <View style={{ marginLeft: 24, alignItems: 'flex-start', gap: spacing.sm }}>
+                  {startsInLabel ? <Badge label={startsInLabel} color={p.success} background={p.successSoft} /> : null}
+                  {d.rule ? <OutlineChip label={describeRule(d.rule)} icon="repeat" /> : null}
+                  {startReminderOffsets(d.task).length ? (
+                    <OutlineChip label={describeOffsets(startReminderOffsets(d.task))} icon="notifications-outline" />
+                  ) : null}
+                </View>
               </View>
-              {startsInLabel ? (
-                <Badge label={startsInLabel} color={p.success} background={p.successSoft} icon="flash-outline" />
-              ) : d.occurrence.date === today && d.occurrence.startTime ? (
-                <Badge label="Today" color={p.success} background={p.successSoft} icon="flash-outline" />
-              ) : null}
-              {d.rule ? <Badge label={describeRule(d.rule)} color={p.primary} background={`${p.primary}18`} icon="repeat" /> : null}
-              {startReminderOffsets(d.task).length ? (
-                <Badge
-                  label={describeOffsets(startReminderOffsets(d.task))}
-                  color={p.textSecondary}
-                  background={p.surfaceVariant}
-                  icon="notifications-outline"
-                />
-              ) : null}
               {d.task.location ? (
                 <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' }}>
                   <Icon name="location-outline" size={16} color={p.textSecondary} />
@@ -226,25 +259,6 @@ export function EventViewSheet() {
         </View>
       </View>
     </Modal>
-    {/* Separate modal so menu is not clipped and rows stay clickable on web. */}
-    <Modal transparent visible={menuOpen} animationType="fade" onRequestClose={() => setMenuOpen(false)}>
-      <View style={styles.menuBackdrop}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={() => setMenuOpen(false)} accessibilityRole="button" accessibilityLabel="Dismiss menu" />
-        <View style={[styles.menu, { backgroundColor: p.surface, borderColor: p.border }]} testID="event-sheet-menu">
-          <MenuRow label="Duplicate" icon="copy-outline" onPress={onDuplicate} />
-          <MenuRow label="Share" icon="share-outline" onPress={onShare} />
-          <MenuRow
-            label="Delete"
-            icon="trash-outline"
-            danger
-            onPress={() => {
-              setMenuOpen(false);
-              setDeleteOpen(true);
-            }}
-          />
-        </View>
-      </View>
-    </Modal>
     {d?.rule ? (
       <RecurringDeleteDialog
         visible={deleteOpen && !!d}
@@ -273,6 +287,28 @@ export function EventViewSheet() {
   );
 }
 
+function OutlineChip({ label, icon }: { label: string; icon: 'repeat' | 'notifications-outline' }) {
+  const p = useTheme();
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        alignSelf: 'flex-start',
+        borderWidth: StyleSheet.hairlineWidth,
+        borderColor: p.border,
+        backgroundColor: p.surface,
+        borderRadius: radius.pill,
+        paddingHorizontal: 10,
+        paddingVertical: 4,
+      }}>
+      <Icon name={icon} size={14} color={p.textSecondary} />
+      <AppText variant="caption">{label}</AppText>
+    </View>
+  );
+}
+
 function MenuRow({
   label,
   icon,
@@ -280,7 +316,7 @@ function MenuRow({
   danger,
 }: {
   label: string;
-  icon: 'copy-outline' | 'share-outline' | 'trash-outline';
+  icon: 'copy-outline' | 'share-outline' | 'trash-outline' | 'create-outline';
   onPress: () => void;
   danger?: boolean;
 }) {
@@ -307,8 +343,8 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.lg,
   },
   handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, marginTop: spacing.sm },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.sm, minHeight: 48 },
-  menuBackdrop: { flex: 1, paddingTop: 72, paddingRight: spacing.lg, alignItems: 'flex-end' },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.sm, minHeight: 48, position: 'relative' },
+  menuAnchor: { position: 'absolute', top: '100%', right: spacing.sm, zIndex: 40 },
   menu: {
     minWidth: 180,
     borderRadius: radius.md,

@@ -2,6 +2,7 @@ import { create } from 'zustand';
 
 import type { AppSettings, DateKey } from '../domain/models';
 import type { AppServices } from '../domain/services/container';
+import type { EditScope } from '../domain/services/taskService';
 
 type Status = 'loading' | 'ready' | 'error';
 
@@ -26,6 +27,8 @@ interface AppState {
   eventSheetOccurrenceId: string | null;
   /** NeoPlanner 2.0 task quick-view sheet (occurrence id). */
   taskSheetOccurrenceId: string | null;
+  /** Quick-add edit popup (edit-task.jpeg / event-edit.jpeg). Not the full-page route. */
+  editSheet: { occurrenceId: string; scope: EditScope } | null;
   /** Month/Week day items popup civil date. */
   dayItemsPopupDate: DateKey | null;
   /** Calendar tab: month label shown upper-right in AppHeader. */
@@ -49,6 +52,8 @@ interface AppState {
   closeEventSheet(): void;
   openTaskSheet(occurrenceId: string): void;
   closeTaskSheet(): void;
+  openEditSheet(occurrenceId: string, scope: EditScope): void;
+  closeEditSheet(): void;
   openDayItemsPopup(date: DateKey): void;
   closeDayItemsPopup(): void;
   setCalendarMonthLabel(label: string | null): void;
@@ -67,6 +72,7 @@ export const useAppStore = create<AppState>((set) => ({
   settingsBackupToken: 0,
   eventSheetOccurrenceId: null,
   taskSheetOccurrenceId: null,
+  editSheet: null,
   dayItemsPopupDate: null,
   calendarMonthLabel: null,
   calendarGoToToken: 0,
@@ -83,11 +89,14 @@ export const useAppStore = create<AppState>((set) => ({
   requestMonthFocus: () => set({ dashMode: 'month' }),
   requestSettingsBackup: () => set((s) => ({ settingsBackupToken: s.settingsBackupToken + 1 })),
   openEventSheet: (occurrenceId) =>
-    set({ eventSheetOccurrenceId: occurrenceId, taskSheetOccurrenceId: null, dayItemsPopupDate: null }),
+    set({ eventSheetOccurrenceId: occurrenceId, taskSheetOccurrenceId: null, dayItemsPopupDate: null, editSheet: null }),
   closeEventSheet: () => set({ eventSheetOccurrenceId: null }),
   openTaskSheet: (occurrenceId) =>
-    set({ taskSheetOccurrenceId: occurrenceId, eventSheetOccurrenceId: null, dayItemsPopupDate: null }),
+    set({ taskSheetOccurrenceId: occurrenceId, eventSheetOccurrenceId: null, dayItemsPopupDate: null, editSheet: null }),
   closeTaskSheet: () => set({ taskSheetOccurrenceId: null }),
+  openEditSheet: (occurrenceId, scope) =>
+    set({ editSheet: { occurrenceId, scope }, taskSheetOccurrenceId: null, eventSheetOccurrenceId: null, dayItemsPopupDate: null }),
+  closeEditSheet: () => set({ editSheet: null }),
   openDayItemsPopup: (date) => set({ dayItemsPopupDate: date }),
   closeDayItemsPopup: () => set({ dayItemsPopupDate: null }),
   setCalendarMonthLabel: (calendarMonthLabel) => set({ calendarMonthLabel }),

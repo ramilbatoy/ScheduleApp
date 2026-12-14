@@ -1,8 +1,7 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Modal, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 
-import { formatAssignedOrDate, formatDateKey, formatTime } from '@/domain/dates';
+import { deadlineHasClockTime, formatAssignedOrDate, formatDateKey, formatTime, toDateKey } from '@/domain/dates';
 import { describeRule } from '@/domain/recurrence';
 import { displayTitle } from '@/domain/services/agendaService';
 import { describeOffsets, startReminderOffsets } from '@/domain/services/reminderService';
@@ -43,28 +42,25 @@ export function TaskViewSheet() {
   const done = d?.occurrence.status === 'completed';
   const folderList = (folders.data ?? []).filter((f) => f.status !== 'archived' || f.id === d?.task.folderId);
 
-  async function askScope(action: 'edit' | 'delete'): Promise<EditScope | null> {
-    if (!d?.rule) return 'series';
-    return choose<EditScope>(
-      action === 'edit' ? 'Edit recurring task' : 'Delete Recurring Task?',
-      action === 'edit'
-        ? 'Which occurrences do you want to change?'
-        : `Choose which occurrences of '${displayTitle(d)}' you want to delete.`,
-      [
-        { label: 'This task only', value: 'occurrence', tone: 'secondary' },
-        { label: 'This and following tasks', value: 'future', tone: 'secondary' },
-        { label: 'All tasks in series', value: 'series', tone: action === 'delete' ? 'danger' : 'primary' },
-      ],
-    );
-  }
-
   async function onEdit() {
     if (!d) return;
     setMenuOpen(false);
-    const scope = await askScope('edit');
-    if (!scope) return;
+    const id = d.occurrence.id;
+    if (!d.rule) {
+      useAppStore.getState().openEditSheet(id, 'series');
+      return;
+    }
     close();
-    router.push({ pathname: '/item/edit', params: { id: d.occurrence.id, scope } });
+    const scope = await choose<EditScope>(
+      'Edit recurring task',
+      'Which occurrences do you want to change?',
+      [
+        { label: 'This task only', value: 'occurrence', tone: 'secondary' },
+        { label: 'This and following tasks', value: 'future', tone: 'secondary' },
+        { label: 'All tasks in series', value: 'series', tone: 'primary' },
+      ],
+    );
+    if (scope) useAppStore.getState().openEditSheet(id, scope);
   }
 
   async function onMarkComplete() {
@@ -104,13 +100,21 @@ export function TaskViewSheet() {
 
   if (!visible) return null;
 
-  const timeLabel = d
-    ? d.task.allDay
-      ? 'All day'
-      : d.occurrence.startTime
-        ? formatTime(d.occurrence.startTime)
-        : null
-    : null;
+  const whenLabel = (() => {
+    if (!d) return '';
+    if (d.task.deadlineAt) {
+      const at = new Date(d.task.deadlineAt);
+      const key = toDateKey(at);
+      const day = formatDateKey(key, 'EEEE, MMM d');
+      if (!deadlineHasClockTime(d.task.deadlineAt)) return day;
+      const clock = formatTime(`${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`);
+      return `${day} • ${clock}`;
+    }
+    const day = formatDateKey(d.occurrence.date, 'EEEE, MMM d');
+    if (d.task.allDay) return `${day} • All day`;
+    if (d.occurrence.startTime) return `${day} • ${formatTime(d.occurrence.startTime)}`;
+    return day;
+  })();
 
   return (
     <>
@@ -125,17 +129,54 @@ export function TaskViewSheet() {
           />
           <View testID="task-sheet" style={[styles.sheet, { backgroundColor: p.surface, borderColor: p.border }]}>
             <View style={[styles.handle, { backgroundColor: p.border }]} />
-            <View style={styles.header}>
+            <View style={[styles.header, { zIndex: 30 }]}>
               <IconButton testID="task-sheet-close" icon="close" label="Close" onPress={close} />
               <View style={{ flex: 1 }} />
-              <IconButton testID="task-sheet-edit" icon="create-outline" label="Edit" onPress={onEdit} />
+              <IconButton testID="task-sheet-edit" icon="create-outline" label="Edit" onPress={() => void onEdit()} />
               <IconButton
                 testID="task-sheet-more"
                 icon="ellipsis-vertical"
                 label="More"
-                onPress={() => setMenuOpen(true)}
+                onPress={() => setMenuOpen((open) => !open)}
               />
+              {menuOpen ? (
+                <View style={[styles.menu, styles.menuAnchor, { backgroundColor: p.surface, borderColor: p.border }]} testID="task-sheet-menu">
+                  <MenuRow
+                    label={done ? 'Mark as Incomplete' : 'Mark as Complete'}
+                    icon="checkmark-circle-outline"
+                    onPress={onMarkComplete}
+                  />
+                  <MenuRow label="Duplicate" icon="copy-outline" onPress={onDuplicate} />
+                  <MenuRow
+                    label="Move to Folder"
+                    icon="folder-open-outline"
+                    onPress={() => {
+                      setMenuOpen(false);
+                      setFolderOpen(true);
+                    }}
+                  />
+                  <MenuRow label="Edit" icon="create-outline" onPress={() => void onEdit()} />
+                  <View style={[styles.menuDivider, { backgroundColor: p.border }]} />
+                  <MenuRow
+                    label="Delete"
+                    icon="trash-outline"
+                    danger
+                    onPress={() => {
+                      setMenuOpen(false);
+                      setDeleteOpen(true);
+                    }}
+                  />
+                </View>
+              ) : null}
             </View>
+            {menuOpen ? (
+              <Pressable
+                style={[StyleSheet.absoluteFill, { zIndex: 20 }]}
+                onPress={() => setMenuOpen(false)}
+                accessibilityRole="button"
+                accessibilityLabel="Dismiss menu"
+              />
+            ) : null}
 
             {detail.error ? (
               <AppText color={p.error} style={{ padding: spacing.lg }}>
@@ -159,26 +200,46 @@ export function TaskViewSheet() {
                     color={p.priority[d.task.priority]}
                     background={`${p.priority[d.task.priority]}22`}
                   />
+                  {d.occurrence.isCarriedForward ? (
+                    <Badge
+                      label={d.occurrence.carryForwardCount > 1 ? `×${d.occurrence.carryForwardCount}` : 'Carried'}
+                      color={p.warning}
+                      background={p.warningSoft}
+                      icon="return-down-forward"
+                    />
+                  ) : null}
                   {d.rule ? <Badge label={describeRule(d.rule)} color={p.warning} background={p.warningSoft} icon="repeat" /> : null}
                 </View>
                 <AppText variant="display" testID="task-sheet-title">
                   {displayTitle(d)}
                 </AppText>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' }}>
-                  <Icon name="time-outline" size={16} color={p.textSecondary} />
-                  <AppText variant="body">
-                    {formatAssignedOrDate(d.occurrence.date, null, true)}
-                    {timeLabel ? ` • ${timeLabel}` : ''}
-                  </AppText>
+                <View style={{ alignItems: 'flex-start', gap: spacing.sm }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+                    <Icon name="time-outline" size={16} color={p.textSecondary} />
+                    <AppText variant="body" style={{ flex: 1 }}>
+                      {whenLabel}
+                    </AppText>
+                  </View>
+                  {d.task.deadlineReminderOffsetMinutes !== null ? (
+                    <View style={{ marginLeft: 24 }}>
+                      <Badge
+                        label={describeOffsets([d.task.deadlineReminderOffsetMinutes], 'deadline')}
+                        color={p.textSecondary}
+                        background={p.surfaceVariant}
+                        icon="notifications-outline"
+                      />
+                    </View>
+                  ) : startReminderOffsets(d.task).length ? (
+                    <View style={{ marginLeft: 24 }}>
+                      <Badge
+                        label={describeOffsets(startReminderOffsets(d.task))}
+                        color={p.textSecondary}
+                        background={p.surfaceVariant}
+                        icon="notifications-outline"
+                      />
+                    </View>
+                  ) : null}
                 </View>
-                {startReminderOffsets(d.task).length ? (
-                  <Badge
-                    label={describeOffsets(startReminderOffsets(d.task))}
-                    color={p.textSecondary}
-                    background={p.surfaceVariant}
-                    icon="notifications-outline"
-                  />
-                ) : null}
                 {subCounts.total > 0 ? (
                   <View style={{ gap: spacing.sm }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
@@ -203,38 +264,6 @@ export function TaskViewSheet() {
                 ) : null}
               </ScrollView>
             ) : null}
-          </View>
-        </View>
-      </Modal>
-
-      <Modal transparent visible={menuOpen} animationType="fade" onRequestClose={() => setMenuOpen(false)}>
-        <View style={styles.menuBackdrop}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => setMenuOpen(false)} accessibilityRole="button" accessibilityLabel="Dismiss menu" />
-          <View style={[styles.menu, { backgroundColor: p.surface, borderColor: p.border }]} testID="task-sheet-menu">
-            <MenuRow
-              label={done ? 'Mark as Incomplete' : 'Mark as Complete'}
-              icon="checkmark-circle-outline"
-              onPress={onMarkComplete}
-            />
-            <MenuRow label="Duplicate" icon="copy-outline" onPress={onDuplicate} />
-            <MenuRow
-              label="Move to Folder"
-              icon="folder-open-outline"
-              onPress={() => {
-                setMenuOpen(false);
-                setFolderOpen(true);
-              }}
-            />
-            <View style={[styles.menuDivider, { backgroundColor: p.border }]} />
-            <MenuRow
-              label="Delete"
-              icon="trash-outline"
-              danger
-              onPress={() => {
-                setMenuOpen(false);
-                setDeleteOpen(true);
-              }}
-            />
           </View>
         </View>
       </Modal>
@@ -306,7 +335,7 @@ function MenuRow({
   danger,
 }: {
   label: string;
-  icon: 'copy-outline' | 'trash-outline' | 'checkmark-circle-outline' | 'folder-open-outline';
+  icon: 'copy-outline' | 'trash-outline' | 'checkmark-circle-outline' | 'folder-open-outline' | 'create-outline';
   onPress: () => void;
   danger?: boolean;
 }) {
@@ -348,8 +377,8 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.lg,
   },
   handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, marginTop: spacing.sm },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.sm, minHeight: 48 },
-  menuBackdrop: { flex: 1, paddingTop: 72, paddingRight: spacing.lg, alignItems: 'flex-end' },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.sm, minHeight: 48, position: 'relative' },
+  menuAnchor: { position: 'absolute', top: '100%', right: spacing.sm, zIndex: 40 },
   menu: {
     minWidth: 220,
     borderRadius: radius.md,

@@ -64,11 +64,23 @@ export function SubtaskProgressBadge({
   );
 }
 
-/** Compact nested checklist under an agenda row (tick only; open detail to edit). */
+function subDueChip(iso: string, today: string): string {
+  const d = new Date(iso);
+  const key = toDateKey(d);
+  const day = key === today ? 'Today' : formatDateKey(key, 'MMM d');
+  if (!deadlineHasClockTime(iso)) return day;
+  const time = formatTime(`${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`);
+  return `${day} · ${time}`;
+}
+
+/** Compact nested checklist under an agenda row. Ticked rows are grey and struck through, not a completed badge. */
 export function AgendaSubtasks({ nodes, testID }: { nodes: SubtaskNode[]; testID?: string }) {
   const p = useTheme();
   const run = useAction();
+  const services = useServices();
+  const today = todayKey(services.clock);
   const flat = flattenSubtaskTree(nodes);
+  const doneInk = p.scheme === 'dark' ? '#A8AEBE' : '#8A91A4';
   if (!flat.length) return null;
   return (
     <View style={styles.agendaNest} testID={testID} accessibilityLabel="Subtasks">
@@ -79,8 +91,8 @@ export function AgendaSubtasks({ nodes, testID }: { nodes: SubtaskNode[]; testID
             styles.agendaRow,
             {
               marginLeft: n.depth * INDENT,
-              borderColor: p.border,
-              backgroundColor: n.completed ? (p.scheme === 'dark' ? '#3A4158' : '#E6E8EE') : p.surface,
+              borderColor: 'transparent',
+              backgroundColor: 'transparent',
             },
           ]}>
           <Pressable
@@ -91,22 +103,22 @@ export function AgendaSubtasks({ nodes, testID }: { nodes: SubtaskNode[]; testID
             hitSlop={6}
             onPress={() => run((s) => s.subtasks.toggleComplete(n.id))}
             style={styles.miniCheck}>
-            <Icon name={n.completed ? 'checkmark-circle' : 'ellipse-outline'} size={20} color={n.completed ? p.success : p.textSecondary} />
+            <Icon name={n.completed ? 'checkbox' : 'square-outline'} size={18} color={n.completed ? doneInk : p.textSecondary} />
           </Pressable>
-          <View style={{ flex: 1, gap: 1 }}>
-            <AppText
-              variant="caption"
-              numberOfLines={2}
-              style={n.completed ? { textDecorationLine: 'line-through' } : undefined}
-              color={n.completed ? p.textSecondary : p.text}>
-              {n.title}
-            </AppText>
-            {n.deadlineAt ? (
-              <AppText variant="caption" muted numberOfLines={3}>
-                Due {formatDeadline(n.deadlineAt)}
+          <AppText
+            variant="caption"
+            numberOfLines={1}
+            style={[{ flex: 1, minWidth: 0 }, n.completed ? { textDecorationLine: 'line-through' } : undefined]}
+            color={n.completed ? doneInk : p.text}>
+            {n.title}
+          </AppText>
+          {n.deadlineAt && !n.completed ? (
+            <View style={[styles.dueChip, { backgroundColor: `${p.primary}18` }]}>
+              <AppText variant="caption" color={p.primary} numberOfLines={1}>
+                {subDueChip(n.deadlineAt, today)}
               </AppText>
-            ) : null}
-          </View>
+            </View>
+          ) : null}
         </View>
       ))}
     </View>
@@ -134,6 +146,7 @@ export function SubtaskEditor({
   readOnly,
   testID = 'subtasks',
   scrollRef,
+  sheet = false,
 }: {
   occurrenceId: string;
   nodes: SubtaskNode[];
@@ -141,6 +154,8 @@ export function SubtaskEditor({
   testID?: string;
   /** Parent scroll view. Focusing the new-subtask field scrolls it above the keyboard. */
   scrollRef?: RefObject<ComponentRef<typeof ScrollView> | null>;
+  /** Edit-task popup: checklist with due chips and remove, not the full composer. */
+  sheet?: boolean;
 }) {
   const p = useTheme();
   const run = useAction();
@@ -159,7 +174,9 @@ export function SubtaskEditor({
   const { total, completed } = countSubtasks(nodes);
   const composerRef = useRef<ComponentRef<typeof View>>(null);
   const composerFocused = useRef(false);
-  const [listOpen, setListOpen] = useState(false);
+  const skipPickerClose = useRef(false);
+  const [listOpen, setListOpen] = useState(sheet);
+  const [sheetAdding, setSheetAdding] = useState(false);
   const revealComposer = useCallback(() => {
     const scroll = scrollRef?.current;
     const anchor = composerRef.current;
@@ -199,6 +216,7 @@ export function SubtaskEditor({
       setDraftNotes('');
       setDraftDeadline(null);
       setParentId(null);
+      setSheetAdding(false);
     }
   }
 
@@ -221,26 +239,34 @@ export function SubtaskEditor({
       style={[styles.editor, { borderColor: p.border, backgroundColor: p.surface }]}
       testID={testID}
       accessibilityLabel="Subtask checklist under main task">
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded: listOpen }}
-        accessibilityLabel={listOpen ? 'Collapse subtasks' : 'Expand subtasks'}
-        onPress={() => setListOpen((v) => !v)}
-        style={styles.editorHeader}
-        testID={`${testID}-toggle`}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+      {sheet ? (
+        <View style={styles.editorHeader}>
           <AppText variant="label" muted>
-            SUBTASKS{total ? ` · ${completed}/${total}` : ''}
+            SUBTASKS{total ? ` (${completed}/${total})` : ''}
           </AppText>
-          <Icon name={listOpen ? 'chevron-up' : 'chevron-down'} size={18} color={p.textSecondary} />
         </View>
-        <AppText variant="caption" muted>
-          Nested under this main task
-        </AppText>
-      </Pressable>
-      {listOpen ? (<>
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: listOpen }}
+          accessibilityLabel={listOpen ? 'Collapse subtasks' : 'Expand subtasks'}
+          onPress={() => setListOpen((v) => !v)}
+          style={styles.editorHeader}
+          testID={`${testID}-toggle`}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <AppText variant="label" muted>
+              SUBTASKS{total ? ` · ${completed}/${total}` : ''}
+            </AppText>
+            <Icon name={listOpen ? 'chevron-up' : 'chevron-down'} size={18} color={p.textSecondary} />
+          </View>
+          <AppText variant="caption" muted>
+            Nested under this main task
+          </AppText>
+        </Pressable>
+      )}
+      {sheet || listOpen ? (<>
 
-      {flat.length === 0 ? (
+      {!sheet && flat.length === 0 ? (
         <AppText muted style={{ paddingHorizontal: spacing.md, paddingBottom: spacing.sm }}>
           Break this task into smaller steps. Nest under a subtask for a third layer.
         </AppText>
@@ -256,12 +282,13 @@ export function SubtaskEditor({
               marginLeft: spacing.md + n.depth * INDENT,
               marginRight: spacing.md,
               marginBottom: spacing.xs,
-              borderWidth: 1,
+              alignItems: sheet ? 'center' : 'flex-start',
+              borderWidth: sheet ? 0 : 1,
               borderRadius: radius.md,
-              backgroundColor: n.completed ? (p.scheme === 'dark' ? '#3A4158' : '#E6E8EE') : p.surface,
+              backgroundColor: sheet ? 'transparent' : n.completed ? (p.scheme === 'dark' ? '#3A4158' : '#E6E8EE') : p.surface,
             },
           ]}>
-          {editingId === n.id ? (
+          {!sheet && editingId === n.id ? (
             <View style={{ flex: 1, gap: spacing.sm, paddingVertical: spacing.sm }}>
               <Input testID={`${testID}-edit-title`} value={editTitle} onChangeText={setEditTitle} placeholder="Title" maxLength={200} />
               <Input testID={`${testID}-edit-notes`} value={editNotes} onChangeText={setEditNotes} placeholder="Details / notes" multiline />
@@ -294,6 +321,53 @@ export function SubtaskEditor({
                 <Button testID={`${testID}-save-edit`} label="Save" compact onPress={saveEdit} disabled={!editTitle.trim()} style={{ flex: 1 }} />
               </View>
             </View>
+          ) : sheet ? (
+            <>
+              <Pressable
+                testID={`${testID}-toggle-${n.id}`}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: n.completed }}
+                accessibilityLabel={n.completed ? `Mark ${n.title} not completed` : `Mark ${n.title} completed`}
+                onPress={() => run((s) => s.subtasks.toggleComplete(n.id))}
+                style={styles.miniCheck}>
+                <Icon
+                  name={n.completed ? 'checkbox' : 'square-outline'}
+                  size={20}
+                  color={n.completed ? (p.scheme === 'dark' ? '#A8AEBE' : '#8A91A4') : p.primary}
+                />
+              </Pressable>
+              <AppText
+                numberOfLines={1}
+                style={[{ flex: 1, minWidth: 0 }, n.completed ? { textDecorationLine: 'line-through' } : undefined]}
+                color={n.completed ? (p.scheme === 'dark' ? '#A8AEBE' : '#8A91A4') : p.text}>
+                {n.title}
+              </AppText>
+              <Pressable
+                testID={`${testID}-deadline-${n.id}`}
+                accessibilityRole="button"
+                accessibilityLabel={n.deadlineAt ? `Due ${subDueChip(n.deadlineAt, today)}` : `Set due date for ${n.title}`}
+                onPress={() => {
+                  setEditingId(n.id);
+                  setEditTitle(n.title);
+                  setEditNotes(n.notes);
+                  setEditDeadline(n.deadlineAt);
+                  setPicker('editDate');
+                }}
+                style={[styles.dueChip, { backgroundColor: n.deadlineAt ? `${p.primary}18` : p.surfaceVariant }]}>
+                <AppText variant="caption" color={n.deadlineAt ? p.primary : p.textSecondary} numberOfLines={1}>
+                  {n.deadlineAt ? subDueChip(n.deadlineAt, today) : 'Due'}
+                </AppText>
+              </Pressable>
+              <Pressable
+                testID={`${testID}-delete-${n.id}`}
+                accessibilityRole="button"
+                accessibilityLabel={`Delete ${n.title}`}
+                hitSlop={8}
+                onPress={() => remove(n.id, n.title)}
+                style={styles.iconHit}>
+                <AppText color={p.textSecondary}>×</AppText>
+              </Pressable>
+            </>
           ) : (
             <>
               <Pressable
@@ -304,7 +378,7 @@ export function SubtaskEditor({
                 onPress={() => run((s) => s.subtasks.toggleComplete(n.id))}
                 style={styles.miniCheck}
                 disabled={readOnly}>
-                <Icon name={n.completed ? 'checkmark-circle' : 'ellipse-outline'} size={22} color={n.completed ? p.success : p.textSecondary} />
+                <Icon name={n.completed ? 'checkbox' : 'square-outline'} size={20} color={n.completed ? (p.scheme === 'dark' ? '#A8AEBE' : '#8A91A4') : p.textSecondary} />
               </Pressable>
               <View style={{ flex: 1, paddingVertical: spacing.sm, gap: 2 }}>
                 <AppText style={n.completed ? { textDecorationLine: 'line-through' } : undefined} color={n.completed ? p.textSecondary : p.text}>
@@ -366,7 +440,32 @@ export function SubtaskEditor({
         </View>
       ))}
 
-      {!readOnly ? (
+      {!readOnly && sheet ? (
+        <View style={{ paddingHorizontal: spacing.md, paddingBottom: spacing.sm, gap: spacing.xs }}>
+          {sheetAdding ? (
+            <View style={styles.addRow}>
+              <Input
+                testID={`${testID}-new-title`}
+                value={draft}
+                onChangeText={setDraft}
+                placeholder="Subtask title"
+                maxLength={200}
+                autoFocus
+                onSubmitEditing={() => void add()}
+                style={{ flex: 1 }}
+              />
+              <Button testID={`${testID}-add`} label="Add" compact onPress={() => void add()} disabled={!draft.trim()} />
+            </View>
+          ) : (
+            <Pressable testID={`${testID}-add-open`} accessibilityRole="button" onPress={() => setSheetAdding(true)}>
+              <AppText color={p.primary} style={{ fontWeight: '600' }}>
+                + Add subtask
+              </AppText>
+            </Pressable>
+          )}
+        </View>
+      ) : null}
+      {!readOnly && !sheet ? (
         <View ref={composerRef} collapsable={false} style={[styles.addBlock, { borderTopColor: p.border }]}>
           {parentId ? (
             <View style={styles.nestBanner}>
@@ -461,14 +560,33 @@ export function SubtaskEditor({
         value={editParts.date}
         today={today}
         title="Subtask deadline"
-        onChange={(d) => setEditDeadline(combineDateTime(d, editParts.time).toISOString())}
-        onClose={() => setPicker(null)}
+        onChange={(d) => {
+          const iso = combineDateTime(d, editParts.time).toISOString();
+          setEditDeadline(iso);
+          if (sheet && editingId) void run((s) => s.subtasks.update(editingId, { deadlineAt: iso }));
+          if (sheet) {
+            skipPickerClose.current = true;
+            setPicker('editTime');
+          }
+        }}
+        onClose={() => {
+          if (skipPickerClose.current) {
+            skipPickerClose.current = false;
+            return;
+          }
+          setPicker(null);
+        }}
       />
       <TimePickerModal
         visible={picker === 'editTime'}
         value={editParts.time}
         title="Deadline time"
-        onChange={(t) => editParts.date && setEditDeadline(combineDateTime(editParts.date, t).toISOString())}
+        onChange={(t) => {
+          if (!editParts.date) return;
+          const iso = combineDateTime(editParts.date, t).toISOString();
+          setEditDeadline(iso);
+          if (sheet && editingId) void run((s) => s.subtasks.update(editingId, { deadlineAt: iso }));
+        }}
         onClose={() => setPicker(null)}
       />
     </View>
@@ -487,15 +605,21 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   agendaNest: { paddingBottom: spacing.xs, gap: 2 },
+  dueChip: {
+    borderRadius: radius.pill,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    flexShrink: 0,
+    maxWidth: 140,
+  },
   agendaRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
-    marginVertical: 2,
-    borderWidth: 1,
-    borderRadius: radius.md,
+    paddingHorizontal: spacing.xs,
+    paddingVertical: 2,
+    marginVertical: 1,
+    borderWidth: 0,
   },
   miniCheck: { width: TOUCH * 0.7, height: TOUCH * 0.7, alignItems: 'center', justifyContent: 'center' },
   editor: { borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },

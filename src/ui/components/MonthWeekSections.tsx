@@ -189,6 +189,7 @@ export function MonthWeekSections({
                           key={a.occurrence.id}
                           a={a}
                           showDate
+                          lineMeta
                           testID={`${testID}-${w.key}-task-${i}`}
                         />
                       ))}

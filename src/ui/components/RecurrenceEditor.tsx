@@ -55,12 +55,15 @@ export function RecurrenceEditor({
   today,
   onChange,
   disabled,
+  compact = false,
 }: {
   value: RecurrenceInput | null;
   startDate: DateKey;
   today: DateKey;
   onChange: (v: RecurrenceInput | null) => void;
   disabled?: boolean;
+  /** Popup editors match event-edit.jpeg: Repeat dropdown only. Series end stays on the full editor. */
+  compact?: boolean;
 }) {
   const p = useTheme();
   const [endPicker, setEndPicker] = useState(false);
@@ -175,7 +178,7 @@ export function RecurrenceEditor({
         onChange={onChange}
         onClose={() => setCustomSheetOpen(false)}
       />
-      {value && shown !== 'custom' ? (
+      {value && shown !== 'custom' && !compact ? (
         <Field label="Ends">
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.sm }}>
             <Chip testID="repeat-end-never" label="Never" selected={mode === 'never'} onPress={() => setEndMode('never')} />

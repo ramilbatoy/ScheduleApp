@@ -1,11 +1,11 @@
 import { router, Stack } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 
 import { combineDateTime, deadlineHasClockTime, formatDateKey, formatTime, nowTimeOfDay, toDateKey, todayKey } from '@/domain/dates';
 import { isNamedPriority, type DateKey, type ItemKind, type SubtaskNode, type TimeOfDay } from '@/domain/models';
 import { CATEGORY_PALETTE } from '@/domain/services/categoryService';
-import { describeOffset, describeOffsets, startReminderOffsets } from '@/domain/services/reminderService';
+import { describeOffset, startReminderOffsets } from '@/domain/services/reminderService';
 import { normalizeStartReminders, type EditScope, type ItemInput } from '@/domain/services/taskService';
 import { useAppStore, useServices, useSettings } from '@/state/appStore';
 
@@ -15,7 +15,7 @@ import { FolderSelectDropdown } from '../components/FolderSelectDropdown';
 import { DatePickerModal, OptionsModal, TimePickerModal } from '../components/Pickers';
 import { PrioritySelectDropdown } from '../components/PrioritySelectDropdown';
 import { ReminderAlertModal } from '../components/ReminderAlertModal';
-import { AppText, Button, Card, Chip, ErrorState, Field, Icon, Input, LoadingState, Segmented, SelectButton, SwitchRow } from '../components/primitives';
+import { AppText, Badge, Button, Card, Chip, ErrorState, Field, Icon, Input, LoadingState, Segmented, SelectButton } from '../components/primitives';
 import { ReadyScreen } from '../components/ReadyScreen';
 import { RecurrenceEditor } from '../components/RecurrenceEditor';
 import { SubtaskEditor } from '../components/SubtaskList';
@@ -123,10 +123,8 @@ function ItemFormReady({
   );
 }
 
-function dueChipLabel(date: DateKey | null, time: TimeOfDay | null, today: DateKey): string | null {
-  if (!date) return null;
-  const day = date === today ? `Today • ${formatDateKey(date, 'MMM d')}` : formatDateKey(date, 'EEE, MMM d');
-  return time ? `${day}` : day;
+function dayChipLabel(date: DateKey, today: DateKey): string {
+  return date === today ? `Today • ${formatDateKey(date, 'MMM d')}` : formatDateKey(date, 'EEE, MMM d');
 }
 
 function Form({
@@ -166,9 +164,9 @@ function Form({
   const [makingFolder, setMakingFolder] = useState(false);
   const [makingCategory, setMakingCategory] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState('');
-  const [attendeeDraft, setAttendeeDraft] = useState('');
   const [draftSubs, setDraftSubs] = useState<DraftSubtask[]>([]);
   const [draftSubKey, setDraftSubKey] = useState<string | null>(null);
+  const skipPickerClose = useRef(false);
   const [priorityTouched, setPriorityTouched] = useState(editing ? initial.priorityExplicit !== false : false);
   const categories = useQuery((s) => s.categories.list(), []);
   const folders = useQuery((s) => s.folders.list(), []);
@@ -182,6 +180,20 @@ function Form({
     async (s): Promise<SubtaskNode[]> => (occurrenceId && v.kind === 'task' ? s.subtasks.treeForOccurrence(occurrenceId) : []),
     [occurrenceId, v.kind],
   );
+  const detailQ = useQuery(async (s) => (occurrenceId ? s.tasks.getDetail(occurrenceId) : null), [occurrenceId]);
+  const carryCount = detailQ.data?.occurrence.isCarriedForward ? detailQ.data.occurrence.carryForwardCount : 0;
+
+  function closePicker() {
+    if (skipPickerClose.current) {
+      skipPickerClose.current = false;
+      return;
+    }
+    setPicker(null);
+  }
+  function chainPicker(next: NonNullable<typeof picker>) {
+    skipPickerClose.current = true;
+    setPicker(next);
+  }
   const occurrenceOnly = editing && recurring && scope === 'occurrence';
   const isEvent = v.kind === 'event';
   const set = (patch: Partial<ItemInput>) => setV((cur) => ({ ...cur, ...patch }));
@@ -196,11 +208,6 @@ function Form({
   const category = categories.data?.find((c) => c.id === v.categoryId) ?? null;
   const folder = folders.data?.find((f) => f.id === v.folderId) ?? null;
   const inheriting = v.priorityExplicit === false && !!v.folderId;
-  const attendees = (v.attendees ?? '')
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
-
   const title = useMemo(() => {
     if (!editing) return isEvent ? 'New Event' : 'New Task';
     if (occurrenceOnly) return 'Edit this occurrence';
@@ -267,18 +274,6 @@ function Form({
     }
   }
 
-  function addAttendee() {
-    const next = attendeeDraft.trim();
-    if (!next) return;
-    const list = [...attendees, next];
-    set({ attendees: list.join(', ') });
-    setAttendeeDraft('');
-  }
-
-  function removeAttendee(email: string) {
-    set({ attendees: attendees.filter((a) => a !== email).join(', ') || null });
-  }
-
   function addDraftSubtask() {
     setDraftSubs((cur) => [
       ...cur,
@@ -289,7 +284,10 @@ function Form({
   const activeDraft = draftSubs.find((d) => d.key === draftSubKey) ?? null;
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: p.background }} behavior="padding" keyboardVerticalOffset={Platform.OS === 'ios' ? 64 : 0}>
+    <KeyboardAvoidingView
+      style={{ flex: embedded ? undefined : 1, backgroundColor: embedded ? p.surface : p.background }}
+      behavior="padding"
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 64 : 0}>
       {embedded ? null : <Stack.Screen options={{ title }} />}
       {embedded ? (
         <View style={[styles.sheetHeader, { borderBottomColor: p.border }]}>
@@ -310,7 +308,11 @@ function Form({
       <ScrollView
         ref={scrollRef}
         automaticallyAdjustKeyboardInsets
-        contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, paddingBottom: 160 }}
+        contentContainerStyle={{
+          padding: embedded ? spacing.md : spacing.lg,
+          gap: embedded ? spacing.sm : spacing.lg,
+          paddingBottom: embedded ? spacing.xl : 160,
+        }}
         keyboardShouldPersistTaps="handled">
         {occurrenceOnly ? (
           <Card style={{ backgroundColor: p.infoSoft, borderColor: p.infoSoft }}>
@@ -330,7 +332,20 @@ function Form({
           />
         ) : null}
 
-        <Field label="Title" error={error && /title/i.test(error) ? error : null}>
+        <View style={{ gap: spacing.xs }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
+            <AppText variant="label" muted>
+              {editing && !isEvent ? 'TITLE' : 'Title'}
+            </AppText>
+            {carryCount > 0 ? (
+              <Badge
+                label={`×${carryCount}`}
+                color={p.warning}
+                background={p.warningSoft}
+                icon="return-down-forward"
+              />
+            ) : null}
+          </View>
           <Input
             testID="input-title"
             value={v.title}
@@ -339,84 +354,117 @@ function Form({
             autoFocus={!editing}
             maxLength={200}
           />
-        </Field>
+          {error && /title/i.test(error) ? (
+            <AppText variant="caption" color={p.error}>
+              {error}
+            </AppText>
+          ) : null}
+        </View>
 
         {isEvent ? (
           <>
-            <Field label="Date & Time">
-              <SwitchRow
-                testID="toggle-all-day"
-                label="All-day"
-                value={v.allDay}
-                onChange={(allDay) => set({ allDay, ...(allDay ? { startTime: null, endTime: null } : {}) })}
-              />
-              <AppText variant="caption" muted style={{ marginTop: spacing.sm }}>
-                Starts
-              </AppText>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.xs }}>
-                <Chip
-                  testID="input-date"
-                  label={v.date === today ? `Today • ${formatDateKey(v.date, 'MMM d')}` : formatDateKey(v.date, 'EEE, MMM d')}
-                  selected
-                  onPress={() => setPicker('date')}
-                />
+            <View style={{ gap: spacing.sm }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <AppText variant="label" muted>
+                  Date & Time
+                </AppText>
+                <View testID="toggle-all-day" style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+                  <AppText variant="label">All-day</AppText>
+                  <Switch
+                    value={v.allDay}
+                    onValueChange={(allDay) => set({ allDay, ...(allDay ? { startTime: null, endTime: null } : {}) })}
+                    trackColor={{ true: p.primary, false: p.border }}
+                    thumbColor={p.onPrimary}
+                  />
+                </View>
+              </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+                <AppText variant="caption" muted style={{ width: 44 }}>
+                  Starts
+                </AppText>
+                <Chip testID="input-date" icon="calendar-outline" label={dayChipLabel(v.date, today)} selected onPress={() => setPicker('date')} />
                 {!v.allDay ? (
                   <Chip
                     testID="input-start"
+                    icon="time-outline"
                     label={v.startTime ? formatTime(v.startTime) : 'Time'}
                     selected={!!v.startTime}
                     onPress={() => setPicker('start')}
                   />
                 ) : null}
               </View>
-              <AppText variant="caption" muted style={{ marginTop: spacing.sm }}>
-                Ends
-              </AppText>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.xs }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+                <AppText variant="caption" muted style={{ width: 44 }}>
+                  Ends
+                </AppText>
                 <Chip
                   testID="input-end-date"
-                  label={formatDateKey(v.endDate ?? v.date, 'EEE, MMM d')}
+                  icon="calendar-outline"
+                  label={dayChipLabel(v.endDate ?? v.date, today)}
                   selected
                   onPress={() => setPicker('endDate')}
                 />
                 {!v.allDay ? (
                   <Chip
                     testID="input-end"
+                    icon="time-outline"
                     label={v.endTime ? formatTime(v.endTime) : 'Time'}
                     selected={!!v.endTime}
                     onPress={() => setPicker('end')}
                   />
                 ) : null}
               </View>
-            </Field>
+            </View>
 
-            <Field
-              label="Reminder"
-              hint={settings.notificationsEnabled ? undefined : 'Notifications are turned off in Settings.'}>
-              <SelectButton
-                testID="input-reminder"
-                icon="notifications-outline"
-                placeholder="+ Add reminder"
-                value={(() => {
-                  const offs = startReminderOffsets({
+            <Field label="Reminder" hint={settings.notificationsEnabled ? undefined : 'Notifications are turned off in Settings.'}>
+              <ReminderChips
+                selected={startReminderOffsets({
+                  reminderOffsetMinutes: v.reminderOffsetMinutes,
+                  reminderOffsets: v.reminderOffsets ?? null,
+                })}
+                kind="start"
+                addTestID="input-reminder"
+                presetLabel={
+                  startReminderOffsets({
+                    reminderOffsetMinutes: v.reminderOffsetMinutes,
+                    reminderOffsets: v.reminderOffsets ?? null,
+                  }).includes(0)
+                    ? undefined
+                    : 'At start time'
+                }
+                onOpen={() => setPicker('reminder')}
+                onPreset={() => {
+                  const cur = startReminderOffsets({
                     reminderOffsetMinutes: v.reminderOffsetMinutes,
                     reminderOffsets: v.reminderOffsets ?? null,
                   });
-                  return offs.length ? describeOffsets(offs) : null;
-                })()}
-                onPress={() => setPicker('reminder')}
-                onClear={() => set({ reminderOffsetMinutes: null, reminderOffsets: null, reminderModes: null })}
+                  set(normalizeStartReminders([...cur, 0], null));
+                }}
+                onRemove={(minutes) => {
+                  const cur = startReminderOffsets({
+                    reminderOffsetMinutes: v.reminderOffsetMinutes,
+                    reminderOffsets: v.reminderOffsets ?? null,
+                  });
+                  set(normalizeStartReminders(cur.filter((m) => m !== minutes), null));
+                }}
               />
             </Field>
 
             <View style={{ flexDirection: 'row', gap: spacing.md }}>
               <View style={{ flex: 1 }}>
-                <Field label="Repeat">
-                  <RecurrenceEditor value={v.recurrence} startDate={v.date} today={today} onChange={(recurrence) => set({ recurrence })} disabled={occurrenceOnly} />
+                <Field label="Repeat:">
+                  <RecurrenceEditor
+                    value={v.recurrence}
+                    startDate={v.date}
+                    today={today}
+                    onChange={(recurrence) => set({ recurrence })}
+                    disabled={occurrenceOnly}
+                    compact={!!embedded}
+                  />
                 </Field>
               </View>
               <View style={{ flex: 1, opacity: occurrenceOnly ? 0.5 : 1 }} pointerEvents={occurrenceOnly ? 'none' : 'auto'}>
-                <Field label="Category">
+                <Field label="Category:">
                   <SelectButton
                     testID="input-category"
                     icon="pricetag-outline"
@@ -435,80 +483,80 @@ function Form({
               </View>
             </View>
 
-            <Field label="Attendees (optional)">
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginBottom: spacing.sm }}>
-                {attendees.map((a) => (
-                  <Chip key={a} label={a} selected onPress={() => removeAttendee(a)} />
-                ))}
-              </View>
-              <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'center' }}>
+            <Field label="Location (optional)">
+              <View style={[styles.iconField, { borderColor: p.border }]}>
+                <Icon name="videocam-outline" size={18} color={p.textSecondary} />
                 <Input
-                  testID="input-attendees"
-                  value={attendeeDraft}
-                  onChangeText={setAttendeeDraft}
-                  placeholder="Add attendees or email..."
-                  style={{ flex: 1 }}
-                  onSubmitEditing={addAttendee}
-                  returnKeyType="done"
+                  testID="input-location"
+                  value={v.location ?? ''}
+                  onChangeText={(location) => set({ location })}
+                  placeholder="Add location or meeting link..."
+                  style={styles.iconFieldInput}
                 />
-                <Button label="Add" compact tone="secondary" onPress={addAttendee} testID="attendee-add" />
               </View>
             </Field>
 
-            <Field label="Location (optional)">
-              <Input
-                testID="input-location"
-                value={v.location ?? ''}
-                onChangeText={(location) => set({ location })}
-                placeholder="Add location or meeting link..."
-              />
+            <Field label="Attendees (optional)">
+              <View style={[styles.iconField, { borderColor: p.border }]}>
+                <Icon name="people-outline" size={18} color={p.textSecondary} />
+                <Input
+                  testID="input-attendees"
+                  value={v.attendees ?? ''}
+                  onChangeText={(attendees) => set({ attendees: attendees.length ? attendees : null })}
+                  placeholder="name@email.com, ..."
+                  style={styles.iconFieldInput}
+                />
+              </View>
             </Field>
           </>
         ) : (
           <>
-            {/* Task create/edit: Due default None; no start-time UI; Reminder only with due. */}
-            <Field label="Due Date" hint="Assigned day is today. Due is optional.">
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+            <Field label={editing ? 'DUE DATE & REMINDER' : 'Due Date'}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm }}>
                 <Chip
                   testID="input-deadline-date"
-                  label={dueChipLabel(deadlineDate, deadlineTime, today) ?? 'None'}
+                  icon="calendar-outline"
+                  label={deadlineDate ? dayChipLabel(deadlineDate, today) : 'Date'}
                   selected={!!deadlineDate}
                   onPress={() => setPicker('deadlineDate')}
                 />
+                <Chip
+                  testID="input-deadline-time"
+                  icon={editing ? 'time-outline' : 'notifications-outline'}
+                  label={deadlineTime ? formatTime(deadlineTime) : 'Time'}
+                  selected={!!deadlineTime}
+                  onPress={() => setPicker('deadlineTime')}
+                />
                 {deadlineDate ? (
-                  <Chip
-                    testID="input-deadline-time"
-                    label={deadlineTime ? formatTime(deadlineTime) : 'Time'}
-                    selected={!!deadlineTime}
-                    onPress={() => setPicker('deadlineTime')}
-                  />
-                ) : null}
-                {deadlineDate ? (
-                  <Chip
+                  <Pressable
                     testID="clear-deadline"
-                    label="Clear"
+                    accessibilityRole="button"
+                    accessibilityLabel="Clear due date"
                     onPress={() => set({ deadlineAt: null, deadlineReminderOffsetMinutes: null })}
-                  />
+                    hitSlop={6}>
+                    <AppText color={p.textSecondary}>×</AppText>
+                  </Pressable>
                 ) : null}
               </View>
+              {editing ? null : (
+                <AppText variant="label" muted style={{ marginTop: spacing.sm, marginBottom: spacing.xs }}>
+                  Reminder
+                </AppText>
+              )}
+              <ReminderChips
+                selected={v.deadlineReminderOffsetMinutes !== null ? [v.deadlineReminderOffsetMinutes] : []}
+                kind="deadline"
+                addTestID="input-deadline-reminder"
+                presetLabel={v.deadlineReminderOffsetMinutes === 0 ? undefined : 'At due time'}
+                onOpen={() => setPicker('deadlineReminder')}
+                onPreset={() => set({ deadlineReminderOffsetMinutes: 0 })}
+                onRemove={() => set({ deadlineReminderOffsetMinutes: null })}
+              />
             </Field>
-
-            {deadlineDate ? (
-              <Field label="Reminder">
-                <SelectButton
-                  testID="input-deadline-reminder"
-                  icon="notifications-outline"
-                  placeholder="+ Add reminder"
-                  value={v.deadlineReminderOffsetMinutes !== null ? describeOffset(v.deadlineReminderOffsetMinutes, 'deadline') : null}
-                  onPress={() => setPicker('deadlineReminder')}
-                  onClear={() => set({ deadlineReminderOffsetMinutes: null })}
-                />
-              </Field>
-            ) : null}
 
             <View style={{ flexDirection: 'row', gap: spacing.md, opacity: occurrenceOnly ? 0.5 : 1 }} pointerEvents={occurrenceOnly ? 'none' : 'auto'}>
               <View style={{ flex: 1 }}>
-                <Field label="Folder">
+                <Field label={editing ? 'FOLDER' : 'Folder:'}>
                   <FolderSelectDropdown
                     testID="input-folder"
                     folders={folders.data ?? []}
@@ -540,7 +588,7 @@ function Form({
                 </Field>
               </View>
               <View style={{ flex: 1 }}>
-                <Field label="Priority">
+                <Field label={editing ? 'PRIORITY' : 'Priority:'}>
                   <PrioritySelectDropdown
                     testID="input-priority"
                     value={v.priority}
@@ -558,12 +606,13 @@ function Form({
             </View>
 
             {editing && occurrenceId ? (
-              <SubtaskEditor occurrenceId={occurrenceId} nodes={subtasks.data ?? []} testID="edit-subtasks" scrollRef={scrollRef} />
+              <SubtaskEditor occurrenceId={occurrenceId} nodes={subtasks.data ?? []} testID="edit-subtasks" scrollRef={scrollRef} sheet={!!embedded} />
             ) : (
               <Field label="Subtasks">
                 <View style={{ borderWidth: StyleSheet.hairlineWidth, borderColor: p.border, borderRadius: radius.md, padding: spacing.sm, gap: spacing.sm }}>
                   {draftSubs.map((d) => (
                     <View key={d.key} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+                      <Icon name="radio-button-off" size={18} color={p.textSecondary} />
                       <Input
                         testID={`draft-sub-title-${d.key}`}
                         value={d.title}
@@ -602,11 +651,11 @@ function Form({
           </>
         )}
 
-        <Field label="Notes (optional)">
+        <Field label={editing && !isEvent ? 'NOTES' : 'Notes (optional)'}>
           <Input testID="input-notes" value={v.notes} onChangeText={(notes) => set({ notes })} placeholder="Add notes..." multiline />
         </Field>
 
-        {!isEvent && editing ? (
+        {!isEvent && editing && !embedded ? (
           <View style={{ opacity: occurrenceOnly ? 0.5 : 1 }} pointerEvents={occurrenceOnly ? 'none' : 'auto'}>
             <Field label="Repeat">
               <RecurrenceEditor value={v.recurrence} startDate={v.date} today={today} onChange={(recurrence) => set({ recurrence })} disabled={occurrenceOnly} />
@@ -689,7 +738,7 @@ function Form({
         visible={picker === 'deadlineTime'}
         value={deadlineTime}
         title="Pick a time"
-        onChange={(t) => deadlineDate && set({ deadlineAt: combineDateTime(deadlineDate, t).toISOString() })}
+        onChange={(t) => set({ deadlineAt: combineDateTime(deadlineDate ?? v.date, t).toISOString() })}
         onClose={() => setPicker(null)}
       />
       <DatePickerModal
@@ -700,9 +749,9 @@ function Form({
         onChange={(date) => {
           if (!draftSubKey) return;
           setDraftSubs((cur) => cur.map((x) => (x.key === draftSubKey ? { ...x, date } : x)));
-          setPicker('draftSubTime');
+          chainPicker('draftSubTime');
         }}
-        onClose={() => setPicker(null)}
+        onClose={closePicker}
       />
       <TimePickerModal
         visible={picker === 'draftSubTime'}
@@ -875,7 +924,55 @@ function CategoryQuickCreate({
   );
 }
 
+function ReminderChips({
+  selected,
+  kind,
+  onOpen,
+  onRemove,
+  onPreset,
+  presetLabel,
+  addTestID,
+}: {
+  selected: number[];
+  kind: 'start' | 'deadline';
+  onOpen: () => void;
+  onRemove: (minutes: number) => void;
+  onPreset?: () => void;
+  presetLabel?: string;
+  addTestID: string;
+}) {
+  const p = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' }}>
+      {selected.map((m) => (
+        <View key={`${kind}-${m}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+          <Chip label={describeOffset(m, kind)} selected icon="notifications-outline" onPress={onOpen} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Remove ${describeOffset(m, kind)}`}
+            onPress={() => onRemove(m)}
+            hitSlop={6}
+            testID={`clear-reminder-${m}`}>
+            <AppText color={p.textSecondary}>×</AppText>
+          </Pressable>
+        </View>
+      ))}
+      {presetLabel && onPreset ? <Chip label={presetLabel} onPress={onPreset} /> : null}
+      <Chip testID={addTestID} label="+ Add reminder" onPress={onOpen} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  iconField: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.md,
+    paddingLeft: spacing.md,
+  },
+  iconFieldInput: { flex: 1, borderWidth: 0, paddingHorizontal: 0 },
   sheetHeader: {
     flexDirection: 'row',
     alignItems: 'center',

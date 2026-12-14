@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { formatDateKey, formatDeadline, formatTime, todayKey } from '@/domain/dates';
+import { deadlineHasClockTime, formatDateKey, formatDeadline, formatTime, toDateKey, todayKey } from '@/domain/dates';
 import type { Agenda } from '@/domain/models';
 import { agendaPriority, displayTitle, formatOverdueLabels, isOverdue, overdueTimeline } from '@/domain/services/agendaService';
 import { agendaAppearsCompleted } from '@/domain/services/subtaskService';
@@ -110,6 +110,88 @@ export function ItemBadges({
   );
 }
 
+/** Due line for Day / Week / Month task cards: time when it is this row's day, otherwise date and time. */
+function plannerDueLabel(a: Agenda, today: string, showDate?: boolean): string | null {
+  if (a.task.deadlineAt) {
+    const d = new Date(a.task.deadlineAt);
+    const key = toDateKey(d);
+    const hasTime = deadlineHasClockTime(a.task.deadlineAt);
+    const time = hasTime
+      ? formatTime(`${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`)
+      : null;
+    const sameDay = key === a.occurrence.date && !showDate;
+    if (sameDay) return time ?? formatDateKey(key, 'MMM d');
+    const day = key === today ? 'Today' : formatDateKey(key, 'MMM d');
+    return time ? `${day} · ${time}` : day;
+  }
+  if (showDate) return formatDateKey(a.occurrence.date, 'MMM d');
+  if (a.occurrence.startTime) return formatTime(a.occurrence.startTime);
+  return null;
+}
+
+/** One line under a Day / Week / Month task title: folder, due, subtask expand, carry. No priority label. */
+function PlannerTaskMeta({
+  a,
+  showDate,
+  subsOpen,
+  onToggleSubs,
+  testID,
+}: {
+  a: Agenda;
+  showDate?: boolean;
+  subsOpen: boolean;
+  onToggleSubs: () => void;
+  testID?: string;
+}) {
+  const p = useTheme();
+  const services = useAppStore((s) => s.services);
+  const today = services ? todayKey(services.clock) : '';
+  const due = plannerDueLabel(a, today, showDate);
+  const carried = a.occurrence.isCarriedForward && a.occurrence.status === 'pending';
+  const ink = p.textSecondary;
+  return (
+    <View style={styles.metaLine}>
+      {a.folder ? (
+        <Pressable
+          testID={testID ? `${testID}-folder` : undefined}
+          accessibilityRole="button"
+          accessibilityLabel={`Open folder ${a.folder.name}`}
+          onPress={() => router.push({ pathname: '/folder/[id]', params: { id: a.folder!.id } })}
+          style={styles.metaBit}>
+          <Ionicons name="folder-outline" size={14} color={ink} />
+          <AppText variant="caption" color={ink} numberOfLines={1} style={{ flexShrink: 1 }}>
+            {a.folder.name}
+          </AppText>
+        </Pressable>
+      ) : null}
+      {due ? (
+        <View style={styles.metaBit}>
+          <Ionicons name="time-outline" size={14} color={ink} />
+          <AppText variant="caption" color={ink} numberOfLines={1}>
+            {due}
+          </AppText>
+        </View>
+      ) : null}
+      {a.task.kind === 'task' && a.subtasks.length > 0 ? (
+        <SubtaskProgressBadge
+          nodes={a.subtasks}
+          expanded={subsOpen}
+          onPress={onToggleSubs}
+          testID={testID ? `${testID}-subs-toggle` : 'subtask-progress-pill'}
+        />
+      ) : null}
+      {carried ? (
+        <Badge
+          label={a.occurrence.carryForwardCount > 1 ? `×${a.occurrence.carryForwardCount}` : 'Carried'}
+          color={p.warning}
+          background={p.warningSoft}
+          icon="return-down-forward"
+        />
+      ) : null}
+    </View>
+  );
+}
+
 /** One occurrence: tap the circle to complete/reopen, tap the row to open details. */
 export function AgendaRow({
   a,
@@ -124,6 +206,8 @@ export function AgendaRow({
    * All-subtasks-complete also forces Completed (and clears Overdue) everywhere.
    */
   completedTone = false,
+  /** Day / Week / Month task cards: one meta line, no priority chip. */
+  lineMeta = false,
 }: {
   a: Agenda;
   showDate?: boolean;
@@ -132,6 +216,7 @@ export function AgendaRow({
   collapseSubtasksByDefault?: boolean;
   hideFolder?: boolean;
   completedTone?: boolean;
+  lineMeta?: boolean;
 }) {
   const p = useTheme();
   const run = useAction();
@@ -147,6 +232,7 @@ export function AgendaRow({
   const [subDraft, setSubDraft] = useState('');
   const invalidate = useAppStore((s) => s.invalidate);
   const checkW = compact ? 32 : TOUCH;
+  const plannerTask = lineMeta && a.task.kind === 'task';
 
   async function addSubtask() {
     const title = subDraft.trim();
@@ -163,7 +249,7 @@ export function AgendaRow({
   const completedInk = p.scheme === 'dark' ? '#A8AEBE' : '#8A91A4';
   const completedBorder = p.scheme === 'dark' ? '#3A4158' : '#D0D4DE';
   const rowAccent = appearCompleted ? completedInk : accent;
-  const rowBorder = appearCompleted ? completedBorder : hasSubtasks ? accent : p.border;
+  const rowBorder = appearCompleted ? completedBorder : p.border;
 
   return (
     <View
@@ -193,7 +279,7 @@ export function AgendaRow({
             <Ionicons
               name={appearCompleted ? 'checkmark-circle' : a.task.kind === 'event' ? 'ellipse-outline' : 'radio-button-off'}
               size={compact ? 22 : 26}
-              color={appearCompleted ? completedInk : p.textSecondary}
+              color={a.task.kind === 'task' ? rowAccent : appearCompleted ? completedInk : p.textSecondary}
             />
           </Pressable>
           <View style={{ flex: 1, minWidth: 0 }}>
@@ -207,7 +293,7 @@ export function AgendaRow({
                 {
                   minWidth: 0,
                   gap: compact ? 2 : 4,
-                  paddingVertical: compact ? spacing.xs : spacing.md,
+                  paddingVertical: compact || plannerTask ? spacing.xs : spacing.md,
                   paddingRight: compact ? spacing.xs : spacing.md,
                 },
                 pressed && { opacity: 0.7 },
@@ -222,15 +308,26 @@ export function AgendaRow({
                   {title}
                 </AppText>
               </View>
-              {time ? (
+              {plannerTask ? null : time ? (
                 <AppText variant="caption" muted numberOfLines={3}>
                   {time}
                 </AppText>
               ) : null}
-              <ItemBadges a={a} showDate={showDate} hideFolder={hideFolder || compact} compact={compact} asCompleted={appearCompleted} />
+              {plannerTask ? null : (
+                <ItemBadges a={a} showDate={showDate} hideFolder={hideFolder || compact} compact={compact} asCompleted={appearCompleted} />
+              )}
             </Pressable>
+            {plannerTask ? (
+              <PlannerTaskMeta
+                a={a}
+                showDate={showDate}
+                subsOpen={subsOpen}
+                onToggleSubs={() => setSubsOpen((v) => !v)}
+                testID={testID}
+              />
+            ) : null}
             {/* Expand/collapse only via n/m pill (sibling of row pressable — no nested web buttons). */}
-            {!compact && hasSubtasks ? (
+            {!plannerTask && !compact && hasSubtasks ? (
               <View style={styles.pillRow}>
                 <SubtaskProgressBadge
                   nodes={a.subtasks}
@@ -315,6 +412,16 @@ const styles = StyleSheet.create({
   badges: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 4, width: '100%', minWidth: 0 },
   /** Full-width basis so overdue lines wrap below other chips instead of clipping beside them. */
   overdueStack: { flexBasis: '100%', width: '100%', maxWidth: '100%', minWidth: 0, gap: 4, alignItems: 'stretch' },
+  metaLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    minWidth: 0,
+    paddingRight: spacing.sm,
+    paddingBottom: spacing.xs,
+    flexWrap: 'nowrap',
+  },
+  metaBit: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1, minWidth: 0 },
   pillRow: {
     flexDirection: 'row',
     justifyContent: 'flex-end',

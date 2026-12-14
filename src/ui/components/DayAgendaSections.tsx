@@ -109,6 +109,7 @@ function AgendaGridList({
               compact={compact}
               showDate={showDate?.(a)}
               completedTone={completedTone}
+              lineMeta
               testID={`${testPrefix}-${i}`}
             />
           )}
