@@ -96,7 +96,7 @@ Use this skill for **any** work on `ramilbatoy/ScheduleApp` (display name NeoPla
 
 ## Accomplishments (keep current)
 
-**Last skill refresh:** 2026-12-14 Asia/Manila — Functional review on `cursor/review-fixes-apk-2-0-0-02ea`. Month weeks keep a Completed section. Duplicate copies the checklist and each subtask’s own completed flag. Completing a parent never completes its subtasks. New and quick-edit tasks can set Repeat. Schema stays v9; migrations after v5 only add columns. **281** tests / typecheck green. Release APK **2.0.0** / versionCode **11** (not committed). No device was attached, so the install-over of 1.4.2 was not run. Always read this skill before any future ScheduleApp prompt.  
+**Last skill refresh:** 2026-12-14 Asia/Manila — Functional review on `cursor/review-fixes-apk-2-0-0-02ea` (https://github.com/ramilbatoy/ScheduleApp/pull/52). Month weeks keep a Completed section. Duplicate copies the checklist and each subtask’s own completed flag. Completing a parent never completes its subtasks. New and quick-edit tasks can set Repeat. Schema stays v9; migrations after v5 only add columns. **281** tests / typecheck green. Release APK **2.0.0** / versionCode **11** (not committed). No device was attached, so the install-over of 1.4.2 was not run. Always read this skill before any future ScheduleApp prompt.  
 Update this section whenever a phase finishes, a PR merges, or acceptance status changes. Date entries in Asia/Manila.
 
 ### Done
