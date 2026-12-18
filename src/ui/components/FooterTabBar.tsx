@@ -24,7 +24,7 @@ const FOOTER: FooterItem[] = [
   { name: 'index', title: 'Day', icon: 'sunny-outline', iconActive: 'sunny' },
   { name: 'calendar', title: 'Calendar', icon: 'calendar-outline', iconActive: 'calendar' },
   { name: 'tasks', title: 'Tasks', icon: 'checkbox-outline', iconActive: 'checkbox' },
-  { name: 'events', title: 'Events', icon: 'ticket-outline', iconActive: 'ticket' },
+  { name: 'events', title: 'Events', icon: 'create-outline', iconActive: 'create' },
 ];
 
 /**

@@ -5,7 +5,7 @@ import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleShee
 import { combineDateTime, deadlineHasClockTime, formatDateKey, formatTime, toDateKey, todayKey } from '@/domain/dates';
 import { isNamedPriority, type DateKey, type ItemKind, type SubtaskNode, type TimeOfDay } from '@/domain/models';
 import { CATEGORY_PALETTE } from '@/domain/services/categoryService';
-import { describeOffset, startReminderOffsets } from '@/domain/services/reminderService';
+import { deadlineReminderOffsets, describeOffset, startReminderOffsets, stripDeadlineModes } from '@/domain/services/reminderService';
 import { normalizeStartReminders, type EditScope, type ItemInput } from '@/domain/services/taskService';
 import { useAppStore, useServices, useSettings } from '@/state/appStore';
 
@@ -18,7 +18,7 @@ import { ReminderAlertModal } from '../components/ReminderAlertModal';
 import { AppText, Badge, Button, Card, Chip, ErrorState, Field, Icon, Input, LoadingState, Segmented, SelectButton } from '../components/primitives';
 import { ReadyScreen } from '../components/ReadyScreen';
 import { RecurrenceEditor } from '../components/RecurrenceEditor';
-import { SubtaskEditor } from '../components/SubtaskList';
+import { DragGrip, SubtaskEditor, SubtaskWindow } from '../components/SubtaskList';
 import { errorMessage, useQuery, useTheme, useToast } from '../hooks';
 import { goBackOrDashboard, useSafeAndroidBack } from '../navigation';
 import { radius, spacing } from '../theme';
@@ -199,6 +199,9 @@ function Form({
   const set = (patch: Partial<ItemInput>) => setV((cur) => ({ ...cur, ...patch }));
 
   useEffect(() => setError(null), [v]);
+  useEffect(() => {
+    if (draftSubs.length >= 5) scrollRef.current?.scrollToEnd({ animated: true });
+  }, [draftSubs.length]);
 
   const deadlineDate = v.deadlineAt ? toDateKey(new Date(v.deadlineAt)) : null;
   const deadlineTime =
@@ -245,7 +248,9 @@ function Form({
             reminderOffsets: null,
             // Keep deadline reminder modes; drop start-offset modes for tasks.
             reminderModes: v.reminderModes
-              ? Object.fromEntries(Object.entries(v.reminderModes).filter(([k]) => k === 'deadline'))
+              ? Object.fromEntries(
+                  Object.entries(v.reminderModes).filter(([k]) => k === 'deadline' || k.startsWith('dl:')),
+                )
               : null,
           };
       if (editing && occurrenceId) {
@@ -536,7 +541,13 @@ function Form({
                     testID="clear-deadline"
                     accessibilityRole="button"
                     accessibilityLabel="Clear due date"
-                    onPress={() => set({ deadlineAt: null, deadlineReminderOffsetMinutes: null })}
+                    onPress={() =>
+                      set({
+                        deadlineAt: null,
+                        deadlineReminderOffsetMinutes: null,
+                        reminderModes: stripDeadlineModes(v.reminderModes),
+                      })
+                    }
                     hitSlop={6}>
                     <AppText color={p.textSecondary}>×</AppText>
                   </Pressable>
@@ -548,13 +559,33 @@ function Form({
                 </AppText>
               )}
               <ReminderChips
-                selected={v.deadlineReminderOffsetMinutes !== null ? [v.deadlineReminderOffsetMinutes] : []}
+                selected={deadlineReminderOffsets({
+                  deadlineReminderOffsetMinutes: v.deadlineReminderOffsetMinutes,
+                  reminderModes: v.reminderModes ?? null,
+                })}
                 kind="deadline"
                 addTestID="input-deadline-reminder"
                 presetLabel={v.deadlineReminderOffsetMinutes === 0 ? undefined : 'At due time'}
                 onOpen={() => setPicker('deadlineReminder')}
-                onPreset={() => set({ deadlineReminderOffsetMinutes: 0 })}
-                onRemove={() => set({ deadlineReminderOffsetMinutes: null })}
+                onPreset={() =>
+                  set({
+                    deadlineReminderOffsetMinutes: 0,
+                    reminderModes: { ...(stripDeadlineModes(v.reminderModes) ?? {}), 'dl:0': 'push', deadline: 'push' },
+                  })
+                }
+                onRemove={(minutes) => {
+                  const left = deadlineReminderOffsets({
+                    deadlineReminderOffsetMinutes: v.deadlineReminderOffsetMinutes,
+                    reminderModes: v.reminderModes ?? null,
+                  }).filter((m) => m !== minutes);
+                  const modes = { ...(stripDeadlineModes(v.reminderModes) ?? {}) };
+                  for (const m of left) modes[`dl:${m}`] = v.reminderModes?.[`dl:${m}`] ?? 'push';
+                  if (left.length) modes.deadline = modes[`dl:${left[0]}`] ?? 'push';
+                  set({
+                    deadlineReminderOffsetMinutes: left[0] ?? null,
+                    reminderModes: Object.keys(modes).length ? modes : null,
+                  });
+                }}
               />
             </Field>
 
@@ -627,8 +658,23 @@ function Form({
             ) : (
               <Field label="Subtasks">
                 <View style={{ borderWidth: StyleSheet.hairlineWidth, borderColor: p.border, borderRadius: radius.md, padding: spacing.sm, gap: spacing.sm }}>
+                  <SubtaskWindow count={draftSubs.length} testID="draft-subtasks-window">
                   {draftSubs.map((d) => (
                     <View key={d.key} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+                      <DragGrip
+                        label={d.title || 'subtask'}
+                        onMove={(dir) =>
+                          setDraftSubs((cur) => {
+                            const i = cur.findIndex((x) => x.key === d.key);
+                            const j = i + dir;
+                            if (i < 0 || j < 0 || j >= cur.length) return cur;
+                            const next = cur.slice();
+                            const [row] = next.splice(i, 1);
+                            next.splice(j, 0, row);
+                            return next;
+                          })
+                        }
+                      />
                       <Icon name="radio-button-off" size={18} color={p.textSecondary} />
                       <Input
                         testID={`draft-sub-title-${d.key}`}
@@ -659,6 +705,7 @@ function Form({
                       </Pressable>
                     </View>
                   ))}
+                  </SubtaskWindow>
                   <Pressable testID="add-draft-subtask" onPress={addDraftSubtask}>
                     <AppText color={p.primary}>+ Add subtask</AppText>
                   </Pressable>
@@ -824,10 +871,16 @@ function Form({
         visible={picker === 'deadlineReminder'}
         title="Set Reminder"
         kind="deadline"
+        multi
         value={v.deadlineReminderOffsetMinutes}
+        values={deadlineReminderOffsets({
+          deadlineReminderOffsetMinutes: v.deadlineReminderOffsetMinutes,
+          reminderModes: v.reminderModes ?? null,
+        })}
         offsets={DEADLINE_OFFSETS}
         defaultOnOffset={15}
         onChange={(deadlineReminderOffsetMinutes) => set({ deadlineReminderOffsetMinutes })}
+        onChangeValues={(offsets) => set({ deadlineReminderOffsetMinutes: offsets[0] ?? null })}
         modes={v.reminderModes}
         onChangeModes={(reminderModes) => set({ reminderModes })}
         onClose={() => setPicker(null)}

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { combineDateTime, formatAssignedOrDate, formatDateKey, formatTime, todayKey } from '@/domain/dates';
 import { describeRule } from '@/domain/recurrence';
@@ -21,6 +22,7 @@ import { radius, spacing } from '@/ui/theme';
  */
 export function EventViewSheet() {
   const p = useTheme();
+  const insets = useSafeAreaInsets();
   const status = useAppStore((s) => s.status);
   const occurrenceId = useAppStore((s) => s.eventSheetOccurrenceId);
   const close = useAppStore((s) => s.closeEventSheet);
@@ -136,7 +138,12 @@ export function EventViewSheet() {
           accessibilityRole="button"
           accessibilityLabel="Dismiss"
         />
-        <View testID="event-sheet" style={[styles.sheet, { backgroundColor: p.surface, borderColor: p.border }]}>
+        <View
+          testID="event-sheet"
+          style={[
+            styles.sheet,
+            { backgroundColor: p.surface, borderColor: p.border, paddingBottom: Math.max(insets.bottom, 16) + 12 },
+          ]}>
           <View style={[styles.handle, { backgroundColor: p.border }]} />
           <View style={[styles.header, { zIndex: 30 }]}>
             <IconButton testID="event-sheet-close" icon="close" label="Close" onPress={close} />
@@ -150,13 +157,13 @@ export function EventViewSheet() {
             />
             {menuOpen ? (
               <View style={[styles.menu, styles.menuAnchor, { backgroundColor: p.surface, borderColor: p.border }]} testID="event-sheet-menu">
-                <MenuRow label="Edit" icon="create-outline" onPress={() => void onEdit()} />
                 <MenuRow label="Duplicate" icon="copy-outline" onPress={onDuplicate} />
                 <MenuRow label="Share" icon="share-outline" onPress={onShare} />
                 <MenuRow
                   label="Delete"
                   icon="trash-outline"
                   danger
+                  divided
                   onPress={() => {
                     setMenuOpen(false);
                     setDeleteOpen(true);
@@ -314,11 +321,13 @@ function MenuRow({
   icon,
   onPress,
   danger,
+  divided,
 }: {
   label: string;
   icon: 'copy-outline' | 'share-outline' | 'trash-outline' | 'create-outline';
   onPress: () => void;
   danger?: boolean;
+  divided?: boolean;
 }) {
   const p = useTheme();
   return (
@@ -326,7 +335,11 @@ function MenuRow({
       testID={`event-sheet-menu-${label.toLowerCase()}`}
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => [styles.menuRow, pressed && { opacity: 0.7 }]}>
+      style={({ pressed }) => [
+        styles.menuRow,
+        divided && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: p.border },
+        pressed && { opacity: 0.7 },
+      ]}>
       <Icon name={icon} size={18} color={danger ? p.error : p.text} />
       <AppText color={danger ? p.error : p.text}>{label}</AppText>
     </Pressable>

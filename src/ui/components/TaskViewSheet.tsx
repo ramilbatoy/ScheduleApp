@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Linking, Modal, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { deadlineHasClockTime, formatAssignedOrDate, formatDateKey, formatTime, toDateKey } from '@/domain/dates';
 import { describeRule } from '@/domain/recurrence';
 import { displayTitle } from '@/domain/services/agendaService';
-import { describeOffsets, startReminderOffsets } from '@/domain/services/reminderService';
+import { deadlineReminderOffsets, describeOffsets, startReminderOffsets } from '@/domain/services/reminderService';
 import { countSubtasks } from '@/domain/services/subtaskService';
 import type { EditScope } from '@/domain/services/taskService';
 import { useAppStore } from '@/state/appStore';
@@ -24,6 +25,7 @@ import { radius, spacing } from '@/ui/theme';
  */
 export function TaskViewSheet() {
   const p = useTheme();
+  const insets = useSafeAreaInsets();
   const status = useAppStore((s) => s.status);
   const occurrenceId = useAppStore((s) => s.taskSheetOccurrenceId);
   const close = useAppStore((s) => s.closeTaskSheet);
@@ -127,7 +129,9 @@ export function TaskViewSheet() {
             accessibilityRole="button"
             accessibilityLabel="Dismiss"
           />
-          <View testID="task-sheet" style={[styles.sheet, { backgroundColor: p.surface }]}>
+          <View
+            testID="task-sheet"
+            style={[styles.sheet, { backgroundColor: p.surface, paddingBottom: Math.max(insets.bottom, 16) + 12 }]}>
             <View style={[styles.handle, { backgroundColor: p.border }]} />
             <View style={[styles.header, { zIndex: 30 }]}>
               <IconButton testID="task-sheet-close" icon="close" label="Close" onPress={close} />
@@ -155,12 +159,11 @@ export function TaskViewSheet() {
                       setFolderOpen(true);
                     }}
                   />
-                  <MenuRow label="Edit" icon="create-outline" onPress={() => void onEdit()} />
-                  <View style={[styles.menuDivider, { backgroundColor: p.border }]} />
                   <MenuRow
                     label="Delete"
                     icon="trash-outline"
                     danger
+                    divided
                     onPress={() => {
                       setMenuOpen(false);
                       setDeleteOpen(true);
@@ -218,21 +221,21 @@ export function TaskViewSheet() {
                     </View>
                   ) : null}
                 </View>
-                <AppText testID="task-sheet-title" style={styles.sheetTitle}>
+                <AppText testID="task-sheet-title" style={[styles.sheetTitle, { color: p.text }]}>
                   {displayTitle(d)}
                 </AppText>
                 <View style={{ alignItems: 'flex-start', gap: spacing.xs }}>
                   <View style={styles.infoRow}>
-                    <Icon name="time-outline" size={18} color={p.textSecondary} />
-                    <AppText variant="body" style={{ flex: 1 }}>
+                    <Icon name="time-outline" size={18} color={p.scheme === 'dark' ? '#C5C8D6' : '#3E465C'} />
+                    <AppText variant="body" style={{ flex: 1 }} color={p.scheme === 'dark' ? '#C5C8D6' : '#3E465C'}>
                       {whenLabel}
                     </AppText>
                   </View>
-                  {d.task.deadlineReminderOffsetMinutes !== null ? (
+                  {deadlineReminderOffsets(d.task).length ? (
                     <View style={styles.reminderIndent}>
                       <View style={[styles.outlineChip, { borderColor: p.border }]}>
                         <Icon name="notifications-outline" size={14} color={p.text} />
-                        <AppText variant="caption">{describeOffsets([d.task.deadlineReminderOffsetMinutes], 'deadline')}</AppText>
+                        <AppText variant="caption">{describeOffsets(deadlineReminderOffsets(d.task), 'deadline')}</AppText>
                       </View>
                     </View>
                   ) : startReminderOffsets(d.task).length ? (
@@ -247,8 +250,8 @@ export function TaskViewSheet() {
                 {subCounts.total > 0 ? (
                   <View style={{ gap: spacing.xs, marginTop: spacing.xs }}>
                     <View style={styles.infoRow}>
-                      <Icon name="list-outline" size={18} color={p.textSecondary} />
-                      <AppText style={{ fontSize: 15, fontWeight: '600' }}>
+                      <Icon name="list-outline" size={18} color={p.scheme === 'dark' ? '#C5C8D6' : '#3E465C'} />
+                      <AppText style={{ fontSize: 15, fontWeight: '600' }} color={p.scheme === 'dark' ? '#C5C8D6' : '#3E465C'}>
                         Subtasks ({subCounts.completed}/{subCounts.total})
                       </AppText>
                     </View>
@@ -260,8 +263,10 @@ export function TaskViewSheet() {
                 {d.occurrence.notesOverride ?? d.task.notes ? (
                   <View style={{ gap: spacing.xs, marginTop: spacing.xs }}>
                     <View style={styles.infoRow}>
-                      <Icon name="document-text-outline" size={18} color={p.textSecondary} />
-                      <AppText style={{ fontSize: 15, fontWeight: '600' }}>Notes</AppText>
+                      <Icon name="document-text-outline" size={18} color={p.scheme === 'dark' ? '#C5C8D6' : '#3E465C'} />
+                      <AppText style={{ fontSize: 15, fontWeight: '600' }} color={p.scheme === 'dark' ? '#C5C8D6' : '#3E465C'}>
+                        Notes
+                      </AppText>
                     </View>
                     <AppText variant="body" style={{ paddingLeft: 26, lineHeight: 22 }}>
                       {d.occurrence.notesOverride ?? d.task.notes}
@@ -339,11 +344,13 @@ function MenuRow({
   icon,
   onPress,
   danger,
+  divided,
 }: {
   label: string;
   icon: 'copy-outline' | 'trash-outline' | 'checkmark-circle-outline' | 'folder-open-outline' | 'create-outline';
   onPress: () => void;
   danger?: boolean;
+  divided?: boolean;
 }) {
   const p = useTheme();
   return (
@@ -351,7 +358,11 @@ function MenuRow({
       testID={`task-sheet-menu-${label.toLowerCase().replace(/\s+/g, '-')}`}
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => [styles.menuRow, pressed && { opacity: 0.7 }]}>
+      style={({ pressed }) => [
+        styles.menuRow,
+        divided && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: p.border },
+        pressed && { opacity: 0.7 },
+      ]}>
       <Icon name={icon} size={18} color={danger ? p.error : p.text} />
       <AppText color={danger ? p.error : p.text}>{label}</AppText>
     </Pressable>
@@ -381,7 +392,7 @@ const styles = StyleSheet.create({
     borderTopRightRadius: radius.xl,
     paddingBottom: spacing.lg,
   },
-  sheetTitle: { fontSize: 22, lineHeight: 28, fontWeight: '700', marginTop: 2 },
+  sheetTitle: { fontSize: 18, lineHeight: 24, fontWeight: '700', marginTop: 2 },
   infoRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 24 },
   reminderIndent: { marginLeft: 26 },
   priorityChip: {
@@ -391,9 +402,13 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     paddingHorizontal: 8,
     paddingVertical: 3,
+    alignSelf: 'flex-start',
+    flexGrow: 0,
   },
   priorityDot: { width: 7, height: 7, borderRadius: 4 },
   outlineChip: {
+    alignSelf: 'flex-start',
+    flexGrow: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,

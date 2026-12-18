@@ -7,7 +7,7 @@ import { formatAssignedOrDate, formatDeadline, formatTime, todayKey } from '@/do
 import type { HistoryEntry } from '@/domain/models';
 import { describeRule } from '@/domain/recurrence';
 import { agendaPriority, displayTitle, formatOverdueDetail, overdueTimeline } from '@/domain/services/agendaService';
-import { describeOffset } from '@/domain/services/reminderService';
+import { deadlineReminderOffsets, describeOffsets, startReminderOffsets } from '@/domain/services/reminderService';
 import type { EditScope } from '@/domain/services/taskService';
 import { useServices } from '@/state/appStore';
 import { ItemBadges, PRIORITY_LABEL } from '@/ui/components/AgendaRow';
@@ -237,9 +237,11 @@ function ItemDetailBody() {
                 value={`${o.carryForwardCount} day${o.carryForwardCount === 1 ? '' : 's'} (originally ${formatAssignedOrDate(o.originalDate ?? o.date, null, true)})`}
               />
             ) : null}
-            {d.task.reminderOffsetMinutes !== null ? <InfoRow icon="notifications-outline" label="Reminder" value={describeOffset(d.task.reminderOffsetMinutes)} /> : null}
-            {d.task.deadlineReminderOffsetMinutes !== null ? (
-              <InfoRow icon="alarm-outline" label="Deadline alert" value={describeOffset(d.task.deadlineReminderOffsetMinutes)} />
+            {startReminderOffsets(d.task).length ? (
+              <InfoRow icon="notifications-outline" label="Reminder" value={describeOffsets(startReminderOffsets(d.task))} />
+            ) : null}
+            {deadlineReminderOffsets(d.task).length ? (
+              <InfoRow icon="alarm-outline" label="Deadline alert" value={describeOffsets(deadlineReminderOffsets(d.task), 'deadline')} />
             ) : null}
             {d.task.location ? <InfoRow icon="location-outline" label="Location" value={d.task.location} /> : null}
             {d.task.attendees ? <InfoRow icon="people-outline" label="Attendees" value={d.task.attendees} /> : null}

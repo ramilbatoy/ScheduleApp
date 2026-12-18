@@ -348,11 +348,16 @@ export function Field({ label, children, hint, error }: { label: string; childre
 
 export function Input(props: TextInputProps & { invalid?: boolean }) {
   const p = useTheme();
-  const { invalid, style, ...rest } = props;
+  const { invalid, style, onFocus, ...rest } = props;
   return (
     <TextInput
       placeholderTextColor={p.textSecondary}
       {...rest}
+      onFocus={(e) => {
+        onFocus?.(e);
+        const node = e.target as unknown as { scrollIntoView?: (opts: { block: 'center' }) => void } | undefined;
+        node?.scrollIntoView?.({ block: 'center' });
+      }}
       style={[
         styles.input,
         { color: p.text, backgroundColor: p.surface, borderColor: invalid ? p.error : p.border },
@@ -476,7 +481,7 @@ export function Divider() {
 
 const styles = StyleSheet.create({
   screenHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingTop: spacing.md, paddingBottom: spacing.md },
-  screenContent: { paddingHorizontal: spacing.lg, paddingBottom: 120, gap: spacing.md },
+  screenContent: { paddingHorizontal: spacing.lg, paddingBottom: 180, gap: spacing.md },
   card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.lg, padding: spacing.lg, gap: spacing.sm },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing.sm },
   button: {
@@ -522,7 +527,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   badgeIcon: { marginTop: 1, flexShrink: 0 },
-  badgeLabel: { fontWeight: '600', flexShrink: 1, flexGrow: 1, minWidth: 0, maxWidth: '100%' },
+  badgeLabel: { fontWeight: '600', flexShrink: 1, flexGrow: 0, minWidth: 0 },
   empty: { alignItems: 'center', justifyContent: 'center', padding: spacing.xl, gap: spacing.sm, width: '100%' },
   emptyAction: { alignSelf: 'center', maxWidth: '100%' },
   input: { minHeight: TOUCH, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.md, fontSize: 15 },

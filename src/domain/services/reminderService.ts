@@ -54,6 +54,34 @@ export function describeOffsets(minutes: number[], kind: 'start' | 'deadline' = 
   return minutes.map((m) => describeOffset(m, kind)).join(', ');
 }
 
+/** Keys in `reminderModes` that store one deadline reminder each (`dl:15`). */
+export const DEADLINE_OFFSET_PREFIX = 'dl:';
+
+/** Deadline reminders: every `dl:` mode key, or the legacy single offset. */
+export function deadlineReminderOffsets(
+  task: Pick<Task, 'deadlineReminderOffsetMinutes' | 'reminderModes'>,
+): number[] {
+  const fromKeys = Object.keys(task.reminderModes ?? {})
+    .filter((k) => k.startsWith(DEADLINE_OFFSET_PREFIX))
+    .map((k) => Number(k.slice(DEADLINE_OFFSET_PREFIX.length)))
+    .filter((n) => Number.isFinite(n) && n >= 0);
+  if (fromKeys.length) return [...new Set(fromKeys)].sort((a, b) => a - b);
+  if (task.deadlineReminderOffsetMinutes !== null) return [task.deadlineReminderOffsetMinutes];
+  return [];
+}
+
+export function stripDeadlineModes(
+  modes: Record<string, ReminderDeliveryMode> | null | undefined,
+): Record<string, ReminderDeliveryMode> | null {
+  if (!modes) return null;
+  const next: Record<string, ReminderDeliveryMode> = {};
+  for (const [k, v] of Object.entries(modes)) {
+    if (k === DEADLINE_MODE_KEY || k.startsWith(DEADLINE_OFFSET_PREFIX)) continue;
+    next[k] = v;
+  }
+  return Object.keys(next).length ? next : null;
+}
+
 /** Effective start-reminder offsets for a task (multi or legacy single). */
 export function startReminderOffsets(task: Pick<Task, 'reminderOffsetMinutes' | 'reminderOffsets'>): number[] {
   if (task.reminderOffsets?.length) return [...task.reminderOffsets].sort((a, b) => a - b);
@@ -123,19 +151,22 @@ export class ReminderService {
         }
       }
     }
-    if (task.deadlineAt && task.deadlineReminderOffsetMinutes !== null && pending.length > 0) {
+    const deadlineOffsets = deadlineReminderOffsets(task);
+    if (task.deadlineAt && deadlineOffsets.length && pending.length > 0) {
       const deadline = new Date(task.deadlineAt);
-      const at = new Date(deadline.getTime() - task.deadlineReminderOffsetMinutes * 60000);
-      if (at > now) {
+      for (const offsetMinutes of deadlineOffsets) {
+        const at = new Date(deadline.getTime() - offsetMinutes * 60000);
+        if (at <= now) continue;
+        const keyed = task.reminderModes?.[`${DEADLINE_OFFSET_PREFIX}${offsetMinutes}`];
         out.push({
           taskId: task.id,
           occurrenceId: null,
           kind: 'deadline',
-          offsetMinutes: task.deadlineReminderOffsetMinutes,
+          offsetMinutes,
           at,
           title: `Deadline: ${task.title}`,
           body: `Due ${deadline.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`,
-          deliveryMode: deadlineReminderMode(task.reminderModes),
+          deliveryMode: keyed === 'alarm' ? 'alarm' : deadlineReminderMode(task.reminderModes),
         });
       }
     }
