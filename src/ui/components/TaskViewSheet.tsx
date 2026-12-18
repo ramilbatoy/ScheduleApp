@@ -1,6 +1,7 @@
-import { useState } from 'react';
-import { Linking, Modal, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Linking, Modal, Pressable, ScrollView, Share, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSheetMenu } from '@/ui/hooks/useSheetMenu';
 
 import { deadlineHasClockTime, formatAssignedOrDate, formatDateKey, formatTime, toDateKey } from '@/domain/dates';
 import { describeRule } from '@/domain/recurrence';
@@ -26,17 +27,21 @@ import { radius, spacing } from '@/ui/theme';
 export function TaskViewSheet() {
   const p = useTheme();
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   const status = useAppStore((s) => s.status);
   const occurrenceId = useAppStore((s) => s.taskSheetOccurrenceId);
   const close = useAppStore((s) => s.closeTaskSheet);
   const openTaskSheet = useAppStore((s) => s.openTaskSheet);
   const run = useAction();
-  const [menuOpen, setMenuOpen] = useState(false);
+  const { menuOpen, toggleMenu, closeMenu } = useSheetMenu();
+  const visible = status === 'ready' && !!occurrenceId;
+  useEffect(() => {
+    if (!visible && menuOpen) closeMenu();
+  }, [visible, menuOpen, closeMenu]);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [folderOpen, setFolderOpen] = useState(false);
   const detail = useQuery((s) => (occurrenceId ? s.tasks.getDetail(occurrenceId) : Promise.resolve(null)), [occurrenceId]);
   const folders = useQuery((s) => s.folders.list(), []);
-  const visible = status === 'ready' && !!occurrenceId;
 
   const d = detail.data;
   const loading = !!occurrenceId && !detail.data && !detail.error;
@@ -46,7 +51,7 @@ export function TaskViewSheet() {
 
   async function onEdit() {
     if (!d) return;
-    setMenuOpen(false);
+    closeMenu();
     const id = d.occurrence.id;
     if (!d.rule) {
       useAppStore.getState().openEditSheet(id, 'series');
@@ -67,14 +72,14 @@ export function TaskViewSheet() {
 
   async function onMarkComplete() {
     if (!d) return;
-    setMenuOpen(false);
+    closeMenu();
     await run((s) => s.tasks.toggleComplete(d.occurrence.id), done ? 'Marked as not completed' : 'Completed');
     if (!done) close();
   }
 
   async function onDuplicate() {
     if (!d) return;
-    setMenuOpen(false);
+    closeMenu();
     const copy = await run((s) => s.tasks.duplicate(d.occurrence.id), 'Duplicated');
     if (copy) {
       close();
@@ -120,31 +125,39 @@ export function TaskViewSheet() {
 
   return (
     <>
-      <Modal visible transparent animationType="slide" onRequestClose={close}>
+      <Modal visible transparent animationType="slide" onRequestClose={() => (menuOpen ? closeMenu() : close())}>
         <View style={styles.backdrop}>
           <Pressable
             testID="task-sheet-backdrop"
             style={StyleSheet.absoluteFill}
-            onPress={close}
+            onPress={() => (menuOpen ? closeMenu() : close())}
             accessibilityRole="button"
             accessibilityLabel="Dismiss"
           />
           <View
             testID="task-sheet"
-            style={[styles.sheet, { backgroundColor: p.surface, paddingBottom: Math.max(insets.bottom, 16) + 12 }]}>
+            style={[
+              styles.sheet,
+              {
+                backgroundColor: p.surface,
+                marginBottom: Math.max(insets.bottom, 48),
+                paddingBottom: spacing.md,
+                maxHeight: Math.max(320, height - Math.max(insets.bottom, 48) - 16),
+              },
+            ]}>
             <View style={[styles.handle, { backgroundColor: p.border }]} />
-            <View style={[styles.header, { zIndex: 30 }]}>
+            <View style={[styles.header, { zIndex: 40 }]}>
               <IconButton testID="task-sheet-close" icon="close" label="Close" onPress={close} />
               <View style={{ flex: 1 }} />
-              <IconButton testID="task-sheet-edit" icon="create-outline" label="Edit" onPress={() => void onEdit()} />
+              <IconButton testID="task-sheet-edit" icon="pencil-outline" label="Edit" onPress={() => void onEdit()} />
               <IconButton
                 testID="task-sheet-more"
                 icon="ellipsis-vertical"
                 label="More"
-                onPress={() => setMenuOpen((open) => !open)}
+                onPress={toggleMenu}
               />
               {menuOpen ? (
-                <View style={[styles.menu, styles.menuAnchor, { backgroundColor: p.surface, borderColor: p.border }]} testID="task-sheet-menu">
+                <View style={[styles.menu, styles.menuAnchor, { backgroundColor: p.surface, borderColor: p.border, zIndex: 50 }]} testID="task-sheet-menu">
                   <MenuRow
                     label={done ? 'Mark as Incomplete' : 'Mark as Complete'}
                     icon="checkmark-circle-outline"
@@ -155,7 +168,7 @@ export function TaskViewSheet() {
                     label="Move to Folder"
                     icon="folder-open-outline"
                     onPress={() => {
-                      setMenuOpen(false);
+                      closeMenu();
                       setFolderOpen(true);
                     }}
                   />
@@ -165,21 +178,13 @@ export function TaskViewSheet() {
                     danger
                     divided
                     onPress={() => {
-                      setMenuOpen(false);
+                      closeMenu();
                       setDeleteOpen(true);
                     }}
                   />
                 </View>
               ) : null}
             </View>
-            {menuOpen ? (
-              <Pressable
-                style={[StyleSheet.absoluteFill, { zIndex: 20 }]}
-                onPress={() => setMenuOpen(false)}
-                accessibilityRole="button"
-                accessibilityLabel="Dismiss menu"
-              />
-            ) : null}
 
             {detail.error ? (
               <AppText color={p.error} style={{ padding: spacing.lg }}>
@@ -274,6 +279,15 @@ export function TaskViewSheet() {
                   </View>
                 ) : null}
               </ScrollView>
+            ) : null}
+            {menuOpen ? (
+              <Pressable
+                testID="task-sheet-menu-dismiss"
+                style={[StyleSheet.absoluteFill, { zIndex: 30 }]}
+                onPress={() => closeMenu()}
+                accessibilityRole="button"
+                accessibilityLabel="Dismiss menu"
+              />
             ) : null}
           </View>
         </View>

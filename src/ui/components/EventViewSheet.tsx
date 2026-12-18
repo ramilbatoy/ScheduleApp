@@ -1,6 +1,7 @@
-import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSheetMenu } from '@/ui/hooks/useSheetMenu';
 
 import { combineDateTime, formatAssignedOrDate, formatDateKey, formatTime, todayKey } from '@/domain/dates';
 import { describeRule } from '@/domain/recurrence';
@@ -23,15 +24,19 @@ import { radius, spacing } from '@/ui/theme';
 export function EventViewSheet() {
   const p = useTheme();
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   const status = useAppStore((s) => s.status);
   const occurrenceId = useAppStore((s) => s.eventSheetOccurrenceId);
   const close = useAppStore((s) => s.closeEventSheet);
   const openEventSheet = useAppStore((s) => s.openEventSheet);
   const run = useAction();
-  const [menuOpen, setMenuOpen] = useState(false);
+  const { menuOpen, toggleMenu, closeMenu } = useSheetMenu();
+  const visible = status === 'ready' && !!occurrenceId;
+  useEffect(() => {
+    if (!visible && menuOpen) closeMenu();
+  }, [visible, menuOpen, closeMenu]);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const detail = useQuery((s) => (occurrenceId ? s.tasks.getDetail(occurrenceId) : Promise.resolve(null)), [occurrenceId]);
-  const visible = status === 'ready' && !!occurrenceId;
   const services = useAppStore((s) => s.services);
   const today = services ? todayKey(services.clock) : '';
 
@@ -40,7 +45,7 @@ export function EventViewSheet() {
 
   async function onEdit() {
     if (!d) return;
-    setMenuOpen(false);
+    closeMenu();
     const id = d.occurrence.id;
     if (!d.rule) {
       useAppStore.getState().openEditSheet(id, 'series');
@@ -68,7 +73,7 @@ export function EventViewSheet() {
 
   async function onDuplicate() {
     if (!d) return;
-    setMenuOpen(false);
+    closeMenu();
     const copy = await run((s) => s.tasks.duplicate(d.occurrence.id), 'Duplicated');
     if (copy) {
       close();
@@ -78,7 +83,7 @@ export function EventViewSheet() {
 
   async function onShare() {
     if (!d) return;
-    setMenuOpen(false);
+    closeMenu();
     const notes = d.occurrence.notesOverride ?? d.task.notes;
     const when = formatAssignedOrDate(d.occurrence.date, d.occurrence.startTime, d.task.allDay);
     const bits = [displayTitle(d), when];
@@ -129,12 +134,12 @@ export function EventViewSheet() {
 
   return (
     <>
-    <Modal visible transparent animationType="slide" onRequestClose={close}>
+    <Modal visible transparent animationType="slide" onRequestClose={() => (menuOpen ? closeMenu() : close())}>
       <View style={styles.backdrop}>
         <Pressable
           testID="event-sheet-backdrop"
           style={StyleSheet.absoluteFill}
-          onPress={close}
+          onPress={() => (menuOpen ? closeMenu() : close())}
           accessibilityRole="button"
           accessibilityLabel="Dismiss"
         />
@@ -142,21 +147,27 @@ export function EventViewSheet() {
           testID="event-sheet"
           style={[
             styles.sheet,
-            { backgroundColor: p.surface, borderColor: p.border, paddingBottom: Math.max(insets.bottom, 16) + 12 },
+            {
+              backgroundColor: p.surface,
+              borderColor: p.border,
+              marginBottom: Math.max(insets.bottom, 48),
+              paddingBottom: spacing.md,
+              maxHeight: Math.max(320, height - Math.max(insets.bottom, 48) - 16),
+            },
           ]}>
           <View style={[styles.handle, { backgroundColor: p.border }]} />
-          <View style={[styles.header, { zIndex: 30 }]}>
+          <View style={[styles.header, { zIndex: 40 }]}>
             <IconButton testID="event-sheet-close" icon="close" label="Close" onPress={close} />
             <View style={{ flex: 1 }} />
-            <IconButton testID="event-sheet-edit" icon="create-outline" label="Edit" onPress={() => void onEdit()} />
+            <IconButton testID="event-sheet-edit" icon="pencil-outline" label="Edit" onPress={() => void onEdit()} />
             <IconButton
               testID="event-sheet-more"
               icon="ellipsis-vertical"
               label="More"
-              onPress={() => setMenuOpen((open) => !open)}
+              onPress={toggleMenu}
             />
             {menuOpen ? (
-              <View style={[styles.menu, styles.menuAnchor, { backgroundColor: p.surface, borderColor: p.border }]} testID="event-sheet-menu">
+              <View style={[styles.menu, styles.menuAnchor, { backgroundColor: p.surface, borderColor: p.border, zIndex: 50 }]} testID="event-sheet-menu">
                 <MenuRow label="Duplicate" icon="copy-outline" onPress={onDuplicate} />
                 <MenuRow label="Share" icon="share-outline" onPress={onShare} />
                 <MenuRow
@@ -165,21 +176,13 @@ export function EventViewSheet() {
                   danger
                   divided
                   onPress={() => {
-                    setMenuOpen(false);
+                    closeMenu();
                     setDeleteOpen(true);
                   }}
                 />
               </View>
             ) : null}
           </View>
-          {menuOpen ? (
-            <Pressable
-              style={[StyleSheet.absoluteFill, { zIndex: 20 }]}
-              onPress={() => setMenuOpen(false)}
-              accessibilityRole="button"
-              accessibilityLabel="Dismiss menu"
-            />
-          ) : null}
 
           {detail.error ? (
             <AppText color={p.error} style={{ padding: spacing.lg }}>
@@ -262,6 +265,15 @@ export function EventViewSheet() {
                 </View>
               ) : null}
             </ScrollView>
+          ) : null}
+          {menuOpen ? (
+            <Pressable
+              testID="event-sheet-menu-dismiss"
+              style={[StyleSheet.absoluteFill, { zIndex: 30 }]}
+              onPress={() => closeMenu()}
+              accessibilityRole="button"
+              accessibilityLabel="Dismiss menu"
+            />
           ) : null}
         </View>
       </View>

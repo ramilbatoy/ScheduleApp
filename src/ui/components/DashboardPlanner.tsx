@@ -1,11 +1,11 @@
 import { addDays, addMonths, endOfWeek, format, startOfWeek } from 'date-fns';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { addDaysKey, formatDateKey, formatTime, fromDateKey, toDateKey } from '@/domain/dates';
+import { addDaysKey, deadlineHasClockTime, formatDateKey, formatTime, fromDateKey, toDateKey } from '@/domain/dates';
 import type { Agenda, DateKey } from '@/domain/models';
 import { isSameMonth } from '@/domain/monthTable';
-import { displayTitle, filterAgendaItems, type ListFilter } from '@/domain/services/agendaService';
+import { agendaPriority, displayTitle, filterAgendaItems, type ListFilter } from '@/domain/services/agendaService';
 import { AgendaFilterBar, useAgendaFilterState } from '@/ui/components/AgendaFilterBar';
 import { DatePickerModal } from '@/ui/components/Pickers';
 import { MonthWeekSections } from '@/ui/components/MonthWeekSections';
@@ -40,11 +40,6 @@ export function sundayWeekRange(anchor: DateKey): [DateKey, DateKey] {
 
 function weekHeading(start: DateKey, end: DateKey): string {
   return `${formatDateKey(start, 'MMM d')} – ${formatDateKey(end, 'MMM d')}, ${end.slice(0, 4)}`;
-}
-
-function weekDayLabel(day: DateKey, today: DateKey): string {
-  const line = day === today ? `Today • ${formatDateKey(day, 'EEE, MMM d')}` : `${formatDateKey(day, 'EEE')} • ${formatDateKey(day, 'MMM d')}`;
-  return line.toUpperCase();
 }
 
 /** Current-week anchor for first mount / switching into Week (before user prev/next). */
@@ -261,7 +256,7 @@ function rowDone(a: Agenda): boolean {
   return a.occurrence.status === 'completed' || agendaAppearsCompleted(a);
 }
 
-/** Monday–Sunday list. Events show start over end; tasks open the Day quick view. No grid. */
+/** Monday–Sunday list. Each day is a stacked label beside lavender event cards and task rows. */
 function WeekDayList({
   items,
   start,
@@ -271,49 +266,81 @@ function WeekDayList({
   start: DateKey;
   today: DateKey;
 }) {
-  const p = useTheme();
   const days = Array.from({ length: 7 }, (_, i) => addDaysKey(start, i));
   const earlier = items.filter((a) => a.occurrence.date < start && a.task.kind !== 'event');
-  const groups: { key: string; label: string; rows: { key: string; node: ReactNode }[] }[] = [];
-  if (earlier.length) {
-    groups.push({
-      key: 'earlier',
-      label: 'EARLIER',
-      rows: earlier.map((a, i) => ({
-        key: a.occurrence.id,
-        node: <WeekTaskLine a={a} testID={`dash-week-sections-task-earlier-${i}`} />,
-      })),
-    });
-  }
-  for (const day of days) {
-    const events = items.filter((a) => a.task.kind === 'event' && a.occurrence.date <= day && eventEndKey(a) >= day);
-    const tasks = items.filter((a) => a.task.kind === 'task' && a.occurrence.date === day);
-    const rows = [
-      ...events.map((a, i) => ({
-        key: `${a.occurrence.id}-${day}`,
-        node: <WeekEventLine a={a} day={day} testID={`dash-week-sections-event-${day}-${i}`} />,
-      })),
-      ...tasks.map((a, i) => ({
-        key: a.occurrence.id,
-        node: <WeekTaskLine a={a} testID={`dash-week-sections-task-${day}-${i}`} />,
-      })),
-    ];
-    if (!rows.length) continue;
-    groups.push({ key: day, label: weekDayLabel(day, today), rows });
-  }
   return (
-    <View style={{ gap: spacing.md }} testID="dash-week-sections">
-      {groups.map((g) => (
-        <View key={g.key} style={{ gap: 0 }} testID={`dash-week-day-${g.key}`}>
-          <AppText variant="caption" color={p.scheme === 'dark' ? '#C5C8D6' : '#3E465C'} style={{ fontWeight: '700', letterSpacing: 0.6, marginBottom: 4 }}>
-            {g.label}
-          </AppText>
-          {g.rows.map((row) => (
-            <View key={row.key}>{row.node}</View>
-          ))}
+    <View style={{ gap: 16 }} testID="dash-week-sections">
+      {earlier.length ? (
+        <View testID="dash-week-day-earlier" style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
+          <WeekDayMark label="EAR" num="" today={false} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            {earlier.map((a, i) => (
+              <WeekTaskLine key={a.occurrence.id} a={a} testID={`dash-week-sections-task-earlier-${i}`} />
+            ))}
+          </View>
         </View>
-      ))}
+      ) : null}
+      {days.map((day) => {
+        const events = items.filter((a) => a.task.kind === 'event' && a.occurrence.date <= day && eventEndKey(a) >= day);
+        const tasks = items.filter((a) => a.task.kind === 'task' && a.occurrence.date === day);
+        return (
+          <View key={day} testID={`dash-week-day-${day}`} style={{ flexDirection: 'row', gap: 6, alignItems: 'flex-start' }}>
+            <WeekDayMark day={day} today={day === today} />
+            <View style={{ flex: 1, minWidth: 0, gap: 8 }}>
+              {events.length + tasks.length === 0 ? (
+                <WeekEmpty />
+              ) : (
+                <>
+                  {events.map((a, i) => (
+                    <WeekEventLine key={`${a.occurrence.id}-${day}`} a={a} day={day} testID={`dash-week-sections-event-${day}-${i}`} />
+                  ))}
+                  {tasks.length ? (
+                    <View>
+                      {tasks.map((a, i) => (
+                        <WeekTaskLine key={a.occurrence.id} a={a} testID={`dash-week-sections-task-${day}-${i}`} />
+                      ))}
+                    </View>
+                  ) : null}
+                </>
+              )}
+            </View>
+          </View>
+        );
+      })}
     </View>
+  );
+}
+
+function WeekDayMark({
+  day,
+  today,
+  label,
+  num,
+}: {
+  day?: DateKey;
+  today: boolean;
+  label?: string;
+  num?: string;
+}) {
+  const p = useTheme();
+  const name = label ?? (day ? formatDateKey(day, 'EEE').slice(0, 3).toUpperCase() : '');
+  const figure = num ?? (day ? String(Number(day.slice(8, 10))) : '');
+  const ink = p.scheme === 'dark' ? '#A8AEBE' : '#9AA3B5';
+  const numInk = p.scheme === 'dark' ? '#E8EAF2' : '#1F2430';
+  return (
+    <View style={{ width: 32, paddingTop: 2 }} accessibilityLabel={today ? `Today, ${name} ${figure}` : `${name} ${figure}`}>
+      <AppText style={{ fontSize: 11, fontWeight: '600', letterSpacing: 0.4, color: ink }}>{name}</AppText>
+      <AppText style={{ fontSize: 18, fontWeight: '700', lineHeight: 22, color: numInk }}>{figure}</AppText>
+    </View>
+  );
+}
+
+function WeekEmpty() {
+  const p = useTheme();
+  return (
+    <AppText style={{ fontSize: 13, paddingTop: 8 }} color={p.scheme === 'dark' ? '#A8AEBE' : '#8B93A7'}>
+      No events or tasks scheduled
+    </AppText>
   );
 }
 
@@ -322,59 +349,76 @@ function WeekEventLine({ a, day, testID }: { a: Agenda; day: DateKey; testID: st
   const done = rowDone(a);
   const title = displayTitle(a);
   const grey = p.scheme === 'dark' ? '#A8AEBE' : '#8A91A4';
-  const meta = p.scheme === 'dark' ? '#C5C8D6' : '#3E465C';
+  const meta = p.scheme === 'dark' ? '#6B7288' : '#6E768C';
   const start = a.task.allDay ? 'All day' : a.occurrence.startTime ? formatTime(a.occurrence.startTime) : '—';
   const end = a.occurrence.endTime ? formatTime(a.occurrence.endTime) : null;
   const dayOf = spanLabel(a.occurrence.date, eventEndKey(a), day);
+  const card = done ? (p.scheme === 'dark' ? '#2A2E3A' : '#ECEEF3') : p.scheme === 'dark' ? '#2A3148' : '#EEF0FF';
+  const edge = done ? (p.scheme === 'dark' ? '#3A4158' : '#E0E3EB') : p.scheme === 'dark' ? '#3A4568' : '#E4E6F5';
+  const detail = [a.category?.name, a.task.location].filter(Boolean).join('  •  ');
   return (
     <Pressable
       testID={testID}
       accessibilityRole="button"
-      accessibilityLabel={title}
+      accessibilityLabel={dayOf ? `${title}, ${dayOf}` : title}
       onPress={() => useAppStore.getState().openEventSheet(a.occurrence.id)}
       style={{
         flexDirection: 'row',
-        gap: spacing.sm,
-        paddingVertical: 8,
-        borderBottomWidth: StyleSheet.hairlineWidth,
-        borderBottomColor: p.border,
+        alignItems: 'stretch',
+        gap: 8,
+        backgroundColor: card,
+        borderRadius: 12,
+        borderWidth: StyleSheet.hairlineWidth,
+        borderColor: edge,
+        paddingVertical: 10,
+        paddingHorizontal: 6,
       }}>
-      <View style={{ width: 72 }}>
-        <AppText style={{ fontWeight: '700', fontSize: 13, lineHeight: 16 }} color={done ? grey : p.text}>
+      <View style={{ width: 58, justifyContent: 'center' }}>
+        <AppText style={{ fontWeight: '700', fontSize: 12, lineHeight: 16 }} color={done ? grey : p.text}>
           {start}
         </AppText>
         {end ? (
-          <AppText variant="caption" color={done ? grey : meta}>
+          <AppText style={{ fontWeight: '400', fontSize: 12, lineHeight: 16 }} color={done ? grey : meta}>
             {end}
           </AppText>
         ) : null}
       </View>
-      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-        <AppText numberOfLines={2} color={done ? grey : p.text} style={{ fontWeight: done ? '400' : '700', textDecorationLine: done ? 'line-through' : 'none' }}>
-          {title}
-        </AppText>
-        {dayOf ? (
-          <AppText variant="caption" color={meta}>
-            {dayOf}
+      <View style={{ width: StyleSheet.hairlineWidth, backgroundColor: p.scheme === 'dark' ? '#3A4158' : '#D5D8EA' }} />
+      <View style={{ flex: 1, minWidth: 0, justifyContent: 'center', gap: 2 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline' }}>
+          <AppText
+            color={done ? grey : p.text}
+            style={{ fontWeight: done ? '400' : '700', fontSize: dayOf ? 12.5 : 15, lineHeight: dayOf ? 16 : 20, textDecorationLine: done ? 'line-through' : 'none' }}>
+            {title}
           </AppText>
-        ) : null}
-        {a.category || a.task.location ? (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {a.category ? (
-              <AppText variant="caption" color={done ? grey : a.category.color}>
-                {a.category.name}
-              </AppText>
-            ) : null}
-            {a.task.location ? (
-              <AppText variant="caption" color={meta} numberOfLines={1}>
-                {a.task.location}
-              </AppText>
-            ) : null}
+          {dayOf ? (
+            <AppText color={done ? grey : p.text} style={{ fontWeight: '400', fontSize: 12.5, lineHeight: 16 }}>{` • ${dayOf}`}</AppText>
+          ) : null}
+        </View>
+        {detail ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+            {a.category ? <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: done ? grey : a.category.color }} /> : null}
+            <AppText variant="caption" color={meta} numberOfLines={1} style={{ flex: 1 }}>
+              {detail}
+            </AppText>
           </View>
         ) : null}
       </View>
     </Pressable>
   );
+}
+
+function weekDueLabel(a: Agenda): string {
+  if (a.task.deadlineAt) {
+    const at = new Date(a.task.deadlineAt);
+    if (deadlineHasClockTime(a.task.deadlineAt)) {
+      const clock = formatTime(`${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`);
+      return `Due ${clock}`;
+    }
+    return `Due ${formatDateKey(toDateKey(at), 'MMM d')}`;
+  }
+  if (a.occurrence.startTime) return `Due ${formatTime(a.occurrence.startTime)}`;
+  return `Due ${formatDateKey(a.occurrence.date, 'MMM d')}`;
 }
 
 function WeekTaskLine({ a, testID }: { a: Agenda; testID: string }) {
@@ -384,14 +428,14 @@ function WeekTaskLine({ a, testID }: { a: Agenda; testID: string }) {
   const title = displayTitle(a);
   const counts = countSubtasks(a.subtasks);
   const grey = p.scheme === 'dark' ? '#A8AEBE' : '#8A91A4';
-  const meta = p.scheme === 'dark' ? '#C5C8D6' : '#3E465C';
-  const radio = done ? (p.scheme === 'dark' ? '#8E95A8' : '#C5CAD6') : p.primary;
+  const meta = p.scheme === 'dark' ? '#A8AEBE' : '#8B93A7';
+  const radio = done ? (p.scheme === 'dark' ? '#8E95A8' : '#C5CAD6') : p.priority[agendaPriority(a)];
   return (
     <View
       style={{
         flexDirection: 'row',
         alignItems: 'flex-start',
-        gap: 6,
+        gap: 4,
         paddingVertical: 8,
         borderBottomWidth: StyleSheet.hairlineWidth,
         borderBottomColor: p.border,
@@ -403,32 +447,42 @@ function WeekTaskLine({ a, testID }: { a: Agenda; testID: string }) {
         accessibilityLabel={done ? `Mark ${title} not completed` : `Mark ${title} completed`}
         hitSlop={6}
         onPress={() => run((s) => s.tasks.toggleComplete(a.occurrence.id))}
-        style={{ width: 28, height: 28, alignItems: 'center', justifyContent: 'center' }}>
-        <Icon name={done ? 'checkmark-circle' : 'radio-button-off'} size={20} color={radio} />
+        style={{ width: 26, height: 26, alignItems: 'center', justifyContent: 'center' }}>
+        <Icon name={done ? 'checkmark-circle' : 'ellipse-outline'} size={20} color={radio} />
       </Pressable>
       <Pressable
         testID={testID}
         onPress={() => useAppStore.getState().openTaskSheet(a.occurrence.id)}
         style={{ flex: 1, minWidth: 0, gap: 2 }}>
-        <AppText numberOfLines={2} color={done ? grey : p.text} style={{ fontWeight: done ? '400' : '700', textDecorationLine: done ? 'line-through' : 'none' }}>
+        <AppText
+          numberOfLines={2}
+          color={done ? grey : p.text}
+          style={{ fontWeight: done ? '400' : '700', fontSize: 15, lineHeight: 20, textDecorationLine: done ? 'line-through' : 'none' }}>
           {title}
         </AppText>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4 }}>
           {a.folder ? (
-            <AppText variant="caption" color={meta} numberOfLines={1}>
-              {a.folder.name}
-            </AppText>
+            <>
+              <Icon name="folder-outline" size={12} color={meta} />
+              <AppText variant="caption" color={meta} numberOfLines={1}>
+                {a.folder.name}
+              </AppText>
+              <AppText variant="caption" color={meta}>
+                •
+              </AppText>
+            </>
           ) : null}
           <AppText variant="caption" color={meta}>
-            {formatDateKey(a.occurrence.date, 'MMM d')}
+            {weekDueLabel(a)}
           </AppText>
           {counts.total > 0 ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+            <>
+              <AppText variant="caption" color={meta}>•</AppText>
               <Icon name="list-outline" size={12} color={meta} />
               <AppText variant="caption" color={meta}>
                 {counts.completed}/{counts.total}
               </AppText>
-            </View>
+            </>
           ) : null}
         </View>
       </Pressable>

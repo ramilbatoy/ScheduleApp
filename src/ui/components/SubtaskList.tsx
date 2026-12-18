@@ -190,6 +190,7 @@ export function AgendaSubtasks({
                 backgroundColor: 'transparent',
               },
             ]}>
+            <DragGrip label={n.title} onMove={(dir) => run((s) => s.subtasks.move(n.id, dir))} />
             <Pressable
               testID={testID ? `${testID}-toggle-${n.id}` : undefined}
               accessibilityRole="checkbox"
@@ -200,7 +201,6 @@ export function AgendaSubtasks({
               style={styles.miniCheck}>
               <Icon name={n.completed ? 'checkbox' : 'square-outline'} size={16} color={check} />
             </Pressable>
-            <DragGrip label={n.title} onMove={(dir) => run((s) => s.subtasks.move(n.id, dir))} />
             <AppText
               variant={detail ? 'body' : 'caption'}
               numberOfLines={1}
@@ -422,6 +422,7 @@ export function SubtaskEditor({
             </View>
           ) : sheet ? (
             <>
+              <DragGrip label={n.title} onMove={(dir) => run((s) => s.subtasks.move(n.id, dir))} />
               <Pressable
                 testID={`${testID}-toggle-${n.id}`}
                 accessibilityRole="checkbox"
@@ -435,7 +436,6 @@ export function SubtaskEditor({
                   color={n.completed ? (p.scheme === 'dark' ? '#A8AEBE' : '#8A91A4') : p.primary}
                 />
               </Pressable>
-              <DragGrip label={n.title} onMove={(dir) => run((s) => s.subtasks.move(n.id, dir))} />
               <AppText
                 numberOfLines={1}
                 style={[{ flex: 1, minWidth: 0 }, n.completed ? { textDecorationLine: 'line-through' } : undefined]}
@@ -470,6 +470,7 @@ export function SubtaskEditor({
             </>
           ) : (
             <>
+              {readOnly ? null : <DragGrip label={n.title} onMove={(dir) => run((s) => s.subtasks.move(n.id, dir))} />}
               <Pressable
                 testID={`${testID}-toggle-${n.id}`}
                 accessibilityRole="checkbox"

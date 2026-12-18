@@ -2,7 +2,7 @@ import { router, Stack } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 
-import { combineDateTime, deadlineHasClockTime, formatDateKey, formatTime, toDateKey, todayKey } from '@/domain/dates';
+import { addDaysKey, combineDateTime, deadlineHasClockTime, formatDateKey, formatTime, toDateKey, todayKey } from '@/domain/dates';
 import { isNamedPriority, type DateKey, type ItemKind, type SubtaskNode, type TimeOfDay } from '@/domain/models';
 import { CATEGORY_PALETTE } from '@/domain/services/categoryService';
 import { deadlineReminderOffsets, describeOffset, startReminderOffsets, stripDeadlineModes } from '@/domain/services/reminderService';
@@ -657,10 +657,27 @@ function Form({
               <SubtaskEditor occurrenceId={occurrenceId} nodes={subtasks.data ?? []} testID="edit-subtasks" scrollRef={scrollRef} sheet={!!embedded} />
             ) : (
               <Field label="Subtasks">
-                <View style={{ borderWidth: StyleSheet.hairlineWidth, borderColor: p.border, borderRadius: radius.md, padding: spacing.sm, gap: spacing.sm }}>
+                <View style={{ borderWidth: StyleSheet.hairlineWidth, borderColor: p.border, borderRadius: radius.lg, padding: spacing.sm, gap: spacing.sm, backgroundColor: p.surface }}>
                   <SubtaskWindow count={draftSubs.length} testID="draft-subtasks-window">
-                  {draftSubs.map((d) => (
-                    <View key={d.key} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+                  <View style={{ gap: spacing.sm }}>
+                  {draftSubs.map((d) => {
+                    const dayWord =
+                      d.date === today ? 'Today' : d.date === addDaysKey(today, 1) ? 'Tomorrow' : formatDateKey(d.date, 'MMM d');
+                    const when = d.time ? `${dayWord} • ${formatTime(d.time)}` : dayWord;
+                    return (
+                    <View
+                      key={d.key}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 6,
+                        minHeight: 44,
+                        borderWidth: StyleSheet.hairlineWidth,
+                        borderColor: p.border,
+                        borderRadius: radius.md,
+                        paddingHorizontal: spacing.sm,
+                        backgroundColor: p.surface,
+                      }}>
                       <DragGrip
                         label={d.title || 'subtask'}
                         onMove={(dir) =>
@@ -675,39 +692,61 @@ function Form({
                           })
                         }
                       />
-                      <Icon name="radio-button-off" size={18} color={p.textSecondary} />
+                      <Icon name="ellipse-outline" size={18} color={p.textSecondary} />
                       <Input
                         testID={`draft-sub-title-${d.key}`}
                         value={d.title}
                         onChangeText={(title) => setDraftSubs((cur) => cur.map((x) => (x.key === d.key ? { ...x, title } : x)))}
                         placeholder="Subtask title"
-                        style={{ flex: 1 }}
+                        style={{ flex: 1, borderWidth: 0, minHeight: 36, paddingHorizontal: 0, backgroundColor: 'transparent' }}
                       />
-                      <Chip
+                      <Pressable
                         testID={`draft-sub-when-${d.key}`}
-                        label={
-                          d.date === today && !d.time
-                            ? 'Today'
-                            : d.time
-                              ? `${d.date === today ? 'Today' : formatDateKey(d.date, 'MMM d')} • ${formatTime(d.time)}`
-                              : formatDateKey(d.date, 'MMM d')
-                        }
+                        accessibilityRole="button"
                         onPress={() => {
                           setDraftSubKey(d.key);
                           setPicker('draftSubDate');
                         }}
-                      />
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 4,
+                          backgroundColor: p.primarySoft,
+                          borderRadius: radius.pill,
+                          paddingHorizontal: 8,
+                          paddingVertical: 4,
+                        }}>
+                        <Icon name="calendar-outline" size={12} color={p.primary} />
+                        <AppText variant="caption" color={p.primary} numberOfLines={1}>
+                          {when}
+                        </AppText>
+                      </Pressable>
                       <Pressable
                         accessibilityRole="button"
                         accessibilityLabel="Remove subtask"
+                        hitSlop={6}
                         onPress={() => setDraftSubs((cur) => cur.filter((x) => x.key !== d.key))}>
-                        <AppText color={p.textSecondary}>✕</AppText>
+                        <AppText color={p.textSecondary}>×</AppText>
                       </Pressable>
                     </View>
-                  ))}
+                    );
+                  })}
+                  </View>
                   </SubtaskWindow>
-                  <Pressable testID="add-draft-subtask" onPress={addDraftSubtask}>
-                    <AppText color={p.primary}>+ Add subtask</AppText>
+                  <Pressable
+                    testID="add-draft-subtask"
+                    accessibilityRole="button"
+                    onPress={addDraftSubtask}
+                    style={{
+                      minHeight: 44,
+                      justifyContent: 'center',
+                      borderWidth: StyleSheet.hairlineWidth,
+                      borderColor: p.border,
+                      borderRadius: radius.md,
+                      paddingHorizontal: spacing.md,
+                      backgroundColor: p.surface,
+                    }}>
+                    <AppText color={p.text}>+ Add subtask</AppText>
                   </Pressable>
                 </View>
               </Field>
