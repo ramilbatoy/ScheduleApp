@@ -1,6 +1,6 @@
 import { addDays, addMonths, endOfWeek, format, startOfWeek } from 'date-fns';
 import { useEffect, useRef, useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
 import { fromDateKey, toDateKey, todayKey } from '@/domain/dates';
 import type { Agenda, DateKey } from '@/domain/models';
@@ -107,7 +107,7 @@ function CalendarScreenReady() {
     <View style={{ flex: 1, backgroundColor: p.background }} testID="calendar-screen">
       <ScrollView
         ref={scrollRef as never}
-        contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: 120, gap: spacing.md }}
+        contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: 180, gap: spacing.md }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
         nestedScrollEnabled>
         <AgendaFilterBar
@@ -122,13 +122,18 @@ function CalendarScreenReady() {
           filterResultCount={day.data ? dayItems.length : undefined}
           leading={
             <View style={styles.titleRow}>
+              <Pressable
+                testID="header-calendar-month"
+                accessibilityRole="button"
+                accessibilityLabel="Go to date"
+                onPress={() => setGoToOpen(true)}>
+                <AppText variant="title" numberOfLines={1}>
+                  {format(fromDateKey(anchor), 'MMMM yyyy')}
+                </AppText>
+              </Pressable>
               {!isSameMonth(anchor, today) ? (
                 <Button label="This month" compact tone="ghost" icon="today-outline" onPress={() => setAnchor(today)} testID="calendar-this-month" />
-              ) : (
-                <AppText variant="caption" muted>
-                  Tap a date for that day’s list
-                </AppText>
-              )}
+              ) : null}
             </View>
           }
         />

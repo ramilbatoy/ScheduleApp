@@ -196,7 +196,7 @@ export default function FolderDetailScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: p.background }}>
-      <ScrollView ref={scrollRef} contentContainerStyle={{ padding: spacing.lg, gap: spacing.md, paddingBottom: 120 }}>
+      <ScrollView ref={scrollRef} contentContainerStyle={{ padding: spacing.lg, gap: spacing.md, paddingBottom: 180 }}>
         <View style={styles.breadcrumb}>
           <Pressable
             testID="folder-back-folders"

@@ -2,10 +2,10 @@ import { router, Stack } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 
-import { combineDateTime, deadlineHasClockTime, formatDateKey, formatTime, toDateKey, todayKey } from '@/domain/dates';
+import { addDaysKey, combineDateTime, deadlineHasClockTime, formatDateKey, formatTime, toDateKey, todayKey } from '@/domain/dates';
 import { isNamedPriority, type DateKey, type ItemKind, type SubtaskNode, type TimeOfDay } from '@/domain/models';
 import { CATEGORY_PALETTE } from '@/domain/services/categoryService';
-import { describeOffset, startReminderOffsets } from '@/domain/services/reminderService';
+import { deadlineReminderOffsets, describeOffset, startReminderOffsets, stripDeadlineModes } from '@/domain/services/reminderService';
 import { normalizeStartReminders, type EditScope, type ItemInput } from '@/domain/services/taskService';
 import { useAppStore, useServices, useSettings } from '@/state/appStore';
 
@@ -18,7 +18,7 @@ import { ReminderAlertModal } from '../components/ReminderAlertModal';
 import { AppText, Badge, Button, Card, Chip, ErrorState, Field, Icon, Input, LoadingState, Segmented, SelectButton } from '../components/primitives';
 import { ReadyScreen } from '../components/ReadyScreen';
 import { RecurrenceEditor } from '../components/RecurrenceEditor';
-import { SubtaskEditor } from '../components/SubtaskList';
+import { DragGrip, SubtaskEditor, SubtaskWindow } from '../components/SubtaskList';
 import { errorMessage, useQuery, useTheme, useToast } from '../hooks';
 import { goBackOrDashboard, useSafeAndroidBack } from '../navigation';
 import { radius, spacing } from '../theme';
@@ -199,6 +199,9 @@ function Form({
   const set = (patch: Partial<ItemInput>) => setV((cur) => ({ ...cur, ...patch }));
 
   useEffect(() => setError(null), [v]);
+  useEffect(() => {
+    if (draftSubs.length >= 5) scrollRef.current?.scrollToEnd({ animated: true });
+  }, [draftSubs.length]);
 
   const deadlineDate = v.deadlineAt ? toDateKey(new Date(v.deadlineAt)) : null;
   const deadlineTime =
@@ -245,7 +248,9 @@ function Form({
             reminderOffsets: null,
             // Keep deadline reminder modes; drop start-offset modes for tasks.
             reminderModes: v.reminderModes
-              ? Object.fromEntries(Object.entries(v.reminderModes).filter(([k]) => k === 'deadline'))
+              ? Object.fromEntries(
+                  Object.entries(v.reminderModes).filter(([k]) => k === 'deadline' || k.startsWith('dl:')),
+                )
               : null,
           };
       if (editing && occurrenceId) {
@@ -536,7 +541,13 @@ function Form({
                     testID="clear-deadline"
                     accessibilityRole="button"
                     accessibilityLabel="Clear due date"
-                    onPress={() => set({ deadlineAt: null, deadlineReminderOffsetMinutes: null })}
+                    onPress={() =>
+                      set({
+                        deadlineAt: null,
+                        deadlineReminderOffsetMinutes: null,
+                        reminderModes: stripDeadlineModes(v.reminderModes),
+                      })
+                    }
                     hitSlop={6}>
                     <AppText color={p.textSecondary}>×</AppText>
                   </Pressable>
@@ -548,13 +559,33 @@ function Form({
                 </AppText>
               )}
               <ReminderChips
-                selected={v.deadlineReminderOffsetMinutes !== null ? [v.deadlineReminderOffsetMinutes] : []}
+                selected={deadlineReminderOffsets({
+                  deadlineReminderOffsetMinutes: v.deadlineReminderOffsetMinutes,
+                  reminderModes: v.reminderModes ?? null,
+                })}
                 kind="deadline"
                 addTestID="input-deadline-reminder"
                 presetLabel={v.deadlineReminderOffsetMinutes === 0 ? undefined : 'At due time'}
                 onOpen={() => setPicker('deadlineReminder')}
-                onPreset={() => set({ deadlineReminderOffsetMinutes: 0 })}
-                onRemove={() => set({ deadlineReminderOffsetMinutes: null })}
+                onPreset={() =>
+                  set({
+                    deadlineReminderOffsetMinutes: 0,
+                    reminderModes: { ...(stripDeadlineModes(v.reminderModes) ?? {}), 'dl:0': 'push', deadline: 'push' },
+                  })
+                }
+                onRemove={(minutes) => {
+                  const left = deadlineReminderOffsets({
+                    deadlineReminderOffsetMinutes: v.deadlineReminderOffsetMinutes,
+                    reminderModes: v.reminderModes ?? null,
+                  }).filter((m) => m !== minutes);
+                  const modes = { ...(stripDeadlineModes(v.reminderModes) ?? {}) };
+                  for (const m of left) modes[`dl:${m}`] = v.reminderModes?.[`dl:${m}`] ?? 'push';
+                  if (left.length) modes.deadline = modes[`dl:${left[0]}`] ?? 'push';
+                  set({
+                    deadlineReminderOffsetMinutes: left[0] ?? null,
+                    reminderModes: Object.keys(modes).length ? modes : null,
+                  });
+                }}
               />
             </Field>
 
@@ -626,41 +657,96 @@ function Form({
               <SubtaskEditor occurrenceId={occurrenceId} nodes={subtasks.data ?? []} testID="edit-subtasks" scrollRef={scrollRef} sheet={!!embedded} />
             ) : (
               <Field label="Subtasks">
-                <View style={{ borderWidth: StyleSheet.hairlineWidth, borderColor: p.border, borderRadius: radius.md, padding: spacing.sm, gap: spacing.sm }}>
-                  {draftSubs.map((d) => (
-                    <View key={d.key} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-                      <Icon name="radio-button-off" size={18} color={p.textSecondary} />
+                <View style={{ borderWidth: StyleSheet.hairlineWidth, borderColor: p.border, borderRadius: radius.lg, padding: spacing.sm, gap: spacing.sm, backgroundColor: p.surface }}>
+                  <SubtaskWindow count={draftSubs.length} testID="draft-subtasks-window">
+                  <View style={{ gap: spacing.sm }}>
+                  {draftSubs.map((d) => {
+                    const dayWord =
+                      d.date === today ? 'Today' : d.date === addDaysKey(today, 1) ? 'Tomorrow' : formatDateKey(d.date, 'MMM d');
+                    const when = d.time ? `${dayWord} • ${formatTime(d.time)}` : dayWord;
+                    return (
+                    <View
+                      key={d.key}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 6,
+                        minHeight: 44,
+                        borderWidth: StyleSheet.hairlineWidth,
+                        borderColor: p.border,
+                        borderRadius: radius.md,
+                        paddingHorizontal: spacing.sm,
+                        backgroundColor: p.surface,
+                      }}>
+                      <DragGrip
+                        label={d.title || 'subtask'}
+                        onMove={(dir) =>
+                          setDraftSubs((cur) => {
+                            const i = cur.findIndex((x) => x.key === d.key);
+                            const j = i + dir;
+                            if (i < 0 || j < 0 || j >= cur.length) return cur;
+                            const next = cur.slice();
+                            const [row] = next.splice(i, 1);
+                            next.splice(j, 0, row);
+                            return next;
+                          })
+                        }
+                      />
+                      <Icon name="ellipse-outline" size={18} color={p.textSecondary} />
                       <Input
                         testID={`draft-sub-title-${d.key}`}
                         value={d.title}
                         onChangeText={(title) => setDraftSubs((cur) => cur.map((x) => (x.key === d.key ? { ...x, title } : x)))}
                         placeholder="Subtask title"
-                        style={{ flex: 1 }}
+                        style={{ flex: 1, borderWidth: 0, minHeight: 36, paddingHorizontal: 0, backgroundColor: 'transparent' }}
                       />
-                      <Chip
+                      <Pressable
                         testID={`draft-sub-when-${d.key}`}
-                        label={
-                          d.date === today && !d.time
-                            ? 'Today'
-                            : d.time
-                              ? `${d.date === today ? 'Today' : formatDateKey(d.date, 'MMM d')} • ${formatTime(d.time)}`
-                              : formatDateKey(d.date, 'MMM d')
-                        }
+                        accessibilityRole="button"
                         onPress={() => {
                           setDraftSubKey(d.key);
                           setPicker('draftSubDate');
                         }}
-                      />
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 4,
+                          backgroundColor: p.primarySoft,
+                          borderRadius: radius.pill,
+                          paddingHorizontal: 8,
+                          paddingVertical: 4,
+                        }}>
+                        <Icon name="calendar-outline" size={12} color={p.primary} />
+                        <AppText variant="caption" color={p.primary} numberOfLines={1}>
+                          {when}
+                        </AppText>
+                      </Pressable>
                       <Pressable
                         accessibilityRole="button"
                         accessibilityLabel="Remove subtask"
+                        hitSlop={6}
                         onPress={() => setDraftSubs((cur) => cur.filter((x) => x.key !== d.key))}>
-                        <AppText color={p.textSecondary}>✕</AppText>
+                        <AppText color={p.textSecondary}>×</AppText>
                       </Pressable>
                     </View>
-                  ))}
-                  <Pressable testID="add-draft-subtask" onPress={addDraftSubtask}>
-                    <AppText color={p.primary}>+ Add subtask</AppText>
+                    );
+                  })}
+                  </View>
+                  </SubtaskWindow>
+                  <Pressable
+                    testID="add-draft-subtask"
+                    accessibilityRole="button"
+                    onPress={addDraftSubtask}
+                    style={{
+                      minHeight: 44,
+                      justifyContent: 'center',
+                      borderWidth: StyleSheet.hairlineWidth,
+                      borderColor: p.border,
+                      borderRadius: radius.md,
+                      paddingHorizontal: spacing.md,
+                      backgroundColor: p.surface,
+                    }}>
+                    <AppText color={p.text}>+ Add subtask</AppText>
                   </Pressable>
                 </View>
               </Field>
@@ -824,10 +910,16 @@ function Form({
         visible={picker === 'deadlineReminder'}
         title="Set Reminder"
         kind="deadline"
+        multi
         value={v.deadlineReminderOffsetMinutes}
+        values={deadlineReminderOffsets({
+          deadlineReminderOffsetMinutes: v.deadlineReminderOffsetMinutes,
+          reminderModes: v.reminderModes ?? null,
+        })}
         offsets={DEADLINE_OFFSETS}
         defaultOnOffset={15}
         onChange={(deadlineReminderOffsetMinutes) => set({ deadlineReminderOffsetMinutes })}
+        onChangeValues={(offsets) => set({ deadlineReminderOffsetMinutes: offsets[0] ?? null })}
         modes={v.reminderModes}
         onChangeModes={(reminderModes) => set({ reminderModes })}
         onClose={() => setPicker(null)}

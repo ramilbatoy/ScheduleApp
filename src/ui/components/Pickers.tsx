@@ -234,6 +234,7 @@ function WheelColumn<T extends string | number>({
   format = String,
   onChange,
   wheelRef,
+  loop = true,
 }: {
   items: T[];
   value: T;
@@ -242,10 +243,13 @@ function WheelColumn<T extends string | number>({
   onChange: (v: T) => void;
   /** Set time reads the wheel position here. Scroll-end state is often still the seed on web. */
   wheelRef?: { current: WheelRead<T> | null };
+  /** Hours and minutes repeat. AM/PM is a two-stop column. */
+  loop?: boolean;
 }) {
   const p = useTheme();
-  const data = useMemo(() => padLoop(items), [items]);
-  const midBase = Math.floor(WHEEL_LOOPS / 2) * items.length;
+  const repeats = loop && items.length > 2;
+  const data = useMemo(() => (repeats ? padLoop(items) : items), [items, repeats]);
+  const midBase = repeats ? Math.floor(WHEEL_LOOPS / 2) * items.length : 0;
   const valueIndex = Math.max(0, items.indexOf(value));
   const startIndex = midBase + valueIndex;
   const ref = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -286,6 +290,7 @@ function WheelColumn<T extends string | number>({
     offsetRef.current = clamped * WHEEL_ITEM;
     if (item !== undefined) onChange(item);
     setCenterIndex(clamped);
+    if (!repeats) return;
     const edge = items.length * 2;
     if (clamped < edge || clamped > data.length - edge) {
       const recentered = midBase + (items.indexOf(item as T) >= 0 ? items.indexOf(item as T) : 0);
@@ -437,6 +442,7 @@ export function TimePickerModal({
           testID="ampm-wheel"
           items={['AM', 'PM']}
           value={pm ? 'PM' : 'AM'}
+          loop={false}
           onChange={(v) => setPm(v === 'PM')}
           wheelRef={ampmWheel}
         />

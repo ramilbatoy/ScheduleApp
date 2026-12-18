@@ -7,6 +7,7 @@ import type { DateKey, Frequency } from '@/domain/models';
 import { describeRule } from '@/domain/recurrence';
 import type { RecurrenceInput } from '@/domain/services/taskService';
 import { DatePickerModal } from '@/ui/components/Pickers';
+import { useSheetLift } from '@/ui/components/sheetLift';
 import { AppText, Button, Icon, Input } from '@/ui/components/primitives';
 import { useTheme } from '@/ui/hooks';
 import { radius, spacing } from '@/ui/theme';
@@ -57,6 +58,7 @@ export function CustomRecurrenceSheet({
 }) {
   const p = useTheme();
   const insets = useSafeAreaInsets();
+  const { lifted, setLifted, panHandlers } = useSheetLift();
   const [draft, setDraft] = useState(value);
   const [unitOpen, setUnitOpen] = useState(false);
   const [endPicker, setEndPicker] = useState(false);
@@ -107,10 +109,23 @@ export function CustomRecurrenceSheet({
         <View
           style={[
             styles.sheet,
-            { backgroundColor: p.surface, borderColor: p.border, paddingBottom: Math.max(insets.bottom, spacing.md) },
+            {
+              backgroundColor: p.surface,
+              borderColor: p.border,
+              paddingBottom: Math.max(insets.bottom, 20) + 12,
+              maxHeight: lifted ? '98%' : '92%',
+            },
           ]}
           testID="custom-recurrence-sheet">
-          <View style={[styles.handle, { backgroundColor: p.border }]} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={lifted ? 'Shrink sheet' : 'Drag sheet up'}
+            onPress={() => setLifted((v) => !v)}
+            hitSlop={8}
+            style={{ alignItems: 'center' }}
+            {...panHandlers}>
+            <View style={[styles.handle, { backgroundColor: p.border }]} />
+          </Pressable>
           <View style={styles.header}>
             <Pressable
               testID="custom-recurrence-cancel"

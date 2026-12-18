@@ -98,7 +98,7 @@ export function TasksHomeScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: p.background }}>
-      <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, paddingBottom: 120 }}>
+      <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, paddingBottom: 180 }}>
         <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'center' }}>
           <Pressable
             testID="tasks-search-open"
@@ -266,14 +266,14 @@ function StatCard({
   testID: string;
 }) {
   return (
-    <View testID={testID} style={[styles.statCard, { backgroundColor: bg }]}>
+    <View testID={testID} style={[styles.statCard, { backgroundColor: bg, borderColor: color }]}>
       <AppText variant="caption" color={color} style={{ fontWeight: '600' }}>
         {title}
       </AppText>
-      <AppText variant="title" color={color} style={{ fontSize: 28, lineHeight: 34 }}>
+      <AppText variant="title" color={color} style={{ fontSize: 22, lineHeight: 26 }}>
         {value}
       </AppText>
-      <AppText variant="caption" muted numberOfLines={2}>
+      <AppText variant="caption" muted numberOfLines={1}>
         {subtitle}
       </AppText>
     </View>
@@ -303,15 +303,17 @@ const styles = StyleSheet.create({
   statsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: spacing.sm,
+    gap: spacing.xs,
   },
   statCard: {
     width: '48%',
     flexGrow: 1,
     minWidth: 140,
     borderRadius: radius.lg,
-    padding: spacing.md,
-    gap: 2,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    gap: 0,
   },
   sectionHead: {
     flexDirection: 'row',

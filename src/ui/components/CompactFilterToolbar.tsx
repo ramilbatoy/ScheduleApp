@@ -33,6 +33,7 @@ export function CompactFilterToolbar({
   layout,
   onLayoutChange,
   leading,
+  ruled,
   beforeSearch,
   trailing,
   filterResultCount,
@@ -51,6 +52,8 @@ export function CompactFilterToolbar({
   onLayoutChange?: (next: ListLayout) => void;
   /** Left-side heading / week title (inline with the icon row). */
   leading?: ReactNode;
+  /** Hairline above and below the title row (Day toolbar). */
+  ruled?: boolean;
   /** Controls immediately before search (e.g. Today icon). */
   beforeSearch?: ReactNode;
   /** Extra controls after the filter/search icons (before layout). */
@@ -82,7 +85,13 @@ export function CompactFilterToolbar({
 
   return (
     <View style={{ gap: spacing.sm }} testID={testID}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flexWrap: 'wrap' }}>
+      <View
+        style={[
+          { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flexWrap: 'wrap' },
+          ruled
+            ? { borderTopWidth: 1, borderBottomWidth: 1, borderColor: p.border, paddingVertical: 6, marginHorizontal: -2 }
+            : null,
+        ]}>
         {leading ? <View style={{ flexGrow: 1, flexShrink: 1, minWidth: 168, maxWidth: '100%' }}>{leading}</View> : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginLeft: leading ? undefined : 'auto' }}>
           {beforeSearch}
