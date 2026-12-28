@@ -1,4 +1,5 @@
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText, Icon } from '@/ui/components/primitives';
 import { useTheme } from '@/ui/hooks';
@@ -21,6 +22,7 @@ export function CreateChoiceModal({
   testID?: string;
 }) {
   const p = useTheme();
+  const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={[styles.backdrop, { backgroundColor: 'rgba(15,18,32,0.35)' }]}>
@@ -31,7 +33,9 @@ export function CreateChoiceModal({
           onPress={onClose}
           style={StyleSheet.absoluteFill}
         />
-        <View testID={testID} style={[styles.sheet, { backgroundColor: p.surface, borderColor: p.border }]}>
+        <View
+          testID={testID}
+          style={[styles.sheet, { backgroundColor: p.surface, borderColor: p.border, paddingBottom: Math.max(insets.bottom, 20) + 16 }]}>
           <View style={[styles.handle, { backgroundColor: p.border }]} />
           <View style={styles.header}>
             <AppText variant="title" style={{ flex: 1, textAlign: 'center' }}>

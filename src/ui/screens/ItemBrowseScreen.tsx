@@ -180,7 +180,7 @@ export function ItemBrowseScreen({ kind, title }: { kind: ItemKind; title: strin
   return (
     <View style={{ flex: 1, backgroundColor: p.background }}>
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: 120, gap: spacing.sm }}
+        contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: 180, gap: spacing.sm }}
         keyboardShouldPersistTaps="handled">
         {header}
         <View

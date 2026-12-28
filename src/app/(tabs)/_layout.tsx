@@ -1,12 +1,10 @@
 import { usePathname } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
-import { Pressable } from 'react-native';
 
 import { useAppStore } from '@/state/appStore';
 import { AppHeader } from '@/ui/components/AppHeader';
 import { EventsDetailHeader } from '@/ui/components/EventsDetailHeader';
 import { FooterTabBar } from '@/ui/components/FooterTabBar';
-import { AppText } from '@/ui/components/primitives';
 import { useTheme } from '@/ui/hooks';
 
 /** Reachable from the drawer. Kept in the tabs navigator so the bar stays, but not shown as tabs. */
@@ -19,30 +17,12 @@ const HIDDEN_TABS: { name: string; title: string }[] = [
 
 function TabsHeader() {
   const pathname = usePathname();
-  const p = useTheme();
-  const calendarMonthLabel = useAppStore((s) => s.calendarMonthLabel);
-  const requestCalendarGoToDate = useAppStore((s) => s.requestCalendarGoToDate);
   const eventsDetail = useAppStore((s) => s.eventsDetail);
   // Match FooterTabBar path normalization (strip group segments).
   const path = (pathname.split('?')[0].replace(/\/+$/, '') || '/').replace('/(tabs)', '') || '/';
-  const onCalendar = path === '/calendar' || path.startsWith('/calendar/');
   const onEvents = path === '/events' || path.startsWith('/events/');
   if (onEvents && eventsDetail) return <EventsDetailHeader detail={eventsDetail} />;
-  const right =
-    onCalendar ? (
-      <Pressable
-        testID="header-calendar-month"
-        accessibilityRole="button"
-        accessibilityLabel="Go to date"
-        onPress={requestCalendarGoToDate}
-        style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 2, opacity: pressed ? 0.75 : 1, paddingRight: 4 }]}>
-        <AppText variant="label" numberOfLines={1} style={{ maxWidth: 160 }}>
-          {calendarMonthLabel ?? 'Go to date'}
-        </AppText>
-        <AppText color={p.textSecondary}>▾</AppText>
-      </Pressable>
-    ) : null;
-  return <AppHeader showBack={path.includes('/folder/')} right={right} />;
+  return <AppHeader showBack={path.includes('/folder/')} />;
 }
 
 export default function TabLayout() {

@@ -85,6 +85,8 @@ type Props = {
   searchPlaceholder?: string;
   /** Inline left heading (Today / week title). */
   leading?: ReactNode;
+  /** Hairline above and below the title row. */
+  ruled?: boolean;
   /** Icon(s) before search — typically jump-to-today. */
   beforeSearch?: ReactNode;
 };
@@ -105,6 +107,7 @@ export function WeekFilterBar({
   searchPlaceholder = 'Search: task, events, or folder',
   leading,
   beforeSearch,
+  ruled,
 }: Props) {
   const p = useTheme();
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -143,6 +146,7 @@ export function WeekFilterBar({
         layout={layout}
         onLayoutChange={onLayoutChange}
         leading={leading}
+        ruled={ruled}
         beforeSearch={beforeSearch}
         filterResultCount={filterResultCount}
         onClearFilters={() => {

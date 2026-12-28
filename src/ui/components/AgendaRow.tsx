@@ -92,12 +92,14 @@ export function ItemBadges({
       ) : null}
       {!compact && a.category ? <Badge label={a.category.name} color={chip ?? a.category.color} background={chipBg ?? `${a.category.color}22`} /> : null}
       {o.isCarriedForward && (o.status === 'pending' || muted) ? (
-        <Badge
-          label={compact ? 'Carried' : `Carried over${o.carryForwardCount > 1 ? ` ×${o.carryForwardCount}` : ''}`}
-          color={chip ?? p.warning}
-          background={chipBg ?? p.warningSoft}
-          icon="return-down-forward"
-        />
+        <View style={styles.hug}>
+          <Badge
+            label={o.carryForwardCount > 1 ? `×${o.carryForwardCount}` : 'Carried'}
+            color={chip ?? p.warning}
+            background={chipBg ?? p.warningSoft}
+            icon="return-down-forward"
+          />
+        </View>
       ) : null}
       {overdueLabels ? (
         <View testID={`overdue-timeline-${o.id}`} style={styles.overdueStack}>
@@ -158,7 +160,7 @@ function PlannerTaskMeta({
   const carried = a.occurrence.isCarriedForward && (muted || a.occurrence.status === 'pending');
   const grey = p.scheme === 'dark' ? '#A8AEBE' : '#8A91A4';
   const greyBg = p.scheme === 'dark' ? '#3A4158' : '#E4E6EE';
-  const ink = muted ? grey : p.textSecondary;
+  const ink = muted ? grey : p.scheme === 'dark' ? '#C5C8D6' : '#3E465C';
   return (
     <View style={styles.metaLine}>
       {a.folder ? (
@@ -183,12 +185,14 @@ function PlannerTaskMeta({
         </View>
       ) : null}
       {carried ? (
-        <Badge
-          label={a.occurrence.carryForwardCount > 1 ? `×${a.occurrence.carryForwardCount}` : 'Carried'}
-          color={muted ? grey : p.warning}
-          background={muted ? greyBg : p.warningSoft}
-          icon="return-down-forward"
-        />
+        <View style={styles.hug}>
+          <Badge
+            label={a.occurrence.carryForwardCount > 1 ? `×${a.occurrence.carryForwardCount}` : 'Carried'}
+            color={muted ? grey : p.warning}
+            background={muted ? greyBg : p.warningSoft}
+            icon="return-down-forward"
+          />
+        </View>
       ) : null}
       {a.task.kind === 'task' && a.subtasks.length > 0 ? (
         <View style={styles.metaExpand}>
@@ -246,7 +250,7 @@ export function AgendaRow({
   const [addingSub, setAddingSub] = useState(false);
   const [subDraft, setSubDraft] = useState('');
   const invalidate = useAppStore((s) => s.invalidate);
-  const checkW = compact ? 32 : TOUCH;
+  const checkW = compact ? 28 : 36;
   const plannerTask = lineMeta && a.task.kind === 'task';
 
   async function addSubtask() {
@@ -293,8 +297,16 @@ export function AgendaRow({
             style={{ width: checkW, alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons
               name={lookDone ? 'checkmark-circle' : a.task.kind === 'event' ? 'ellipse-outline' : 'radio-button-off'}
-              size={compact ? 22 : 26}
-              color={a.task.kind === 'task' ? rowAccent : appearCompleted ? completedInk : p.textSecondary}
+              size={compact ? 20 : 22}
+              color={
+                lookDone
+                  ? p.scheme === 'dark'
+                    ? '#8E95A8'
+                    : '#C5CAD6'
+                  : a.task.kind === 'task'
+                    ? rowAccent
+                    : p.textSecondary
+              }
             />
           </Pressable>
           <View style={{ flex: 1, minWidth: 0 }}>
@@ -318,7 +330,10 @@ export function AgendaRow({
                 <AppText
                   variant={compact ? 'label' : 'heading'}
                   numberOfLines={2}
-                  style={[{ flex: 1, minWidth: 0 }, lookDone && { textDecorationLine: 'line-through' }]}
+                  style={[
+                    { flex: 1, minWidth: 0, fontWeight: lookDone ? '400' : '700' },
+                    lookDone && { textDecorationLine: 'line-through' },
+                  ]}
                   color={lookDone ? completedInk : p.text}>
                   {title}
                 </AppText>
@@ -441,6 +456,7 @@ const styles = StyleSheet.create({
   /** Main tasks: thicker left edge so hierarchy reads before nested subtasks. */
   mainTask: { borderLeftWidth: 3 },
   accent: { width: 4 },
+  hug: { alignSelf: 'flex-start', flexGrow: 0, flexShrink: 0 },
   badges: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 4, width: '100%', minWidth: 0 },
   /** Full-width basis so overdue lines wrap below other chips instead of clipping beside them. */
   overdueStack: { flexBasis: '100%', width: '100%', maxWidth: '100%', minWidth: 0, gap: 4, alignItems: 'stretch' },
@@ -451,7 +467,7 @@ const styles = StyleSheet.create({
     minWidth: 0,
     paddingRight: spacing.sm,
     paddingBottom: spacing.xs,
-    flexWrap: 'nowrap',
+    flexWrap: 'wrap',
   },
   metaBit: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1, minWidth: 0 },
   metaExpand: { marginLeft: 'auto', flexShrink: 0 },
@@ -463,12 +479,12 @@ const styles = StyleSheet.create({
     marginTop: -spacing.xs,
   },
   subtaskRail: {
-    marginLeft: TOUCH,
+    marginLeft: 36,
     marginRight: spacing.md,
-    marginBottom: spacing.sm,
-    paddingTop: spacing.xs,
+    marginBottom: spacing.xs,
+    paddingTop: 2,
     borderRadius: radius.sm,
-    gap: 4,
+    gap: 2,
   },
   addSubBtn: {
     paddingVertical: spacing.sm,

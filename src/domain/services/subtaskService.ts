@@ -211,6 +211,32 @@ export class SubtaskService {
     return updated;
   }
 
+  /** Swap this subtask with the sibling above (`-1`) or below (`1`). */
+  async move(id: string, direction: -1 | 1): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      const repos = createRepos(tx);
+      const now = nowIso(this.clock);
+      const current = await this.requireActive(repos, id);
+      const siblings = (
+        await repos.subtasks.list({
+          occurrence_id: current.occurrenceId,
+          parent_subtask_id: current.parentSubtaskId,
+          deleted_at: null,
+        })
+      ).sort((a, b) => a.sortOrder - b.sortOrder || a.createdAt.localeCompare(b.createdAt));
+      const index = siblings.findIndex((s) => s.id === id);
+      const next = index + direction;
+      if (index < 0 || next < 0 || next >= siblings.length) return;
+      const order = siblings.slice();
+      const [row] = order.splice(index, 1);
+      order.splice(next, 0, row);
+      for (let i = 0; i < order.length; i++) {
+        if (order[i].sortOrder !== i) await repos.subtasks.patch(order[i].id, { sortOrder: i, updatedAt: now });
+      }
+    });
+    await this.onChanged();
+  }
+
   /** Soft-deletes the subtask and its descendants. */
   async remove(id: string): Promise<void> {
     await this.db.transaction(async (tx) => {

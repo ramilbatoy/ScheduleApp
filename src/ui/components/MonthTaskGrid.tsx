@@ -1,6 +1,6 @@
 import { format } from 'date-fns';
 import { useRef } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { fromDateKey } from '@/domain/dates';
 import type { Agenda, DateKey } from '@/domain/models';
@@ -13,8 +13,13 @@ import { radius } from '../theme';
 import { monthMatrix, weekdayLabels } from './MonthGrid';
 import { AppText } from './primitives';
 
-/** Calendar cells show at most 1–2 items before “+N more” (calendarpage.jpeg). */
-const CELL_LIMIT = 2;
+/** First word of at most three items, then a mark when the day has more. */
+const CELL_LIMIT = 3;
+
+function firstWord(title: string): string {
+  const word = title.trim().split(/\s+/)[0];
+  return word || title;
+}
 const DOUBLE_TAP_MS = 280;
 
 export function MonthTaskGrid({
@@ -44,6 +49,8 @@ export function MonthTaskGrid({
   testID?: string;
 }) {
   const p = useTheme();
+  const { height } = useWindowDimensions();
+  const gridHeight = Math.max(300, Math.round(height * 0.75 - 132));
   const prefix = monthPrefix(month);
   const lastTap = useRef<{ date: DateKey; at: number } | null>(null);
   const singleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -73,8 +80,8 @@ export function MonthTaskGrid({
   }
 
   return (
-    <View testID={testID}>
-      <View style={styles.week}>
+    <View testID={testID} style={{ height: gridHeight }}>
+      <View style={styles.weekHead}>
         {weekdayLabels().map((l, i) => (
           <View key={i} style={styles.headCell}>
             <AppText variant="caption" muted>
@@ -165,25 +172,20 @@ export function MonthTaskGrid({
                         style={[styles.taskChip, { backgroundColor: `${accent}22`, borderLeftColor: accent }]}>
                         <AppText
                           variant="caption"
-                          numberOfLines={3}
+                          numberOfLines={1}
                           color={done ? p.textSecondary : overdue ? p.overdue : p.text}
                           style={done ? { textDecorationLine: 'line-through', fontSize: 10, lineHeight: 13 } : { fontSize: 10, lineHeight: 13 }}>
-                          {overdue && !done ? `Overdue · ${title}` : title}
+                          {firstWord(title)}
                         </AppText>
-                        {overdueLabels ? (
-                          <AppText variant="caption" numberOfLines={3} color={p.error} testID={`month-cell-overdue-${a.occurrence.id}`} style={{ fontSize: 9, lineHeight: 11 }}>
-                            {overdueLabels.started}
-                            {'\n'}
-                            {overdueLabels.overdue}
-                          </AppText>
-                        ) : null}
                       </Pressable>
                     );
                   })}
                   {preview && preview.more > 0 ? (
-                    <AppText variant="caption" muted style={{ fontSize: 10, lineHeight: 12 }}>
-                      +{preview.more} more
-                    </AppText>
+                    <View accessibilityLabel={`${preview.more} more`}>
+                      <AppText variant="caption" color={p.primary} style={{ fontSize: 11, lineHeight: 12, fontWeight: '700' }}>
+                        +
+                      </AppText>
+                    </View>
                   ) : null}
                 </View>
               </Pressable>
@@ -196,12 +198,13 @@ export function MonthTaskGrid({
 }
 
 const styles = StyleSheet.create({
-  week: { flexDirection: 'row', gap: 2, marginBottom: 2 },
-  headCell: { flex: 1, alignItems: 'center', paddingVertical: 4 },
+  weekHead: { flexDirection: 'row', gap: 2, marginBottom: 2 },
+  week: { flexDirection: 'row', gap: 2, marginBottom: 2, flex: 1 },
+  headCell: { flex: 1, alignItems: 'center', paddingVertical: 2 },
   cell: {
     flex: 1,
     minWidth: 0,
-    minHeight: 96,
+    minHeight: 0,
     borderRadius: radius.sm,
     padding: 4,
     gap: 2,

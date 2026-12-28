@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState, type ComponentRef, type RefObject } from 'react';
-import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
+import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, View, type GestureResponderEvent } from 'react-native';
 
 import { combineDateTime, deadlineHasClockTime, formatDateKey, formatDeadline, formatTime, toDateKey, todayKey } from '@/domain/dates';
 import type { SubtaskNode } from '@/domain/models';
@@ -42,7 +42,6 @@ export function SubtaskProgressBadge({
       <AppText variant="caption" color={color} style={{ fontWeight: '600' }}>
         {completed}/{total}
       </AppText>
-      {onPress ? <Icon name={expanded ? 'chevron-up' : 'chevron-down'} size={12} color={color} /> : null}
     </>
   );
   if (onPress) {
@@ -65,6 +64,78 @@ export function SubtaskProgressBadge({
   return (
     <View testID={testID} accessibilityLabel={`${completed} of ${total} subtasks`} style={[styles.progressPill, { backgroundColor: bg, borderColor: `${color}44` }]}>
       {body}
+    </View>
+  );
+}
+
+/** Lists longer than five rows scroll, with an up arrow once moved and a down arrow under the last visible row. */
+export function SubtaskWindow({ count, children, testID }: { count: number; children: ReactNode; testID?: string }) {
+  const p = useTheme();
+  const ref = useRef<ComponentRef<typeof ScrollView>>(null);
+  const [offset, setOffset] = useState(0);
+  const [max, setMax] = useState(0);
+  if (count <= 5) return <View testID={testID}>{children}</View>;
+  const row = 34;
+  return (
+    <View testID={testID}>
+      {offset > 6 ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Scroll subtasks up"
+          onPress={() => ref.current?.scrollTo({ y: Math.max(0, offset - row * 2), animated: true })}
+          style={{ alignItems: 'center', paddingVertical: 2 }}>
+          <Icon name="chevron-up" size={16} color={p.textSecondary} />
+        </Pressable>
+      ) : null}
+      <ScrollView
+        ref={ref}
+        style={{ maxHeight: row * 5 }}
+        nestedScrollEnabled
+        scrollEventThrottle={16}
+        onScroll={(e) => {
+          const y = e.nativeEvent.contentOffset.y;
+          const limit = e.nativeEvent.contentSize.height - e.nativeEvent.layoutMeasurement.height;
+          setOffset(y);
+          setMax(Math.max(0, limit));
+        }}>
+        {children}
+      </ScrollView>
+      {max <= 0 || offset < max - 6 ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Scroll subtasks down"
+          onPress={() => ref.current?.scrollTo({ y: offset + row * 2, animated: true })}
+          style={{ alignItems: 'center', paddingVertical: 2 }}>
+          <Icon name="chevron-down" size={16} color={p.textSecondary} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+export function DragGrip({ label, onMove }: { label: string; onMove: (dir: -1 | 1) => void }) {
+  const p = useTheme();
+  const y = useRef(0);
+  return (
+    <View
+      accessibilityLabel={`Reorder ${label}`}
+      onStartShouldSetResponder={() => true}
+      onMoveShouldSetResponder={() => true}
+      onResponderGrant={(e: GestureResponderEvent) => {
+        y.current = e.nativeEvent.pageY;
+      }}
+      onResponderMove={(e: GestureResponderEvent) => {
+        const dy = e.nativeEvent.pageY - y.current;
+        if (dy > 16) {
+          y.current = e.nativeEvent.pageY;
+          onMove(1);
+        } else if (dy < -16) {
+          y.current = e.nativeEvent.pageY;
+          onMove(-1);
+        }
+      }}
+      style={{ width: 22, alignItems: 'center', justifyContent: 'center' }}>
+      <Icon name="reorder-three" size={16} color={p.textSecondary} />
     </View>
   );
 }
@@ -103,6 +174,7 @@ export function AgendaSubtasks({
   const doneInk = p.scheme === 'dark' ? '#A8AEBE' : '#8A91A4';
   if (!flat.length) return null;
   return (
+    <SubtaskWindow count={flat.length} testID={testID ? `${testID}-window` : undefined}>
     <View style={styles.agendaNest} testID={testID} accessibilityLabel="Subtasks">
       {flat.map((n) => {
         const ink = muted || n.completed ? doneInk : p.text;
@@ -118,6 +190,7 @@ export function AgendaSubtasks({
                 backgroundColor: 'transparent',
               },
             ]}>
+            <DragGrip label={n.title} onMove={(dir) => run((s) => s.subtasks.move(n.id, dir))} />
             <Pressable
               testID={testID ? `${testID}-toggle-${n.id}` : undefined}
               accessibilityRole="checkbox"
@@ -126,7 +199,7 @@ export function AgendaSubtasks({
               hitSlop={6}
               onPress={() => run((s) => s.subtasks.toggleComplete(n.id))}
               style={styles.miniCheck}>
-              <Icon name={n.completed ? 'checkbox' : 'square-outline'} size={18} color={check} />
+              <Icon name={n.completed ? 'checkbox' : 'square-outline'} size={16} color={check} />
             </Pressable>
             <AppText
               variant={detail ? 'body' : 'caption'}
@@ -146,6 +219,7 @@ export function AgendaSubtasks({
         );
       })}
     </View>
+    </SubtaskWindow>
   );
 }
 
@@ -296,6 +370,7 @@ export function SubtaskEditor({
         </AppText>
       ) : null}
 
+      <SubtaskWindow count={flat.length} testID={`${testID}-window`}>
       {flat.map((n) => (
         <View
           key={n.id}
@@ -347,6 +422,7 @@ export function SubtaskEditor({
             </View>
           ) : sheet ? (
             <>
+              <DragGrip label={n.title} onMove={(dir) => run((s) => s.subtasks.move(n.id, dir))} />
               <Pressable
                 testID={`${testID}-toggle-${n.id}`}
                 accessibilityRole="checkbox"
@@ -394,6 +470,7 @@ export function SubtaskEditor({
             </>
           ) : (
             <>
+              {readOnly ? null : <DragGrip label={n.title} onMove={(dir) => run((s) => s.subtasks.move(n.id, dir))} />}
               <Pressable
                 testID={`${testID}-toggle-${n.id}`}
                 accessibilityRole="checkbox"
@@ -463,6 +540,7 @@ export function SubtaskEditor({
           )}
         </View>
       ))}
+      </SubtaskWindow>
 
       {!readOnly && sheet ? (
         <View style={{ paddingHorizontal: spacing.md, paddingBottom: spacing.sm, gap: spacing.xs }}>
@@ -639,13 +717,13 @@ const styles = StyleSheet.create({
   agendaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: 4,
     paddingHorizontal: spacing.xs,
     paddingVertical: 2,
     marginVertical: 1,
     borderWidth: 0,
   },
-  miniCheck: { width: TOUCH * 0.7, height: TOUCH * 0.7, alignItems: 'center', justifyContent: 'center' },
+  miniCheck: { width: 22, height: 22, alignItems: 'center', justifyContent: 'center' },
   editor: { borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   editorHeader: { paddingHorizontal: spacing.md, paddingTop: spacing.md, paddingBottom: spacing.sm, gap: 2 },
   editRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, paddingRight: spacing.sm, paddingLeft: spacing.sm },

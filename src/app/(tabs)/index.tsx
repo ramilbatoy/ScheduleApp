@@ -49,12 +49,9 @@ function ProgressCard({ completed, total, carried }: { completed: number; total:
               Daily progress
             </AppText>
             <AppText variant="caption" muted>
-              {completed}/{total} completed · {pct}%
+              {completed}/{total} completed
             </AppText>
           </View>
-          <AppText variant="title" color={p.primary}>
-            {pct}%
-          </AppText>
           <Icon name={open ? 'chevron-up' : 'chevron-down'} color={p.textSecondary} />
         </View>
       </Pressable>
@@ -138,6 +135,7 @@ function TodayDashboard({
         onFolder={filterCtl.setFolder}
         layout={gridAllowed ? layout : undefined}
         onLayoutChange={gridAllowed ? setLayout : undefined}
+        ruled
         searchPlaceholder="Search: task, events, or folder"
         searchCount={filterCtl.state.text.trim() && dayQ.data ? daySlice.length : undefined}
         filterResultCount={dayQ.data ? daySlice.length : undefined}
@@ -192,7 +190,7 @@ function TodayScreenReady() {
   const dayFocusToken = useAppStore((s) => s.dayFocusToken);
   const today = todayKey(services.clock);
   const [selectedDate, setSelectedDate] = useState<DateKey>(today);
-  const [weekAnchor, setWeekAnchor] = useState<DateKey>(() => currentWeekAnchor(today, 0));
+  const [weekAnchor, setWeekAnchor] = useState<DateKey>(() => currentWeekAnchor(today, 1));
   const [weekNavigated, setWeekNavigated] = useState(false);
   const [monthAnchor, setMonthAnchor] = useState<DateKey>(today);
   const [refreshing, setRefreshing] = useState(false);
@@ -206,7 +204,7 @@ function TodayScreenReady() {
   // Open Week on the current week unless the user already used prev/next this session.
   useEffect(() => {
     if (mode === 'week' && !weekNavigated) {
-      setWeekAnchor(currentWeekAnchor(today, 0));
+      setWeekAnchor(currentWeekAnchor(today, 1));
     }
   }, [mode, today, weekNavigated]);
 
@@ -225,7 +223,7 @@ function TodayScreenReady() {
   return (
     <View style={{ flex: 1, backgroundColor: p.background }}>
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: 120, gap: spacing.sm }}
+        contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: 180, gap: spacing.sm }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
         nestedScrollEnabled>
         <Segmented<DashMode>

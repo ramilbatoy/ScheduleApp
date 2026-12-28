@@ -122,7 +122,7 @@ function ProjectsScreenReady() {
 
   return (
     <View style={{ flex: 1, backgroundColor: p.background }}>
-      <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.md, paddingBottom: 120 }}>
+      <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.md, paddingBottom: 180 }}>
         <View style={styles.titleRow}>
           <AppText variant="title" style={styles.title} numberOfLines={1} testID="projects-title">
             Folder

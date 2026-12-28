@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { DEADLINE_MODE_KEY, describeOffset } from '@/domain/services/reminderService';
+import { DEADLINE_MODE_KEY, DEADLINE_OFFSET_PREFIX, describeOffset } from '@/domain/services/reminderService';
 import type { ReminderDeliveryMode } from '@/domain/ports';
 import { useTheme } from '@/ui/hooks';
 import { radius, spacing } from '@/ui/theme';
@@ -70,7 +70,7 @@ export function ReminderAlertModal({
   const [notifyType, setNotifyType] = useState<ReminderDeliveryMode>('push');
 
   function modeKey(minutes: number): string {
-    return kind === 'deadline' ? DEADLINE_MODE_KEY : String(minutes);
+    return kind === 'deadline' ? `${DEADLINE_OFFSET_PREFIX}${minutes}` : String(minutes);
   }
 
   const primary = kind === 'deadline' ? PRIMARY_DEADLINE : PRIMARY_START;
@@ -89,13 +89,20 @@ export function ReminderAlertModal({
       const nextModes: Record<string, ReminderDeliveryMode> = { ...(modes ?? {}) };
       if (applyMode) nextModes[modeKey(applyMode.minutes)] = applyMode.mode;
       if (kind === 'deadline') {
+        const keep = new Set(uniq.map((m) => `${DEADLINE_OFFSET_PREFIX}${m}`));
+        for (const k of Object.keys(nextModes)) {
+          if (k.startsWith(DEADLINE_OFFSET_PREFIX) && !keep.has(k)) delete nextModes[k];
+        }
+        for (const m of uniq) {
+          const key = `${DEADLINE_OFFSET_PREFIX}${m}`;
+          if (!nextModes[key]) nextModes[key] = notifyType;
+        }
         if (!uniq.length) delete nextModes[DEADLINE_MODE_KEY];
-        else if (applyMode) nextModes[DEADLINE_MODE_KEY] = applyMode.mode;
-        else if (!nextModes[DEADLINE_MODE_KEY]) nextModes[DEADLINE_MODE_KEY] = notifyType;
+        else nextModes[DEADLINE_MODE_KEY] = nextModes[`${DEADLINE_OFFSET_PREFIX}${uniq[0]}`] ?? notifyType;
       } else {
         const keep = new Set(uniq.map(String));
         for (const k of Object.keys(nextModes)) {
-          if (k !== DEADLINE_MODE_KEY && !keep.has(k)) delete nextModes[k];
+          if (k !== DEADLINE_MODE_KEY && !k.startsWith(DEADLINE_OFFSET_PREFIX) && !keep.has(k)) delete nextModes[k];
         }
         for (const m of uniq) {
           if (!nextModes[String(m)]) nextModes[String(m)] = notifyType;

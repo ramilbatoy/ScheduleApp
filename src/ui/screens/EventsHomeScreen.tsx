@@ -173,7 +173,7 @@ export function EventsHomeScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: p.background }} testID="events-home">
-      <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: 120, gap: spacing.md }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: 180, gap: spacing.md }} keyboardShouldPersistTaps="handled">
         {error ? <ErrorState message={error} onRetry={() => { rangeQ.reload(); listQ.reload(); }} /> : null}
         {loading && !error ? <LoadingState /> : null}
         {!loading && !error && view.name === 'hub' && stats ? (
@@ -445,11 +445,11 @@ function Hub({
     <View style={{ gap: spacing.md }} testID="events-hub">
       <SearchRow value={text} onChange={onText} placeholder="Search events..." onFilter={onFilter} filterActive={filterActive} testID="events-search" />
       <ChoiceChips categories={categories} items={[]} chip={chip} onChip={onChip} testPrefix="events-hub-chip" withCounts={false} />
-      <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+      <View style={{ flexDirection: 'row', gap: spacing.xs }}>
         <StatCard testID="events-stat-today" label="Today" value={stats.today} hint={`${stats.todayUpcoming} upcoming`} background={p.primarySoft} onPress={() => onOpen('today')} />
         <StatCard testID="events-stat-week" label="This Week" value={stats.week} hint="Next 7 days" background={p.infoSoft} onPress={() => onOpen('week')} />
       </View>
-      <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+      <View style={{ flexDirection: 'row', gap: spacing.xs }}>
         <StatCard testID="events-stat-recurring" label="Recurring" value={stats.recurring} hint="Active series" background={p.warningSoft} onPress={() => onOpen('recurring')} />
         <StatCard testID="events-stat-month" label="This Month" value={stats.month} hint="Scheduled" background={p.successSoft} onPress={() => onOpen('month')} />
       </View>
@@ -515,17 +515,28 @@ function StatCard({
   onPress: () => void;
   testID: string;
 }) {
+  const p = useTheme();
   return (
     <Pressable
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={`${label}, ${value}`}
       onPress={onPress}
-      style={{ flex: 1, backgroundColor: background, borderRadius: radius.lg, padding: spacing.lg, gap: 2, minHeight: 108 }}>
+      style={{
+        flex: 1,
+        backgroundColor: background,
+        borderRadius: radius.lg,
+        borderWidth: StyleSheet.hairlineWidth,
+        borderColor: p.border,
+        paddingHorizontal: spacing.sm,
+        paddingVertical: spacing.xs,
+        gap: 0,
+        minHeight: 72,
+      }}>
       <AppText variant="label" muted>
         {label}
       </AppText>
-      <AppText style={{ fontSize: 32, lineHeight: 38, fontWeight: '700' }}>{value}</AppText>
+      <AppText style={{ fontSize: 22, lineHeight: 26, fontWeight: '700' }}>{value}</AppText>
       <AppText variant="caption" muted>
         {hint}
       </AppText>

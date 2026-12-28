@@ -67,7 +67,7 @@ export function EventDayCard({ a, testID }: { a: Agenda; testID?: string }) {
   const timeColor = done ? grey : p.primary;
   const ink = done ? grey : p.text;
   const metaInk = done ? grey : p.textSecondary;
-  const cardBg = done ? (p.scheme === 'dark' ? '#2C3348' : '#E6E8EE') : p.surface;
+  const cardBg = done ? (p.scheme === 'dark' ? '#2C3348' : '#E6E8EE') : p.scheme === 'dark' ? '#2A3148' : '#EEF0FF';
   const cardBorder = done ? (p.scheme === 'dark' ? '#3A4158' : '#D0D4DE') : p.border;
 
   return (
@@ -88,7 +88,7 @@ export function EventDayCard({ a, testID }: { a: Agenda; testID?: string }) {
         <TimeStack label={timeBlock} color={timeColor} />
       </View>
       <View style={styles.body}>
-        <AppText variant="heading" numberOfLines={2} color={ink} style={{ fontWeight: '700' }}>
+        <AppText variant="heading" numberOfLines={2} color={ink} style={{ fontWeight: done ? '400' : '700' }}>
           {title}
         </AppText>
         {meta ? (
@@ -107,7 +107,17 @@ export function EventDayCard({ a, testID }: { a: Agenda; testID?: string }) {
           </View>
         ) : null}
       </View>
-      <Icon name="calendar-outline" size={18} color={metaInk} />
+      <View
+        style={{
+          width: 32,
+          height: 32,
+          borderRadius: 8,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: done ? 'transparent' : p.scheme === 'dark' ? '#343C56' : '#E2E6FF',
+        }}>
+        <Icon name="calendar-outline" size={20} color={metaInk} />
+      </View>
     </Pressable>
   );
 }
@@ -134,8 +144,8 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
   },
   timeText: { fontWeight: '700', textAlign: 'center' },
-  timeHour: { fontWeight: '700', fontSize: 13, lineHeight: 16, textAlign: 'center' },
-  timeSuffix: { fontWeight: '700', fontSize: 11, lineHeight: 14, textAlign: 'center' },
+  timeHour: { fontWeight: '700', fontSize: 18, lineHeight: 22, textAlign: 'center' },
+  timeSuffix: { fontWeight: '600', fontSize: 13, lineHeight: 16, textAlign: 'center' },
   body: { flex: 1, minWidth: 0, gap: 2 },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   dot: { width: 8, height: 8, borderRadius: 4 },
